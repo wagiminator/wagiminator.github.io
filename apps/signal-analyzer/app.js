@@ -441,8 +441,12 @@
     var h = "";
     if (S.src === "pico") {
       var max = (s.info && s.info.digital) || 21, na = s.info ? s.info.analog : 3, nd = Math.min(+opt("dig", 8), max), an = opt("ana", []);
-      h += '<label class="field"><span>Digital channels</span><select id="o-dig">' + [0, 1, 2, 4, 8, 12, 16, 21].filter(function (x) { return x <= max; }).map(function (x) {
-        return '<option value="' + x + '"' + (x === nd ? " selected" : "") + ">" + (x ? x + (s.ch32 ? (x > 1 ? " (PA0–PA" + (x - 1) + ")" : " (PA0)") : (x > 1 ? " (GP2–GP" + (x + 1) + ")" : " (GP2)")) : "none") + "</option>";
+      // devices with named channels (e.g. a logger for the C64 serial bus) offer every count, the others the usual steps and their maximum
+      var counts = s.names ? Array.from({ length: max + 1 }, function (_, i) { return i; }) : [0, 1, 2, 4, 8, 12, 16, 21].filter(function (x) { return x < max; }).concat([max]);
+      if (counts.indexOf(nd) < 0) { nd = counts.filter(function (x) { return x <= nd; }).pop(); setOpt("dig", nd); }
+      h += '<label class="field"><span>Digital channels</span><select id="o-dig">' + counts.map(function (x) {
+        var first = s.names ? s.names[0] : s.ch32 ? "PA0" : "GP2", last = s.names ? s.names[x - 1] : s.ch32 ? "PA" + (x - 1) : "GP" + (x + 1);
+        return '<option value="' + x + '"' + (x === nd ? " selected" : "") + ">" + (x ? x + " (" + first + (x > 1 ? "–" + last : "") + ")" : "none") + "</option>";
       }).join("") + "</select></label>";
       if (na) {
         h += '<div class="field"><span>Analog inputs</span><div class="chk-row">';
