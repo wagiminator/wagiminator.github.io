@@ -17,6 +17,15 @@
   };
   D.rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
   D.side = (s) => MG.NATIONS[s].col;
+  // strength shown on the counter: a hit still being animated shows the value before it
+  D.clock = 0;
+  D.shownStr = (u) => {
+    if (!u.strHold) return u.str;
+    let best = null;
+    for (const h of u.strHold) if (h.until > D.clock && (!best || h.until < best.until)) best = h;
+    if (!best) { u.strHold = null; return u.str; }
+    return best.v;
+  };
 
   /* ---------- geometry ---------- */
   D.cx = (i) => D.R * 1.5 * G.col(i) + D.R;
@@ -592,7 +601,7 @@
     const bx = x + R * 0.18, by = y + R * 0.38;
     c.fillStyle = "#fff"; c.fillRect(bx, by, 20 * s, 13 * s);
     c.strokeStyle = col; c.lineWidth = 1.5; c.strokeRect(bx, by, 20 * s, 13 * s);
-    D.text(c, String(u.str), bx + 10 * s, by + 7 * s, 11 * s, u.str <= 3 ? "#c0392b" : "#111", "center", 700);
+    { const v = D.shownStr(u); D.text(c, String(v), bx + 10 * s, by + 7 * s, 11 * s, v <= 3 ? "#c0392b" : "#111", "center", 700); }
     let sx = x - R * 0.55;
     const flag = (txt, bg) => { c.fillStyle = bg; c.fillRect(sx, by, 13 * s, 13 * s); D.text(c, txt, sx + 6.5 * s, by + 7 * s, 10 * s, "#fff", "center", 700); sx += 14 * s; };
     if (opt.own) {
