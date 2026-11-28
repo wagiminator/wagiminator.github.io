@@ -182,7 +182,7 @@
     const S = G.S;
     return JSON.stringify({
       v: 1, scen: S.scen.id, hex: S.hex, links: [...S.links], nextId: S.nextId, turn: S.turn, side: S.side, half: S.half,
-      units: S.units.map((u) => { const o = { ...u }; delete o.type; delete o.firedAt; delete o.anim; delete o.deadT; return o; }),
+      units: S.units.map((u) => { const o = { ...u }; delete o.type; delete o.firedAt; delete o.anim; delete o.deadT; delete o.strHold; return o; }),
       sides: Object.fromEntries(Object.entries(S.sides).map(([k, v]) => [k, { ...v, captured: [...v.captured] }])),
       mem: Object.fromEntries(Object.entries(S.mem).map(([k, m]) => [k, [...m]])),
       log: S.log.slice(-30),
@@ -516,6 +516,7 @@
 
   function damage(u, k) {
     if (k <= 0 || !u.alive) return;
+    ev({ type: "str", u: u.id, v: u.str });
     u.str -= k;
     if (u.cargo) { const c = G.byId(u.cargo); if (c) { c.str -= k; if (c.str <= 0) { c.alive = false; G.log(c.type.name + " is lost with its helicopter.", "#ff6a6a"); } } }
     if (u.str <= 0) {

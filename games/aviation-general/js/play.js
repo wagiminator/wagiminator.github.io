@@ -81,6 +81,7 @@
       } else if (e.type === "boom") { P.booms.push({ ...e, t0 }); P.sounds.push({ t: t0, n: "explode" }); end = Math.max(end, t0 + 0.6); }
       else if (e.type === "hit") { P.floats.push({ i: e.i, txt: e.txt, t0, air: e.air, col: "#ff5040" }); end = Math.max(end, t0 + 0.5); }
       else if (e.type === "dead") { const u = G.byId(e.u); if (u) u.deadT = t0 + 0.2; }
+      else if (e.type === "str") { const u = G.byId(e.u); if (u) (u.strHold = (u.strHold || []).filter((h) => h.until > now)).push({ v: e.v, until: t0 }); }
       else if (e.type === "flag") P.sounds.push({ t: t0, n: "flag" });
       else if (e.type === "plane") { P.planes.push({ ...e, t0 }); end = Math.max(end, t0 + e.dur); }
       else if (e.type === "chute") { P.floats.push({ i: e.i, txt: "⛉", t0, col: "#ffffff", chute: true }); end = Math.max(end, t0 + 0.8); }
@@ -222,7 +223,7 @@
   const hit = (b) => I.mouse.x >= b.x && I.mouse.x <= b.x + b.w && I.mouse.y >= b.y && I.mouse.y <= b.y + b.h;
 
   P.update = function (dt) {
-    P.now += dt;
+    P.now += dt; D.clock = P.now;
     while (P.sounds.length && P.sounds[0].t <= P.now) A.sfx(P.sounds.shift().n);
     P.sounds.sort((a, b) => a.t - b.t);
     if (P.aiOn && !P.menu) aiTick();
@@ -435,7 +436,7 @@
       D.text(c, T.name, px + 8, y + 17, 21, D.C.text, "left", 700);
       D.text(c, T.cls, px + 8, y + 40, 14, D.C.dim, "left", 600);
       y += 62;
-      for (let k = 0; k < 10; k++) { c.fillStyle = k < u.str ? col : "#38424c"; c.fillRect(px + k * (pw / 10) + 1, y, pw / 10 - 3, 9); }
+      for (let k = 0; k < 10; k++) { c.fillStyle = k < D.shownStr(u) ? col : "#38424c"; c.fillRect(px + k * (pw / 10) + 1, y, pw / 10 - 3, 9); }
       y += 22;
       const own = u.side === me;
       if (T.isAir) statLine(c, "Move left", G.mpLeft(u) + " / " + T.move, px, y);
