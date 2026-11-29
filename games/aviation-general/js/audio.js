@@ -10,9 +10,12 @@
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const ctx = (A.ctx = new AC());
-    A.master = ctx.createGain(); A.master.gain.value = A.muted ? 0 : 1; A.master.connect(ctx.destination);
+    // everything a little louder (+4.4 dB), with a limiter in front of the speakers so that explosions do not clip
+    A.master = ctx.createGain(); A.master.gain.value = A.muted ? 0 : A.BOOST;
+    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.25;
+    A.master.connect(lim); lim.connect(ctx.destination);
     A.sfxBus = ctx.createGain(); A.sfxBus.gain.value = A.sfxVol; A.sfxBus.connect(A.master);
-    A.musBus = ctx.createGain(); A.musBus.gain.value = A.musicVol; A.musBus.connect(A.master);
+    A.musBus = ctx.createGain(); A.musBus.gain.value = A.musicVol * A.MUSIC_BOOST; A.musBus.connect(A.master);
     const len = ctx.sampleRate * 1.5, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     A.noiseBuf = buf;
@@ -32,7 +35,8 @@
     A.verbIn.connect(A.verb); A.verb.connect(dark); dark.connect(A.sfxBus);
     A.startMusic();
   };
-  A.toggleMute = () => { A.muted = !A.muted; Store.set("muted", A.muted); if (A.master) A.master.gain.value = A.muted ? 0 : 1; };
+  A.BOOST = 1.65; A.MUSIC_BOOST = 1.25;
+  A.toggleMute = () => { A.muted = !A.muted; Store.set("muted", A.muted); if (A.master) A.master.gain.value = A.muted ? 0 : A.BOOST; };
 
   function noise(t, dur, f0, f1, vol, type = "lowpass", q = 0.7, dest) {
     const ctx = A.ctx, n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -138,6 +142,59 @@
     }
   };
 
+
+  /* ---------- aircraft passing over: the transport for the paratroopers and the attack drone swarm ----------
+     kind: turboprop (A400M), jet (Il-76, C-17, Y-20), swarm (one-way attack drones); dur: the flight on screen;
+     peak: share of the flight when it is closest (over the drop zone); p0, p1: pan at start and end */
+  A.flight = function (kind, dur, peak = 0.5, p0 = -0.6, p1 = 0.6, n = 6) {
+    if (!A.ctx || A.muted) return;
+    const ctx = A.ctx, t = ctx.currentTime + 0.01, swarm = kind === "swarm";
+    const tc = t + dur * peak, tail = swarm ? 0.12 : 1.4, T = dur + tail;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    if (swarm) { // growing louder all the way in, cut off at the impact
+      out.gain.exponentialRampToValueAtTime(0.35, t + 0.25); out.gain.exponentialRampToValueAtTime(1, t + dur);
+      out.gain.exponentialRampToValueAtTime(0.0001, t + dur + tail);
+    } else { // far away, overhead, far away again
+      out.gain.exponentialRampToValueAtTime(0.25, t + Math.min(0.4, dur * 0.2)); out.gain.exponentialRampToValueAtTime(1, tc);
+      out.gain.exponentialRampToValueAtTime(0.3, t + dur); out.gain.exponentialRampToValueAtTime(0.0001, t + T);
+    }
+    let dest = out;
+    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.setValueAtTime(Math.max(-0.9, Math.min(0.9, p0)), t); p.pan.linearRampToValueAtTime(Math.max(-0.9, Math.min(0.9, p1)), t + dur); out.connect(p); p.connect(A.sfxBus); } else out.connect(A.sfxBus);
+    const send = ctx.createGain(); send.gain.value = swarm ? 0.25 : 0.45; out.connect(send); send.connect(A.verbIn);
+    const R = Math.random;
+    const src = (node, stop = T) => { node.start(t); node.stop(t + stop + 0.05); return node; };
+    const filt = (type, f, q = 0.7) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+    const hiss = () => { const s = ctx.createBufferSource(); s.buffer = A.noiseBuf; s.loop = true; return s; };
+    const gain = (v) => { const g = ctx.createGain(); g.gain.value = v; return g; };
+    // the pitch is a little higher while it comes in and lower once it has passed (Doppler)
+    const doppler = (param, f) => { param.setValueAtTime(f * 1.05, t); param.setValueAtTime(f * 1.05, tc - 0.25); param.linearRampToValueAtTime(f * 0.93, tc + 0.35); };
+    if (kind === "turboprop") {
+      // four turboprops with eight-blade propellers: a deep, beating drone and the roar of the props
+      for (let e = 0; e < 2; e++) {
+        const o = src(ctx.createOscillator()); o.type = "sawtooth"; doppler(o.frequency, 92 + e * 2.3);
+        const lp = filt("lowpass", 700, 1.2), g = gain(0.09); o.connect(lp); lp.connect(g); g.connect(dest);
+      }
+      const h = src(ctx.createOscillator()); h.type = "triangle"; doppler(h.frequency, 184); const hg = gain(0.03); h.connect(hg); hg.connect(dest);
+      const n1 = src(hiss()), b1 = filt("bandpass", 450, 0.6), g1 = gain(0.22); n1.connect(b1); b1.connect(g1); g1.connect(dest); doppler(b1.frequency, 450);
+      const n2 = src(hiss()), l2 = filt("lowpass", 160, 0.7), g2 = gain(0.3); n2.connect(l2); l2.connect(g2); g2.connect(dest);
+    } else if (kind === "jet") {
+      // four turbofans: a broad roar with a low rumble, the roar's colour falling as it passes
+      const n1 = src(hiss()), b1 = filt("bandpass", 900, 0.45), g1 = gain(0.3); n1.connect(b1); b1.connect(g1); g1.connect(dest); doppler(b1.frequency, 900);
+      const n2 = src(hiss()), l2 = filt("lowpass", 220, 0.7), g2 = gain(0.35); n2.connect(l2); l2.connect(g2); g2.connect(dest);
+      const n3 = src(hiss()), l3 = filt("lowpass", 2400, 0.5), g3 = gain(0.05); n3.connect(l3); l3.connect(g3); g3.connect(dest); doppler(l3.frequency, 2400);
+    } else if (swarm) {
+      // a swarm of drones with small two-stroke engines: buzzing, slightly out of tune with each other
+      for (let k = 0; k < n; k++) {
+        const f = 105 + R() * 40;
+        const o = src(ctx.createOscillator(), dur + tail); o.type = "sawtooth"; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 1.04, t + dur);
+        const l = src(ctx.createOscillator(), dur + tail), lg = gain(2 + R() * 3); l.frequency.value = 5 + R() * 4; l.connect(lg); lg.connect(o.frequency);
+        const lp = filt("lowpass", 1400, 1.5), g = gain(0.045); o.connect(lp); lp.connect(g); g.connect(dest);
+      }
+      const nb = src(hiss(), dur + tail), bp = filt("bandpass", 700, 1.2), gb = gain(0.07); nb.connect(bp); bp.connect(gb); gb.connect(dest);
+    }
+  };
+
   A.sfx = function (name) {
     if (!A.ctx || A.muted) return;
     const now = A.ctx.currentTime;
@@ -222,5 +279,5 @@
     setInterval(sched, 100);
   };
   A.setSfxVol = (v) => { A.sfxVol = v; Store.set("sfxVol", v); if (A.sfxBus) A.sfxBus.gain.value = v; };
-  A.setMusicVol = (v) => { A.musicVol = v; Store.set("musicVol", v); if (A.musBus) A.musBus.gain.value = v; };
+  A.setMusicVol = (v) => { A.musicVol = v; Store.set("musicVol", v); if (A.musBus) A.musBus.gain.value = v * A.MUSIC_BOOST; };
 })(window.MG);
