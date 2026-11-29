@@ -70,7 +70,12 @@
         if (!u || !seenByPlayer(u, before)) continue;
         u.anim = { path: e.path, t0, dur: Math.max(0.01, e.dur) };
         end = Math.max(end, t0 + e.dur);
-        if (e.path.length > 1) P.sounds.push({ t: t0, n: u.type.heli ? "rotor" : u.type.uav ? "uav" : u.type.mob === "foot" ? "steps" : "engine" });
+        if (e.path.length > 1 && e.dur > 0.05) {
+          const T = u.type, kind = T.heli ? "heli" : T.uav ? "uav" : T.mob === "foot" ? "foot" : T.mob === "track" ? "tracks" : "wheels";
+          const heavy = T.icon === "tank" ? 1 : T.mob === "track" ? 0.6 : 0.3;
+          const sx = (D.cx(e.path[0]) - P.cam.x) * P.cam.z, pan = (sx - MAP.w / 2) / (MAP.w / 2);
+          P.sounds.push({ t: t0, move: [kind, e.dur, heavy, pan] });
+        }
         if (focus < 0 && u.side !== player()) focus = e.path[e.path.length - 1];
       } else if (e.type === "fire") {
         const dur = e.dur || (e.kind === "shell" ? 0.55 : e.kind === "aa" ? 0.3 : e.kind === "shot" ? 0.15 : 0.35);
@@ -225,7 +230,7 @@
 
   P.update = function (dt) {
     P.now += dt; D.clock = P.now;
-    while (P.sounds.length && P.sounds[0].t <= P.now) A.sfx(P.sounds.shift().n);
+    while (P.sounds.length && P.sounds[0].t <= P.now) { const s = P.sounds.shift(); if (s.move) A.move(...s.move); else A.sfx(s.n); }
     P.sounds.sort((a, b) => a.t - b.t);
     if (P.aiOn && !P.menu) aiTick();
     P.fx = P.fx.filter((f) => P.now - f.t0 < (f.dur || 0.6) + 0.4);
