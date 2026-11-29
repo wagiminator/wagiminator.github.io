@@ -210,15 +210,37 @@
     ["Reconnaissance", "Reconnaissance vehicles are fast (10 hexes on wheels), see five hexes and move under cover: the enemy only spots them from two hexes away (UAVs and helicopters from three), unless they fire. Reconnaissance UAVs fly high over everything; every five turns each side receives a new one, which enters at its own map edge."],
     ["Helicopters", "Helicopters fly over everything, may move, fire and then fly on with the rest of their move, and use one fuel per hex. To fire, a helicopter pops up over the trees: it sees over forests and villages in between and has its full range into forests and towns, but air defence sees it better then. The Tiger also carries Stinger missiles (range 3) against enemy helicopters and drones and fires them back when one comes close. Land next to or on a FARP to refuel, rearm and repair – they then sit on the ground until your next turn, open to artillery and drones. Out of fuel means an emergency landing. The LKH carries one quad launcher with Spike ER2 on each side: it fires at anything a friendly unit spots, without its own line of sight. At a FARP it can swap to rockets and a 20 mm gun against soft targets. A red, struck-through crosshair marks a helicopter that has already fired this turn. The flight route goes around known air defence where the move allows it. A FARP that has moved is setting up for the rest of the turn and serves no helicopter until your next turn."],
     ["Air defence", "Skyranger, IRIS-T, Pantsir, Tor and infantry with MANPADS fire on every aircraft and drone that flies, lands or attacks within their reach – but only if they can see it. Fly low behind hills and forests. Press T to show the reach of the enemy air defence you know about; the flight path turns orange or red where it is in danger."],
-    ["Air assault and parachutes", "An NH90 picks up infantry from its own or a neighbouring hex, flies them and lands them on open ground or a road. A hot landing zone costs strength. The Fallschirmjäger under SPECIALS jump from a transport aircraft (A400M, Il-76, C-17, Y-20); air defence on the flight path fires at the aircraft, and the wind may scatter the jump."],
+    ["Air assault and parachutes", "A transport helicopter (NH90, Mi-8, Black Hawk, Z-20) picks up infantry or engineers from its own or a neighbouring hex, flies them and lands them on open ground or a road. A hot landing zone costs strength. Paratroopers (Fallschirmjäger, VDV, 82nd Airborne, PLA airborne) wait under SPECIALS in many battles and jump from a transport aircraft (A400M, Il-76, C-17, Y-20); air defence on the flight path fires at the aircraft, and the wind may scatter the jump."],
     ["Long range attack UAV", "Also under SPECIALS: once per turn the one-way attack drones strike any enemy you have reconnoitred, anywhere on the map. They take off from your map edge and fly around known air defence where they can; air defence they cannot avoid shoots some of them down – each system fires one salvo and downs at most 5 drones, so a swarm can saturate a single system. Every turn a fresh flight of 10 drones is ready again."],
     ["Mines and bridges", "Engineers and minelayers lay hidden minefields next to them; MARS II and ISDM scatter mines several hexes away that everyone can see and that last four turns. Reconnaissance, engineers and UAVs find mines nearby. The Kodiak clears a minefield in two steps (first a lane), engineers breach a lane. The Leguan lays an assault bridge over a river hex and can recover it. Engineers can blow bridges – the enemy will."],
     ["Winning", "The attacker must take all objectives (flags) before the last turn; the defender wins by holding at least one. Win the tutorial to unlock the campaigns: Germany, Russia, the USA and China each fight eight battles on growing maps. The battle also ends when one side has no ground forces left. Prestige comes from hits and captured objectives and pays for reinforcements and Spike ER2. The game saves itself at the start of each of your turns. The Database (title menu and Esc menu) shows every system with its ranges and how to play it."],
   ];
   States.help = {
-    enter(arg) { this.back = (arg && arg.back) || "title"; this.page = 0; },
+    enter(arg) { this.back = (arg && arg.back) || "title"; this.page = 0; this.pages = null; },
+    // the sections flow into two columns and on to further pages as far as they need
+    layout(c) {
+      if (this.pages) return this.pages;
+      const colW = (W - 240) / 2, top = 92, bottom = H - 104;
+      const pages = [[]];
+      let col = 0, y = top;
+      for (const [h, t] of HELP) {
+        const hgt = 22 + D.wrap(c, t, 14, colW).length * 14 * 1.24 + 10;
+        if (y + hgt > bottom && y > top) { col++; y = top; if (col > 1) { pages.push([]); col = 0; } }
+        pages[pages.length - 1].push({ h, t, x: col ? 140 + colW : 100, y, w: colW });
+        y += hgt;
+      }
+      return (this.pages = pages);
+    },
     input() {
+      const n = this.pages ? this.pages.length : 1;
+      const turn = (d, snd) => { const p = Math.max(0, Math.min(n - 1, this.page + d)); if (p !== this.page) { this.page = p; if (snd) A.sfx("click"); } };
       const items = [{ label: this.back === "play" ? "Back to the battle" : "Back", x: W / 2 - 150, y: H - 70, w: 300, h: 44, on: () => MG.Main.setState(this.back, this.back === "play" ? { keep: true } : undefined) }];
+      if (n > 1) {
+        items.push({ label: "◀ Previous", x: W / 2 - 340, y: H - 70, w: 170, h: 44, disabled: this.page === 0, on: () => turn(-1) });
+        items.push({ label: "Next ▶", x: W / 2 + 170, y: H - 70, w: 170, h: 44, disabled: this.page === n - 1, on: () => turn(1) });
+        if (I.hit("right")) turn(1, true);
+        if (I.hit("left")) turn(-1, true);
+      }
       if (I.hit("back")) { items[0].on(); return; }
       menu(this, items);
     },
@@ -227,15 +249,12 @@
       background(c, 0);
       c.fillStyle = "rgba(20,26,32,0.94)"; c.fillRect(70, 30, W - 140, H - 120);
       D.text(c, "HOW TO PLAY", 100, 62, 28, "#ffd36a", "left", 900, D.LOGO);
-      const colW = (W - 240) / 2;
-      let y0 = 92, y1 = 92;
-      HELP.forEach(([h, t], k) => {
-        const left = k < 4, x = left ? 100 : 140 + colW;
-        let y = left ? y0 : y1;
-        D.text(c, h, x, y + 10, 18, "#9fc6e8", "left", 700); y += 22;
-        y += D.para(c, t, x, y, 14, colW, "#dfe6ec", 1.24) + 10;
-        if (left) y0 = y; else y1 = y;
-      });
+      const pages = this.layout(c);
+      if (pages.length > 1) D.text(c, "Page " + (this.page + 1) + " of " + pages.length + "  ·  ← → turn the page", W - 100, 62, 14, D.C.dim, "right", 600);
+      for (const s of pages[this.page] || []) {
+        D.text(c, s.h, s.x, s.y + 10, 18, "#9fc6e8", "left", 700);
+        D.para(c, s.t, s.x, s.y + 22, 14, s.w, "#dfe6ec", 1.24);
+      }
       (this.items || []).forEach((b, k) => D.button(c, b, k === this.focus));
     },
   };

@@ -11,8 +11,8 @@
   // what the real system is (short, general – the game values are abstractions)
   const DESC = {
     leo2a8: "The newest Leopard 2 version with a 120 mm gun and an active protection system – Germany's main battle tank of the 2030s.",
-    puma: "Tracked infantry fighting vehicle with a 30 mm cannon and Spike LR anti-tank missiles; it carries a squad of Panzergrenadiere.",
-    pzgren: "Mechanised infantry that fights dismounted next to its Puma vehicles, with rifles, machine guns and anti-tank weapons.",
+    puma: "Tracked infantry fighting vehicle with a 30 mm cannon and Spike LR anti-tank missiles.",
+    pzgren: "Light infantry of the Jägertruppe that fights on foot with rifles, machine guns and anti-tank weapons – at its best in forests, towns and broken ground.",
     fsj: "Germany's airborne infantry, trained for parachute jumps and helicopter assaults, with light anti-tank missiles.",
     pio: "Combat engineers: they lay and clear mines, blow bridges and open lanes for the armour.",
     fennek: "Light four-wheeled scout car with a sensor mast – small, quiet and hard to spot.",
@@ -95,7 +95,7 @@
     tank: "Your hardest hitter against armour and the best defence against it. In the open it fires at two hexes; in forests and towns everyone fights at one hex – leave those to the infantry. Tracks are No Go in forests except along a road.",
     ifv: "The all-rounder next to the tanks: strong against infantry and, with its anti-tank missiles, a threat to armour too. Use it to support attacks and to hold open ground.",
     apc: "Fast and lightly armoured. Screen the flanks, reach objectives early and finish off weakened units – keep it away from tanks and anti-tank weapons.",
-    inf: "Infantry holds towns and forests, where the enemy can only fight it from the next hex. Choose Dig in to gain cover (no move and no fire that turn); moving loses it again. Transport helicopters can fly it.",
+    inf: "Infantry holds towns and forests, where the enemy can only fight it from the next hex. Choose Dig in to gain cover (no move and no fire that turn); moving loses it again.",
     para: "Elite infantry: it fights like infantry, digs in, and can be flown by transport helicopters.",
     eng: "Lays hidden minefields next to itself, breaches a lane through enemy mines and finds mines nearby. Engineers can also blow bridges.",
     recon: "Moves under cover: the enemy only spots it from two hexes away (three from UAVs and helicopters) unless it fires. Drive ahead to find targets for the artillery and the Spike ER2, and to find mines next to you – then pull back before the enemy finds you.",
