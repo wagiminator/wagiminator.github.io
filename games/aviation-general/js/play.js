@@ -327,6 +327,21 @@
       D.unit(c, o, x, y, sc, { plates: P.ov.plates, own: o.side === me, dim: dimmed(o), time: P.now });
       if (o.id === P.sel) { if (o.type.isAir && sc < 1) { c.beginPath(); c.arc(x, y, D.R * 0.55, 0, U.TAU); } else D.hexPath(c, D.cx(o.idx), D.cy(o.idx), D.R * 0.97); c.lineWidth = 3; c.strokeStyle = "#ffd36a"; c.stroke(); }
     }
+    // picking up infantry: grey out everything but the helicopter's hex and its neighbours
+    if (P.mode && P.mode.kind === "act" && P.mode.id === "embark") {
+      const h = G.byId(P.mode.unit);
+      if (h) {
+        const keep = new Set([h.idx, ...G.nb(h.idx)]);
+        c.beginPath();
+        for (let i = 0; i < G.N; i++) {
+          if (keep.has(i)) continue;
+          const x = D.cx(i), y = D.cy(i);
+          for (let k = 0; k < 6; k++) { const a = (Math.PI / 3) * k; c[k ? "lineTo" : "moveTo"](x + D.R * Math.cos(a), y + D.R * Math.sin(a)); }
+          c.closePath();
+        }
+        c.fillStyle = "rgba(24,28,32,0.62)"; c.fill();
+      }
+    }
     // targets of the selected unit
     if (u && u.side === me && myTurn() && !P.mode) for (const t of G.targets(u)) {
       const x = D.cx(t.idx), y = D.cy(t.idx) - (G.isFlying(t) ? 14 : 0);
