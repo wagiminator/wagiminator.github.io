@@ -104,15 +104,17 @@
     if (!t.airSight) t.airSight = t.sight;
   }
 
+  // version of the pictures: raised whenever pictures are replaced, so browsers load the new ones
+  MG.ASSET_V = "4";
   // photo sprites that exist in assets/units/ (top-down, facing right, transparent WebP)
   MG.SPRITES = ["a400m", "ah64e", "bmp3", "bmr3", "btr82a", "c17", "ch4", "csk", "farp", "fennek", "fsj", "gmz3", "himars", "hq17a", "il76", "irist", "isdm", "jltv", "ka52", "kodiak", "lancet", "leguan", "leo2a8", "lkh", "lkh_rkt", "lmteam", "lrauv", "luna", "m1074", "m109a7", "m1150", "m1a2", "m1e3", "m2a4", "mars2", "mi8", "mq1c", "mshorad", "msr", "msta", "mtu72", "nasams", "nh90", "orlan", "pantsir", "pcl181", "pgl625", "phl16", "pio", "plaab", "plabridge", "placlear", "plaeng", "plainf", "plalm", "plamine", "puma", "pzgren", "pzh2000", "sappers", "skyranger", "stryker", "swblade", "t80bvm", "t90m", "tiger", "tigr", "torm2", "tornados", "uh60m", "usab", "useng", "usinf", "vdv", "volcano", "y20", "z10", "z20", "zbd04a", "zbl08", "ztz100", "ztz99a"];
 
   // rotor hubs in the 256 × 256 helicopter pictures (the blades are drawn and turned by code)
   MG.ROTORS = {
-    lkh: [{ x: 140, y: 104, r: 108, ry: 0.72, n: 5 }],
-    lkh_rkt: [{ x: 148, y: 104, r: 108, ry: 0.72, n: 5 }],
-    tiger: [{ x: 143, y: 108, r: 104, ry: 0.68, n: 4 }],
-    nh90: [{ x: 147, y: 121, r: 100, ry: 0.66, n: 4 }],
+    lkh: [{ x: 148, y: 94, r: 108, ry: 0.72, n: 5 }],
+    lkh_rkt: [{ x: 152, y: 92, r: 108, ry: 0.72, n: 5 }],
+    tiger: [{ x: 148, y: 104, r: 104, ry: 0.68, n: 4, top: { x: 148, y: 80, r: 12, mast: 4 } }],
+    nh90: [{ x: 152, y: 103, r: 100, ry: 0.66, n: 4 }],
     ka52: [{ x: 130, y: 112, r: 112, ry: 0.6, n: 3, dir: -1 }, { x: 131, y: 76, r: 112, ry: 0.6, n: 3 }],
     mi8: [{ x: 148, y: 100, r: 118, ry: 0.64, n: 5 }],
     ah64e: [{ x: 150, y: 118, r: 104, ry: 0.66, n: 4 }],

@@ -526,7 +526,7 @@
   D.sprite = (tid) => {
     if (sprites[tid] === undefined) {
       sprites[tid] = null;
-      if (typeof Image !== "undefined" && (MG.SPRITES || []).indexOf(tid) >= 0) { const im = new Image(); im.onload = () => { sprites[tid] = im; }; im.onerror = () => {}; im.src = "assets/units/" + tid + ".webp"; }
+      if (typeof Image !== "undefined" && (MG.SPRITES || []).indexOf(tid) >= 0) { const im = new Image(); im.onload = () => { sprites[tid] = im; }; im.onerror = () => {}; im.src = "assets/units/" + tid + ".webp?v=" + MG.ASSET_V; }
     }
     return sprites[tid];
   };
@@ -682,7 +682,17 @@
       c.drawImage(img, -w / 2, -w / 2, w, w);
       c.shadowColor = "transparent"; c.shadowBlur = 0; c.shadowOffsetX = c.shadowOffsetY = 0;
       const rot = MG.ROTORS && MG.ROTORS[u.tid];
-      if (rot) rotors(c, rot, w / 256, u.landed ? null : t, u.id);
+      if (rot) {
+        rotors(c, rot, w / 256, u.landed ? null : t, u.id);
+        // parts above the rotor (the Tiger's mast-mounted sight) are drawn again on top of the disc
+        for (const ro of rot) if (ro.top) {
+          const k = w / 256, tp = ro.top;
+          c.save(); c.beginPath();
+          c.arc((tp.x - 128) * k, (tp.y - 128) * k, tp.r * k, 0, U.TAU);
+          if (tp.mast) c.rect((tp.x - 128 - tp.mast) * k, (tp.y - 128) * k, 2 * tp.mast * k, (ro.y - tp.y) * k);
+          c.clip(); c.drawImage(img, -w / 2, -w / 2, w, w); c.restore();
+        }
+      }
       c.scale(face, 1);
     }
     else { c.scale(s * face * 1.2, s * 1.2); silhouette(c, T.icon, u.side, t, u.landed); }

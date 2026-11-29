@@ -186,7 +186,7 @@
     if (DBPIC.indexOf(id) < 0) return D.sprite(id);
     if (pics[id] === undefined) {
       pics[id] = null;
-      const im = new Image(); im.onload = () => { pics[id] = im; }; im.onerror = () => { pics[id] = false; }; im.src = "assets/db/" + id + ".webp";
+      const im = new Image(); im.onload = () => { pics[id] = im; }; im.onerror = () => { pics[id] = false; }; im.src = "assets/db/" + id + ".webp?v=" + MG.ASSET_V;
     }
     return pics[id] || (pics[id] === false ? D.sprite(id) : null);
   }

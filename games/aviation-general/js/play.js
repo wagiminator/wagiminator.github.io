@@ -84,6 +84,7 @@
       else if (e.type === "str") { const u = G.byId(e.u); if (u) (u.strHold = (u.strHold || []).filter((h) => h.until > now)).push({ v: e.v, until: t0 }); }
       else if (e.type === "flag") P.sounds.push({ t: t0, n: "flag" });
       else if (e.type === "plane") { P.planes.push({ ...e, t0 }); end = Math.max(end, t0 + e.dur); }
+      else if (e.type === "appear") { const u = G.byId(e.u); if (u) u.showAt = t0 + 0.7; }
       else if (e.type === "chute") { P.floats.push({ i: e.i, txt: "⛉", t0, col: "#ffffff", chute: true }); end = Math.max(end, t0 + 0.8); }
       else if (e.type === "sfx") { const u = e.u ? G.byId(e.u) : null; if (!u || seenByPlayer(u, before)) P.sounds.push({ t: t0, n: e.name }); }
     }
@@ -302,7 +303,7 @@
       if (h.obj) D.objective(c, i, h);
     }
     // units: ground first, then air, then those moving
-    const shown = s.units.filter((o) => (G.alive(o) || (o.deadT && P.now < o.deadT)) && o.idx >= 0 && !o.reserve && !(o.cargoOf && !(o.anim && P.now < o.anim.t0 + o.anim.dur)) && (o.side === me || s.spot[me].has(o.id) || (o.deadT && P.now < o.deadT) || (o.anim && P.now < o.anim.t0 + o.anim.dur)));
+    const shown = s.units.filter((o) => (G.alive(o) || (o.deadT && P.now < o.deadT)) && o.idx >= 0 && !o.reserve && !(o.showAt && P.now < o.showAt) && !(o.cargoOf && !(o.anim && P.now < o.anim.t0 + o.anim.dur)) && (o.side === me || s.spot[me].has(o.id) || (o.deadT && P.now < o.deadT) || (o.anim && P.now < o.anim.t0 + o.anim.dur)));
     const groundAt = new Set(shown.filter((o) => !o.type.isAir).map((o) => o.idx));
     const dimmed = (o) => o.side === me && myTurn() && !G.canMove(o) && (o.attacked || o.noAttack || !G.targets(o).length) && !G.actions(o).some((a) => !a.disabled);
     for (const pass of [0, 1]) for (const o of shown) {
