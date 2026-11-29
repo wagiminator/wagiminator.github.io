@@ -671,7 +671,7 @@
       c.stroke(); c.setLineDash([]);
     }
     if (air) { c.fillStyle = "rgba(0,0,0,0.16)"; c.beginPath(); c.ellipse(x + 6 * s, y + 12 * s, 16 * s, 6 * s, 0, 0, U.TAU); c.fill(); }
-    const img = D.sprite(u.tid);
+    const img = D.sprite(T.farp && !G.farpReady(u) ? "farp_mob_" + u.side : u.tid); // each army has its own trucks
     const face = u.side === G.S.scen.player ? 1 : -1;
     c.translate(x, y - (air ? 4 * s : 0));
     if (opt.dim) c.globalAlpha = 0.55;

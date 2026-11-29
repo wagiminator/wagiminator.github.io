@@ -458,6 +458,7 @@
       if (T.aps) notes.push("active protection");
       if (T.nlos) notes.push("fires beyond line of sight");
       if (u.landed) notes.push(u.grounded ? "out of fuel – on the ground" : "landed at FARP");
+      if (T.farp && !G.farpReady(u)) notes.push("setting up – no service until the next turn");
       if (u.cargo) notes.push("carrying " + G.byId(u.cargo).type.name);
       if (T.bridge) notes.push(u.carry ? "bridge on board" : "bridge laid");
       if (own && u.noAttack && !u.attacked) notes.push("cannot fire this turn");
@@ -521,7 +522,7 @@
     if (u && u.side === me && !u.type.isAir) { const k = G.baseClass(u.type, i, me); lines.push([{ go: "GO", slow: "SLOW GO", swim: "SLOW GO (swimming, whole move)", nogo: "NO GO" }[k] + " for " + u.type.name, k === "go" ? "#9fe08a" : k === "nogo" ? "#ff7a6a" : "#ffd36a"]); }
     const e = enemyAt(i, u && u.side === me ? u : null);
     if (e) {
-      lines.push([MG.NATIONS[e.side].name + " " + e.type.name + " (" + e.str + ")", "#ffb0a0"]);
+      lines.push([MG.NATIONS[e.side].name + " " + e.type.name + " (" + e.str + ")" + (e.type.farp && !G.farpReady(e) ? " – setting up" : ""), "#ffb0a0"]);
       if (u && u.side === me && G.canAttack(u, e)) {
         const p = G.predict(u, e);
         lines.push(["Expected: enemy −" + p.kill.toFixed(1) + ", own −" + p.loss.toFixed(1) + (p.mode === "ind" ? " (indirect)" : ""), "#ffd36a"]);
@@ -530,11 +531,11 @@
         lines.push([u.type.name + " cannot fire: " + G.whyNot(u, e), "#ff9a7a"]);
       }
     }
-    for (const o of ownAt(i)) if (o.id !== P.sel) lines.push([o.type.name + " (" + o.str + ")", "#cfe3ff"]);
+    for (const o of ownAt(i)) if (o.id !== P.sel) lines.push([o.type.name + " (" + o.str + ")" + (o.type.farp && !G.farpReady(o) ? " – setting up" : ""), "#cfe3ff"]);
     if (u && u.type.isAir && P.reach && P.reach.has(i) && i !== u.idx) {
       const n = P.reach.get(i);
-      const f = G.farpNear({ ...u, idx: i });
-      lines.push(["Fuel after flight: " + (u.fuel - n.cost) + (f ? " · FARP here" : ""), u.fuel - n.cost <= 3 ? "#ff7a6a" : "#cfe3ff"]);
+      const f = G.farpNear({ ...u, idx: i }), fs = !f && G.farpSettingUp({ ...u, idx: i });
+      lines.push(["Fuel after flight: " + (u.fuel - n.cost) + (f ? " · FARP here" : fs ? " · FARP setting up (ready next turn)" : ""), u.fuel - n.cost <= 3 ? "#ff7a6a" : "#cfe3ff"]);
     }
     if (h.mine && (h.mine.side === me || h.mine.known[me])) lines.push([(h.mine.side === me ? "Own" : "Enemy") + (h.mine.remote ? " scattered" : "") + " minefield" + (h.mine.lane ? " (lane)" : ""), "#ffd36a"]);
     // a compact box: small type, as wide as the longest line
