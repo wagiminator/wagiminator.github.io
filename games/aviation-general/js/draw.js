@@ -613,27 +613,47 @@
   function rotors(c, list, sc, t, seed) {
     for (const ro of list) {
       const hx = (ro.x - 128) * sc, hy = (ro.y - 128) * sc, r = ro.r * sc, ry = ro.ry, dir = ro.dir || 1;
-      c.save(); c.translate(hx, hy);
+      c.save(); c.translate(hx, hy); c.scale(1, ry); // the rotor plane, seen at an angle
       if (t != null) {
-        c.fillStyle = "rgba(35,38,35,0.16)"; c.beginPath(); c.ellipse(0, 0, r, r * ry, 0, 0, U.TAU); c.fill();
-        c.strokeStyle = "rgba(255,255,255,0.10)"; c.lineWidth = 1; c.stroke();
-      }
-      const base = t == null ? 0.35 + seed : dir * (t * 13 + seed);
-      for (let b = 0; b < ro.n; b++) {
-        const a = base + (U.TAU / ro.n) * b;
-        const trails = t == null ? [[0, 0.95]] : [[0, 0.85], [-0.1 * dir, 0.45], [-0.2 * dir, 0.25], [-0.3 * dir, 0.12]];
-        for (const [da, al] of trails) {
-          const aa = a + da, ex = Math.cos(aa) * r, ey = Math.sin(aa) * r * ry;
-          c.strokeStyle = `rgba(28,30,28,${al})`; c.lineCap = "round";
-          c.lineWidth = Math.max(1.8, 9 * sc * (1 - 0.3 * Math.abs(Math.sin(aa))));
-          c.beginPath(); c.moveTo(0, 0); c.lineTo(ex, ey); c.stroke();
-          if (da === 0) { c.fillStyle = `rgba(230,200,60,${al})`; c.beginPath(); c.arc(ex, ey, Math.max(0.8, 2.2 * sc), 0, U.TAU); c.fill(); }
+        // in flight: a translucent, motion-blurred disc as on photos, with faint sweeping blade streaks
+        const g = c.createRadialGradient(0, 0, r * 0.08, 0, 0, r);
+        g.addColorStop(0, "rgba(40,42,38,0.30)"); g.addColorStop(0.55, "rgba(40,42,38,0.15)"); g.addColorStop(0.93, "rgba(40,42,38,0.20)"); g.addColorStop(1, "rgba(40,42,38,0)");
+        c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, U.TAU); c.fill();
+        c.strokeStyle = "rgba(225,200,90,0.22)"; c.lineWidth = Math.max(1, 2.2 * sc / ry); // painted tips blur into a ring
+        c.beginPath(); c.arc(0, 0, r * 0.965, 0, U.TAU); c.stroke();
+        const base = dir * (t * 7 + seed);
+        for (let b = 0; b < ro.n; b++) {
+          const a = base + (U.TAU / ro.n) * b, sw = 0.55 * dir;
+          const sg = c.createConicGradient ? c.createConicGradient(a - sw, 0, 0) : null;
+          c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, r * 0.95, Math.min(a - sw, a), Math.max(a - sw, a)); c.closePath();
+          if (sg) {
+            const f = Math.abs(sw) / U.TAU;
+            if (dir > 0) { sg.addColorStop(0, "rgba(30,32,28,0)"); sg.addColorStop(f * 0.85, "rgba(30,32,28,0.16)"); sg.addColorStop(f, "rgba(30,32,28,0.04)"); }
+            else { sg.addColorStop(0, "rgba(30,32,28,0.04)"); sg.addColorStop(f * 0.15, "rgba(30,32,28,0.16)"); sg.addColorStop(f, "rgba(30,32,28,0)"); }
+            sg.addColorStop(Math.min(1, f + 0.001), "rgba(30,32,28,0)");
+            c.fillStyle = sg;
+          } else c.fillStyle = "rgba(30,32,28,0.10)";
+          c.fill();
+        }
+      } else {
+        // on the ground: still blades, tapered, grey with a painted tip
+        for (let b = 0; b < ro.n; b++) {
+          const a = 0.35 + seed + (U.TAU / ro.n) * b, w = Math.max(1.6, 7 * sc);
+          c.save(); c.rotate(a);
+          c.fillStyle = "rgba(0,0,0,0.18)"; c.fillRect(r * 0.08 + 1.5, -w / 2 + 2, r * 0.9, w); // a faint shadow on the fuselage
+          c.beginPath(); c.moveTo(r * 0.06, -w * 0.45); c.lineTo(r, -w * 0.5); c.lineTo(r, w * 0.5); c.lineTo(r * 0.06, w * 0.55); c.closePath();
+          const bg = c.createLinearGradient(0, -w / 2, 0, w / 2); bg.addColorStop(0, "#6a6e66"); bg.addColorStop(0.45, "#4b4f48"); bg.addColorStop(1, "#30332e");
+          c.fillStyle = bg; c.fill();
+          c.fillStyle = "#d9b843"; c.fillRect(r * 0.93, -w * 0.5, r * 0.07, w);
+          c.restore();
         }
       }
-      c.fillStyle = "#2a2d29"; c.beginPath(); c.ellipse(0, 0, 6 * sc, 4 * sc, 0, 0, U.TAU); c.fill();
+      c.fillStyle = "#2a2d29"; c.beginPath(); c.arc(0, 0, Math.max(2, 7 * sc), 0, U.TAU); c.fill();
+      c.fillStyle = "#555a52"; c.beginPath(); c.arc(-1 * sc, -1.5 * sc, Math.max(1, 3.5 * sc), 0, U.TAU); c.fill();
       c.restore();
     }
   }
+
 
   // one unit, centred at x,y in world units, scale s
   D.unit = function (c, u, x, y, s, opt = {}) {

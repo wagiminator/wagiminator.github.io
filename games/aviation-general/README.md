@@ -75,5 +75,5 @@ Every unit type has a transparent 256 × 256 WebP picture in `assets/units/` (to
 - `js/draw.js`: the map (sharpened in tiles when zoomed in), units, markers and effects
 - `js/play.js`: the battle screen – camera, orders, overlays, panel, playback of events, the computer's turn
 - `js/ui.js`: title, army choice, campaign, briefing and help screens
-- `js/db.js`: the database of all systems
+- `js/db.js`: the database of all systems; `assets/db/` holds its helicopter pictures with the main rotor (in battle the rotor is drawn by code)
 - `js/main.js`: main loop, scaling, fullscreen, screen wake lock, state machine
