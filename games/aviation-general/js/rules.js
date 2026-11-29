@@ -689,7 +689,10 @@
 
   /* ======================= actions besides moving and fighting ======================= */
   const nearEnemy = (u) => NB[u.idx].some((j) => { const e = G.at(j, false); return e && e.side !== u.side && G.S.spot[u.side].has(e.id); });
-  const farpNear = (u) => { for (const j of [u.idx, ...NB[u.idx]]) { const f = G.at(j, false); if (f && f.side === u.side && f.type.farp) return f; } return null; };
+  // a FARP that has moved this turn is still being set up and serves no helicopter until its side's next turn
+  G.farpReady = (f) => !f.moved;
+  const farpNear = (u) => { for (const j of [u.idx, ...NB[u.idx]]) { const f = G.at(j, false); if (f && f.side === u.side && f.type.farp && G.farpReady(f)) return f; } return null; };
+  G.farpSettingUp = (u) => { for (const j of [u.idx, ...NB[u.idx]]) { const f = G.at(j, false); if (f && f.side === u.side && f.type.farp && !G.farpReady(f)) return f; } return null; };
   G.farpNear = farpNear;
   const lzOK = (i) => { const h = G.S.hex[i]; return !h.river && (h.t === "clear" || [...NB[i]].some((j) => G.roadLink(i, j))) && h.t !== "water" && h.t !== "swamp" && h.t !== "mountain"; };
   G.lzOK = lzOK;

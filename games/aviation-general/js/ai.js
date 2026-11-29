@@ -53,7 +53,7 @@
     for (const o of objectives()) { if (pred && !pred(o)) continue; const d = G.dist(i, o); if (d < bd) { bd = d; b = o; } }
     return b;
   }
-  const myFarp = (side) => G.unitsOf(side).filter((u) => u.type.farp);
+  const myFarp = (side) => G.unitsOf(side).filter((u) => u.type.farp && G.farpReady(u));
   const east = (side) => (G.S.scen.dropEdge ? G.S.scen.dropEdge[side] > 0 : side !== G.S.scen.player);
   // flow field: what it costs a running gear to reach the nearest objective the side does not hold yet
   // (rebuilt every turn, so it routes around blown bridges and known minefields to the fords and lanes)
