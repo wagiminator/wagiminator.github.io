@@ -159,7 +159,8 @@
       backdrop.draw(ctx);
       drawLogo(ctx, this.t, 190);
       menuDraw(ctx, this.menu, this.t);
-      txt(ctx, "An homage to the Amiga classic X-Out (1990). All graphics, music and code are original.", W / 2, H - 28, 17, "rgba(170,210,230,0.6)", "center", 500, BODY);
+      txt(ctx, "An homage to the Amiga classic X-Out (1990). All graphics, music and code are original.", W / 2, H - 30, 17, "rgba(170,210,230,0.6)", "center", 500, BODY);
+      txt(ctx, "CC-BY-SA 3.0 wagiminator.github.io", W - 14, H - 10, 13, "rgba(170,210,230,0.6)", "right", 500, BODY);
     },
   };
 

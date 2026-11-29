@@ -147,6 +147,7 @@
       backdrop(c, 1 / 60, 0.25);
       logo(c, 150);
       D.text(c, "Eight hunting grounds · 90 seconds each · 8 shells per load", W / 2, 230, 24, "#fff6dc");
+      D.text(c, "CC-BY-SA 3.0 wagiminator.github.io", W / 2, H - 16, 14, "#fff6dc");
       drawButtons(c, this.btns);
       pointer(c);
     },

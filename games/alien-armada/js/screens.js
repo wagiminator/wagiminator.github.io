@@ -113,6 +113,7 @@
       T().logo(ctx, this.t, 190);
       menuDraw(ctx, this.menu, this.t);
       bodyText(ctx, T().menuHint || "Arrows / W S + Enter · mouse · gamepad", W / 2, 690, 20, T().soft);
+      bodyText(ctx, "CC-BY-SA 3.0 wagiminator.github.io", W - 14, H - 12, 13, T().soft, "right");
       if (G.cheat) { ctx.fillStyle = "#ffd040"; ctx.beginPath(); ctx.arc(W - 20, 20, 5, 0, U.TAU); ctx.fill(); }
     },
   };

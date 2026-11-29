@@ -151,6 +151,7 @@
       D.rr(c, W - 230, 18, 210, 44, 12, "rgba(0,0,0,0.35)", null, 0);
       D.coin(c, W - 204, 40, "gold", 0);
       D.text(c, "$" + U.fmt(Save.d.coins), W - 110, 41, 24, "#ffe14a");
+      D.text(c, "CC-BY-SA 3.0 wagiminator.github.io", W / 2, H - 16, 14, "#fff7c8");
       cursor(c);
     },
   };

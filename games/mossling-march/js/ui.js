@@ -147,6 +147,7 @@
       logo(c, 150);
       UI.drawButtons(c, this.btns);
       D.text(c, "F fullscreen · M mute", W - 20, H - 20, 18, C.cream, "right", { weight: 600, lw: 4 });
+      D.text(c, "CC-BY-SA 3.0 wagiminator.github.io", 20, H - 20, 14, C.cream, "left", { weight: 600, lw: 4 });
       pointer(c);
     },
   };
