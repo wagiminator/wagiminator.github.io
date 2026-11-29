@@ -97,31 +97,33 @@
       // exhaust and ground noise
       const n = hiss(), nl = filt("lowpass", tr ? 260 : 900, 0.8); n.connect(nl); env(nl, tr ? 0.10 : 0.07);
       if (tr) {
-        // track links clanking and squealing over the sprockets
-        ticks(11 - 3 * heavy, (tt, k) => {
-          const f = fade(tt) * fade(tt); // the tracks slow down and stop before the engine dies away
-          noise(tt, 0.05, 2600, 1400, (0.035 + 0.015 * heavy) * f, "bandpass", 4, out);
-          if (k % 3 === 0) noise(tt + 0.02, 0.03, 900, 500, 0.05 * f, "bandpass", 2, out);
-        });
-        ticks(1.3, (tt) => tone(tt, 0.25, 1900 + Math.random() * 400, 1700, 0.006, "sine", out));
+        // the tracks
+        const R = Math.random;
+        // a short squeal of metal on metal: a gliding, slightly wavering tone, filtered narrow
+        const squeal = (tt, d, fa, fb, vol, vib = 30) => {
+          const o = ctx.createOscillator(), bp = filt("bandpass", (fa + fb) / 2, 5), g = ctx.createGain();
+          o.type = "triangle"; o.frequency.setValueAtTime(fa, tt); o.frequency.linearRampToValueAtTime(fb, tt + d);
+          const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = vib; lg.gain.value = fa * 0.012; l.connect(lg); lg.connect(o.frequency);
+          g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(vol, tt + Math.min(0.03, d / 3)); g.gain.exponentialRampToValueAtTime(0.0001, tt + d);
+          o.connect(bp); bp.connect(g); g.connect(out); o.start(tt); o.stop(tt + d + 0.02); l.start(tt); l.stop(tt + d + 0.02);
+        };
+        // a heavy clatter of the links, the long groan of the road wheels and now and then a short squeak
+        ticks(11 - 3 * heavy, (tt) => { const f = fade(tt) * fade(tt); noise(tt, 0.07, 1700, 800, (0.05 + 0.02 * heavy) * f, "bandpass", 3, out); noise(tt + 0.015, 0.04, 600, 300, 0.04 * f, "bandpass", 2, out); });
+        ticks(0.9, (tt) => squeal(tt + R() * 0.3, 0.35 + R() * 0.2, 900 + R() * 200, 1150 + R() * 200, 0.026 * fade(tt), 18));
+        ticks(2.5, (tt) => { if (R() < 0.4) squeal(tt, 0.08, 2200 + R() * 500, 2500, 0.016 * fade(tt), 40); });
       } else {
         // tyres on the road
         const r = hiss(), rb = filt("bandpass", 1100, 0.6); r.connect(rb); env(rb, 0.035, 0.4);
       }
     } else if (kind === "foot") {
-      // a squad marching in step: 120 steps a minute, every boot of the squad lands together (a few
-      // milliseconds apart, which gives the full sound of a group); left and right foot differ a little;
-      // even a short move is heard as at least four steps, the last ones falling quiet as the squad halts
-      const rate = 2, n = Math.max(4, Math.ceil((D + 0.5) * rate));
+      // a squad marching in step at 120 steps a minute; even a short move is heard as at least four steps,
+      // the last ones falling quiet as the squad halts
+      const rate = 2, n = Math.max(4, Math.ceil((D + 0.5) * rate)), R = Math.random;
       for (let k = 0; k < n; k++) {
         const tt = t + 0.05 + k / rate, f = k < n - 2 ? 1 : k === n - 2 ? 0.6 : 0.3, left = k % 2 === 0;
-        for (let b = 0; b < 5; b++) {
-          const bt = tt + Math.random() * 0.018;
-          noise(bt, 0.11, left ? 600 : 520, 180, 0.07 * f, "bandpass", 1.1, out);    // the boot on the ground
-          noise(bt + 0.008, 0.06, 2000, 800, 0.018 * f, "bandpass", 1.4, out);      // gravel
-        }
-        tone(tt, 0.09, left ? 92 : 84, 50, 0.11 * f, "sine", out);                   // the weight of the squad
-        noise(tt + 0.06, 0.07, 3800, 2600, 0.01 * f, "bandpass", 3, out);           // kit moving with the step
+        // heavy combat boots on soft ground, deep and muffled; every boot lands within a few milliseconds
+        for (let b = 0; b < 5; b++) { const bt = tt + R() * 0.02; noise(bt, 0.16, left ? 340 : 300, 80, 0.12 * f, "lowpass", 0.9, out); noise(bt + 0.01, 0.05, 900, 500, 0.012 * f, "bandpass", 1.5, out); }
+        tone(tt, 0.13, left ? 72 : 66, 42, 0.16 * f, "sine", out);
       }
     } else if (kind === "heli") {
       // main rotor blade slap ("wop-wop") and the buzz of the tail rotor
