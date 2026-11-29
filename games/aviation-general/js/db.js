@@ -11,7 +11,7 @@
   // what the real system is (short, general – the game values are abstractions)
   const DESC = {
     leo2a8: "The newest Leopard 2 version with a 120 mm gun and an active protection system – Germany's main battle tank of the 2030s.",
-    puma: "Tracked infantry fighting vehicle with a 30 mm cannon and Spike LR anti-tank missiles.",
+    puma: "Tracked infantry fighting vehicle with a 30 mm cannon and Spike LR anti-tank missiles. Its Panzergrenadier squad rides inside and fights mounted or dismounted.",
     pzgren: "Light infantry of the Jägertruppe that fights on foot with rifles, machine guns and anti-tank weapons – at its best in forests, towns and broken ground.",
     fsj: "Germany's airborne infantry, trained for parachute jumps and helicopter assaults, with light anti-tank missiles.",
     pio: "Combat engineers: they lay and clear mines, blow bridges and open lanes for the armour.",
@@ -30,8 +30,8 @@
     kodiak: "Armoured engineer vehicle with a mine plough and clearing equipment.",
     t90m: "Russia's main battle tank with a 125 mm gun, Relikt reactive armour and improved fire control.",
     t80bvm: "Modernised gas-turbine tank – fast, but less well protected than the T-90M.",
-    bmp3: "Amphibious infantry fighting vehicle with a 100 mm gun-launcher and a 30 mm cannon.",
-    btr82a: "Eight-wheeled amphibious armoured personnel carrier with a 30 mm cannon.",
+    bmp3: "Amphibious infantry fighting vehicle with a 100 mm gun-launcher and a 30 mm cannon; a motor rifle squad rides in the back.",
+    btr82a: "Eight-wheeled amphibious armoured personnel carrier with a 30 mm cannon and a motor rifle squad on board.",
     msr: "Motor rifle infantry with Verba shoulder-launched air defence missiles.",
     sappers: "Russian combat engineers for mines, obstacles and demolitions.",
     msta: "152 mm self-propelled howitzer, the backbone of Russian tube artillery.",
@@ -50,8 +50,8 @@
     bmr3: "Heavily armoured mine-clearing vehicle with a roller trawl.",
     m1e3: "The next Abrams generation – lighter, better networked and with active protection.",
     m1a2: "The current Abrams version with a 120 mm gun and active protection.",
-    m2a4: "Bradley infantry fighting vehicle with a 25 mm cannon and TOW anti-tank missiles.",
-    stryker: "Eight-wheeled armoured personnel carrier of the Stryker brigades.",
+    m2a4: "Bradley infantry fighting vehicle with a 25 mm cannon and TOW anti-tank missiles; it carries a rifle squad.",
+    stryker: "Eight-wheeled armoured personnel carrier of the Stryker brigades with a full rifle squad on board.",
     usinf: "US infantry with Javelin anti-tank and Stinger air defence missiles.",
     usab: "Paratroopers of the 82nd Airborne Division.",
     useng: "US combat engineers.",
@@ -69,8 +69,8 @@
     m1150: "Assault Breacher Vehicle on an Abrams chassis, with a mine plough and line charges.",
     ztz100: "China's newest tank with a low turret, active protection and networked sensors.",
     ztz99a: "Third-generation Chinese main battle tank with a 125 mm gun.",
-    zbd04a: "Tracked infantry fighting vehicle.",
-    zbl08: "Eight-wheeled amphibious infantry fighting vehicle.",
+    zbd04a: "Tracked infantry fighting vehicle with a 100 mm gun-launcher and a 30 mm cannon; an infantry squad rides in the back.",
+    zbl08: "Eight-wheeled amphibious infantry fighting vehicle with an infantry squad on board.",
     plainf: "Mechanised infantry with FN-16 shoulder-launched air defence missiles.",
     plaab: "Airborne infantry of the PLA.",
     plaeng: "PLA combat engineers.",
@@ -93,8 +93,8 @@
   // how to play each class
   const PLAY = {
     tank: "Your hardest hitter against armour and the best defence against it. In the open it fires at two hexes; in forests and towns everyone fights at one hex – leave those to the infantry. Tracks are No Go in forests except along a road.",
-    ifv: "The all-rounder next to the tanks: strong against infantry and, with its anti-tank missiles, a threat to armour too. Use it to support attacks and to hold open ground.",
-    apc: "Fast and lightly armoured. Screen the flanks, reach objectives early and finish off weakened units – keep it away from tanks and anti-tank weapons.",
+    ifv: "The all-rounder next to the tanks: its cannon and the squad on board make it strong against infantry. Unlike a tank it does well in towns and broken ground, where the squad dismounts and clears the way – but unlike infantry it cannot dig in. Use it to support attacks, to take villages and to hold ground.",
+    apc: "Fast and lightly armoured; its squad lets it clear villages and finish off weakened units. Screen the flanks and reach objectives early – keep it away from tanks and anti-tank weapons. Unlike infantry it cannot dig in.",
     inf: "Infantry holds towns and forests, where the enemy can only fight it from the next hex. Choose Dig in to gain cover (no move and no fire that turn); moving loses it again.",
     para: "Elite infantry: it fights like infantry, digs in, and can be flown by transport helicopters.",
     eng: "Lays hidden minefields next to itself, breaches a lane through enemy mines and finds mines nearby. Engineers can also blow bridges.",
@@ -143,6 +143,7 @@
     if (t.airmobile && !t.para) N.push("Can be flown by transport helicopters.");
     if (t.loadout) N.push("At a FARP it can switch to " + t.loadoutName + ".");
     if (t.mineRemote) N.push("Scatters mines up to " + t.mineRemote + " hexes away; everyone sees them and they neutralise themselves after four turns.");
+    if (t.squad) N.push("Squad on board (not shown), fighting mounted or dismounted: +1 attack against infantry in the open; in forests and towns no vehicle penalty against soft targets and more cover than other vehicles.");
     if (t.cap) N.push("Carries one infantry unit.");
     if (t.recon && t.uav) N.push("Every five turns each side receives a new reconnaissance UAV at its own map edge.");
     return N;

@@ -1,14 +1,15 @@
 /* Aviation General: unit types of the two armies in 2031.
    Values are game abstractions (0–20 scale), not real-world performance data.
    mob: track | wheel | foot | air.  range: direct fire in hexes.  ind: indirect fire range.
-   aaRange/air: air-defence reach and attack.  armor: false for soft-skinned trucks.             */
+   aaRange/air: air-defence reach and attack.  armor: false for soft-skinned trucks.
+   squad: carries an infantry squad (not shown) that fights mounted or dismounted.             */
 "use strict";
 
 (function (MG) {
   const T = (MG.TYPES = {
     /* ---------------- Germany ---------------- */
     leo2a8: { nat: "DE", name: "Leopard 2A8", cls: "Main battle tank", icon: "tank", mob: "track", move: 6, sight: 3, range: 2, soft: 10, hard: 18, def: 17, ammo: 8, cost: 300, aps: true },
-    puma: { nat: "DE", name: "Puma S1", cls: "Infantry fighting vehicle", icon: "ifv", mob: "track", move: 6, sight: 3, range: 2, soft: 13, hard: 12, air: 2, def: 13, ammo: 8, cost: 220, atgm: true },
+    puma: { nat: "DE", name: "Puma S1", cls: "Infantry fighting vehicle", icon: "ifv", mob: "track", move: 6, sight: 3, range: 2, soft: 13, hard: 12, air: 2, def: 13, ammo: 8, cost: 220, atgm: true, squad: true },
     pzgren: { nat: "DE", name: "Jäger", cls: "Light infantry", icon: "inf", mob: "foot", move: 3, sight: 2, range: 1, soft: 11, hard: 9, def: 9, ammo: 6, cost: 120, airmobile: true },
     fsj: { nat: "DE", name: "Fallschirmjäger", cls: "Airborne infantry", icon: "para", mob: "foot", move: 3, sight: 2, range: 1, soft: 12, hard: 10, def: 9, ammo: 6, cost: 160, airmobile: true, para: true, atgm: true },
     pio: { nat: "DE", name: "Pioniere", cls: "Combat engineers", icon: "eng", mob: "foot", move: 3, sight: 2, range: 1, soft: 8, hard: 7, def: 8, ammo: 4, cost: 120, airmobile: true, engineer: true, mineLay: true, mines: 2, clear: "lane" },
@@ -29,8 +30,8 @@
     /* ---------------- Russia ---------------- */
     t90m: { nat: "RU", name: "T-90M", cls: "Main battle tank", icon: "tank", mob: "track", move: 6, sight: 3, range: 2, soft: 10, hard: 16, def: 15, ammo: 8, cost: 260 },
     t80bvm: { nat: "RU", name: "T-80BVM", cls: "Main battle tank", icon: "tank", mob: "track", move: 7, sight: 3, range: 2, soft: 9, hard: 14, def: 13, ammo: 8, cost: 220 },
-    bmp3: { nat: "RU", name: "BMP-3", cls: "Infantry fighting vehicle", icon: "ifv", mob: "track", amph: true, move: 6, sight: 3, range: 2, soft: 13, hard: 10, air: 2, def: 9, ammo: 8, cost: 160, atgm: true },
-    btr82a: { nat: "RU", name: "BTR-82A", cls: "Armoured personnel carrier", icon: "apc", mob: "wheel", amph: true, move: 7, sight: 3, range: 1, soft: 10, hard: 5, air: 2, def: 7, ammo: 6, cost: 110 },
+    bmp3: { nat: "RU", name: "BMP-3", cls: "Infantry fighting vehicle", icon: "ifv", mob: "track", amph: true, move: 6, sight: 3, range: 2, soft: 13, hard: 10, air: 2, def: 9, ammo: 8, cost: 160, atgm: true, squad: true },
+    btr82a: { nat: "RU", name: "BTR-82A", cls: "Armoured personnel carrier", icon: "apc", mob: "wheel", amph: true, move: 7, sight: 3, range: 1, soft: 10, hard: 5, air: 2, def: 7, ammo: 6, cost: 110, squad: true },
     msr: { nat: "RU", name: "Motor rifles", cls: "Motor rifle infantry (Verba MANPADS)", icon: "inf", mob: "foot", move: 3, sight: 2, range: 1, soft: 10, hard: 8, air: 9, aaRange: 1, def: 8, ammo: 6, cost: 110, airmobile: true },
     sappers: { nat: "RU", name: "Sappers", cls: "Combat engineers", icon: "eng", mob: "foot", move: 3, sight: 2, range: 1, soft: 8, hard: 7, def: 8, ammo: 4, cost: 110, airmobile: true, engineer: true, mineLay: true, mines: 2, clear: "lane" },
     msta: { nat: "RU", name: "2S19M2 Msta-S", cls: "Self-propelled howitzer", icon: "arty", mob: "track", move: 5, sight: 1, ind: 6, soft: 14, hard: 9, def: 7, ammo: 6, cost: 240 },
@@ -51,8 +52,8 @@
     /* ---------------- USA ---------------- */
     m1e3: { nat: "US", name: "M1E3 Abrams", cls: "Main battle tank", icon: "tank", mob: "track", move: 7, sight: 3, range: 2, soft: 11, hard: 19, def: 17, ammo: 8, cost: 320, aps: true },
     m1a2: { nat: "US", name: "M1A2 SEPv3", cls: "Main battle tank", icon: "tank", mob: "track", move: 6, sight: 3, range: 2, soft: 10, hard: 18, def: 17, ammo: 8, cost: 290, aps: true },
-    m2a4: { nat: "US", name: "M2A4 Bradley", cls: "Infantry fighting vehicle", icon: "ifv", mob: "track", move: 6, sight: 3, range: 2, soft: 13, hard: 12, air: 2, def: 12, ammo: 8, cost: 210, atgm: true },
-    stryker: { nat: "US", name: "M1126 Stryker", cls: "Armoured personnel carrier", icon: "apc", mob: "wheel", move: 8, sight: 3, range: 1, soft: 10, hard: 6, air: 2, def: 8, ammo: 6, cost: 130 },
+    m2a4: { nat: "US", name: "M2A4 Bradley", cls: "Infantry fighting vehicle", icon: "ifv", mob: "track", move: 6, sight: 3, range: 2, soft: 13, hard: 12, air: 2, def: 12, ammo: 8, cost: 210, atgm: true, squad: true },
+    stryker: { nat: "US", name: "M1126 Stryker", cls: "Armoured personnel carrier", icon: "apc", mob: "wheel", move: 8, sight: 3, range: 1, soft: 10, hard: 6, air: 2, def: 8, ammo: 6, cost: 130, squad: true },
     usinf: { nat: "US", name: "Infantry", cls: "Infantry (Javelin, Stinger)", icon: "inf", mob: "foot", move: 3, sight: 2, range: 1, soft: 11, hard: 10, air: 9, aaRange: 1, def: 9, ammo: 6, cost: 130, airmobile: true, atgm: true },
     usab: { nat: "US", name: "82nd Airborne", cls: "Airborne infantry", icon: "para", mob: "foot", move: 3, sight: 2, range: 1, soft: 12, hard: 10, def: 9, ammo: 6, cost: 160, airmobile: true, para: true, atgm: true },
     useng: { nat: "US", name: "Combat engineers", cls: "Combat engineers", icon: "eng", mob: "foot", move: 3, sight: 2, range: 1, soft: 8, hard: 7, def: 8, ammo: 4, cost: 120, airmobile: true, engineer: true, mineLay: true, mines: 2, clear: "lane" },
@@ -71,8 +72,8 @@
     /* ---------------- China ---------------- */
     ztz100: { nat: "CN", name: "Type 100 (ZTZ-100)", cls: "Main battle tank", icon: "tank", mob: "track", move: 7, sight: 4, range: 2, soft: 10, hard: 17, def: 15, ammo: 8, cost: 300, aps: true },
     ztz99a: { nat: "CN", name: "ZTZ-99A", cls: "Main battle tank", icon: "tank", mob: "track", move: 6, sight: 3, range: 2, soft: 10, hard: 16, def: 15, ammo: 8, cost: 260 },
-    zbd04a: { nat: "CN", name: "ZBD-04A", cls: "Infantry fighting vehicle", icon: "ifv", mob: "track", amph: true, move: 6, sight: 3, range: 2, soft: 13, hard: 10, air: 2, def: 9, ammo: 8, cost: 170, atgm: true },
-    zbl08: { nat: "CN", name: "ZBL-08", cls: "Wheeled infantry fighting vehicle", icon: "apc", mob: "wheel", amph: true, move: 8, sight: 3, range: 1, soft: 10, hard: 6, air: 2, def: 8, ammo: 6, cost: 130 },
+    zbd04a: { nat: "CN", name: "ZBD-04A", cls: "Infantry fighting vehicle", icon: "ifv", mob: "track", amph: true, move: 6, sight: 3, range: 2, soft: 13, hard: 10, air: 2, def: 9, ammo: 8, cost: 170, atgm: true, squad: true },
+    zbl08: { nat: "CN", name: "ZBL-08", cls: "Wheeled infantry fighting vehicle", icon: "apc", mob: "wheel", amph: true, move: 8, sight: 3, range: 1, soft: 10, hard: 6, air: 2, def: 8, ammo: 6, cost: 130, squad: true },
     plainf: { nat: "CN", name: "Mechanised infantry", cls: "Infantry (FN-16 MANPADS)", icon: "inf", mob: "foot", move: 3, sight: 2, range: 1, soft: 10, hard: 8, air: 9, aaRange: 1, def: 8, ammo: 6, cost: 110, airmobile: true },
     plaab: { nat: "CN", name: "Airborne infantry", cls: "Airborne infantry", icon: "para", mob: "foot", move: 3, sight: 2, range: 1, soft: 12, hard: 10, def: 9, ammo: 6, cost: 160, airmobile: true, para: true, atgm: true },
     plaeng: { nat: "CN", name: "Combat engineers", cls: "Combat engineers", icon: "eng", mob: "foot", move: 3, sight: 2, range: 1, soft: 8, hard: 7, def: 8, ammo: 4, cost: 110, airmobile: true, engineer: true, mineLay: true, mines: 2, clear: "lane" },
