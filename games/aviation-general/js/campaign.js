@@ -227,10 +227,10 @@
     const P = [], E = [];
     const n = (k) => Math.max(0, Math.round(k));
     // the player's force
-    P.push("mbt", "mbt", "ifv", "inf", "recon", "arty", "shorad", "atk", "atk2", "trans", "farp", "eng", "uav", "lrauv*");
+    P.push("mbt", "mbt", "ifv", "inf", "recon", "recon", "arty", "shorad", "atk", "atk2", "trans", "farp", "eng", "uav", "lrauv*");
     if (i >= 1) P.push("mlrs", "para*");
     if (i >= 2) P.push("inf", "lm", "clear");
-    if (i >= 3) P.push("mbt2", "sam", "farp", "atk2");
+    if (i >= 3) P.push("mbt2", "sam", "farp", "atk2", "recon");
     if (i >= 4) P.push("ifv", "apc", "trans");
     if (i >= 5) P.push("mbt2", "atk", "inf");
     if (i >= 6) P.push("mbt", "arty", "shorad", "atk2", "para*");
@@ -244,7 +244,7 @@
       for (let k = 0; k < n(1 + i * 0.35); k++) E.push("ifv");
       for (let k = 0; k < n(0.6 + i * 0.3); k++) E.push("arty");
       for (let k = 0; k < n(1 + i * 0.3); k++) E.push("shorad");
-      E.push("atk", "farp"); // every battle has helicopters on both sides
+      E.push("atk", "farp", "recon"); // every battle has helicopters on both sides
       if (i >= 1) E.push("apc", "mlayer");
       if (i >= 2) E.push("sam", "mlrs", "lm", "eng");
       if (i >= 3) E.push("rmine", "recon");
@@ -255,7 +255,7 @@
       for (let k = 0; k < n(3 + i * 0.6); k++) E.push(k % 2 ? "mbt2" : "mbt");
       for (let k = 0; k < n(3 + i * 0.4); k++) E.push("ifv");
       for (let k = 0; k < n(2 + i * 0.4); k++) E.push("inf");
-      E.push("apc", "arty", "shorad", "atk", "farp", "uav", "eng", "bridge");
+      E.push("apc", "arty", "shorad", "atk", "farp", "uav", "eng", "bridge", "recon");
       if (i >= 2) E.push("mlrs", "lm", "sam", "recon");
       if (i >= 3) E.push("atk");
       if (i >= 5) E.push("mbt", "ifv", "clear", "arty");
