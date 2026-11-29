@@ -106,8 +106,9 @@
       D.text(c, "Attack helicopters, transport helicopters, FARPs, paratroopers and air defence", W / 2, 172, 18, "#e8edf2", "center", 600);
       c.shadowBlur = 0;
       (this.items || []).forEach((b, k) => D.button(c, b, k === this.focus));
-      c.fillStyle = "rgba(10,12,16,0.6)"; c.fillRect(0, H - 40, W, 40);
-      D.text(c, "Prototype · Graphics made with Higgsfield · Mouse, touch, keyboard or gamepad · F fullscreen · M sound", W / 2, H - 20, 15, "#c9d2da", "center", 600);
+      c.fillStyle = "rgba(10,12,16,0.6)"; c.fillRect(0, H - 50, W, 50);
+      D.text(c, "Prototype · Graphics made with Higgsfield · Mouse, touch, keyboard or gamepad · F fullscreen · M sound", W / 2, H - 32, 15, "#c9d2da", "center", 600);
+      D.text(c, "CC-BY-SA 3.0 wagiminator.github.io", W / 2, H - 12, 12, "#9aa6b1", "center", 600);
     },
   };
 

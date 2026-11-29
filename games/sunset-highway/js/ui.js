@@ -121,7 +121,8 @@
       attract.draw(ctx, 1 / 60);
       drawLogo(ctx, this.t, 150);
       menuDraw(ctx, this.menu, this.t);
-      txt(ctx, "An homage to the 1986 arcade classic Out Run. All graphics, music and code are original.", W / 2, H - 26, 18, "#ffd0f0", "center", BODY);
+      txt(ctx, "An homage to the 1986 arcade classic Out Run. All graphics, music and code are original.", W / 2, H - 30, 18, "#ffd0f0", "center", BODY);
+      txt(ctx, "CC-BY-SA 3.0 wagiminator.github.io", W - 14, H - 10, 13, "#ffd0f0", "right", BODY);
     },
   };
 

@@ -119,7 +119,8 @@
       back.draw(ctx);
       drawLogo(ctx, this.t, 150);
       menuDraw(ctx, this.menu, this.t);
-      txt(ctx, "An homage to the 1987 home computer classic The Great Giana Sisters. All graphics, music and code are original.", W / 2, H - 24, 18, "#ffffff", "center", BODY);
+      txt(ctx, "An homage to the 1987 home computer classic The Great Giana Sisters. All graphics, music and code are original.", W / 2, H - 30, 18, "#ffffff", "center", BODY);
+      txt(ctx, "CC-BY-SA 3.0 wagiminator.github.io", W - 14, H - 10, 13, "#ffffff", "right", BODY);
     },
   };
 

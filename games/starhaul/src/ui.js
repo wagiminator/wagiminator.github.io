@@ -149,6 +149,7 @@ States.title = {
     menuDraw(g, this.menu, W, this.t);
     text(g, SHIPS[this.ship].name, W - 24, H - 24, 16, "rgba(190,230,255,0.7)", "right", FONT, 700);
     text(g, "Arrows / W S + Enter · mouse · gamepad", 24, H - 24, 15, "rgba(190,230,255,0.7)", "left");
+    text(g, "CC-BY-SA 3.0 wagiminator.github.io", W / 2, H - 24, 13, "rgba(190,230,255,0.55)", "center");
     if (G.cheat) { g.fillStyle = "#ffd040"; g.beginPath(); g.arc(W - 12, 12, 4, 0, U.TAU); g.fill(); }
   },
   uses3D: true,

@@ -144,7 +144,8 @@
       backdrop.draw(ctx);
       drawLogo(ctx, this.t, 170);
       menuDraw(ctx, this.menu, this.t);
-      txt(ctx, "An homage to the Amiga classic Xenon 2 (1989). All graphics, music and code are original.", W / 2, H - 26, 17, "rgba(240,220,190,0.6)", "center", 500, BODY);
+      txt(ctx, "An homage to the Amiga classic Xenon 2 (1989). All graphics, music and code are original.", W / 2, H - 30, 17, "rgba(240,220,190,0.6)", "center", 500, BODY);
+      txt(ctx, "CC-BY-SA 3.0 wagiminator.github.io", W - 14, H - 10, 13, "rgba(240,220,190,0.6)", "right", 500, BODY);
     },
   };
 
