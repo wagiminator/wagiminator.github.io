@@ -344,6 +344,7 @@
       c.font = `700 22px ${D.FONT}`; c.textAlign = "center"; c.lineWidth = 4; c.strokeStyle = "rgba(0,0,0,0.6)"; c.strokeText(f.txt, x, y); c.fillStyle = f.col; c.fillText(f.txt, x, y);
     }
     if (P.hover >= 0) { D.hexPath(c, D.cx(P.hover), D.cy(P.hover), D.R); c.lineWidth = 2; c.strokeStyle = "rgba(255,255,255,0.8)"; c.stroke(); }
+    if (P.hover >= 0 && P.mode && (P.mode.kind === "drop" || P.mode.kind === "strike")) specialCursor(c, P.hover, P.mode);
     c.restore();
     drawTop(c); drawPanel(c); drawMenuButton(c); drawCoach(c); drawTooltip(c);
     if (s.over) drawResult(c);
@@ -384,6 +385,48 @@
     const [x, y] = curveAt(cv, d), a = curveAt(cv, d - L), b = curveAt(cv, d + L);
     return { x, y, ang: Math.atan2(b[1] - a[1], b[0] - a[0]) || 0 };
   }
+  // a special is armed: parachute or attack drone in the hex under the cursor, the drone with a crosshair over a target
+  function specialCursor(c, i, m) {
+    const ok = m.hexes.includes(i), x = D.cx(i), y = D.cy(i), t = P.now;
+    c.save();
+    c.globalAlpha = ok ? 1 : 0.45;
+    c.lineJoin = c.lineCap = "round";
+    if (m.kind === "strike" && ok) {
+      const r = D.R * (0.5 + 0.04 * Math.sin(t * 6));
+      c.strokeStyle = "rgba(0,0,0,0.55)"; c.lineWidth = 5; crosshair(c, x, y, r);
+      c.strokeStyle = "#ff4b3a"; c.lineWidth = 2.5; crosshair(c, x, y, r);
+    }
+    const bob = Math.sin(t * 3) * 2;
+    if (m.kind === "drop") parachuteIcon(c, x, y - D.R * 0.08 + bob, D.R * 0.62);
+    else droneIcon(c, x + D.R * 0.5, y - D.R * 0.52 + bob, D.R * 0.5);
+    c.restore();
+  }
+  function crosshair(c, x, y, r) {
+    c.beginPath(); c.arc(x, y, r, 0, U.TAU); c.stroke();
+    for (let k = 0; k < 4; k++) { const a = (Math.PI / 2) * k; c.beginPath(); c.moveTo(x + Math.cos(a) * r * 0.65, y + Math.sin(a) * r * 0.65); c.lineTo(x + Math.cos(a) * r * 1.25, y + Math.sin(a) * r * 1.25); c.stroke(); }
+  }
+  // round canopy with gores, rigging lines and a jumper
+  function parachuteIcon(c, x, y, s) {
+    const cy = y - s * 0.3, w = s * 0.5;
+    c.lineWidth = s * 0.06; c.strokeStyle = "#10202c";
+    c.beginPath(); c.moveTo(x - w, cy); c.lineTo(x, y + s * 0.28); c.lineTo(x + w, cy); c.moveTo(x - w * 0.35, cy + s * 0.02); c.lineTo(x, y + s * 0.28); c.lineTo(x + w * 0.35, cy + s * 0.02); c.stroke();
+    c.beginPath(); c.arc(x, cy, w, Math.PI, 0); c.quadraticCurveTo(x + w * 0.5, cy + s * 0.1, x, cy + s * 0.02); c.quadraticCurveTo(x - w * 0.5, cy + s * 0.1, x - w, cy); c.closePath();
+    c.fillStyle = "#e9eef2"; c.fill(); c.lineWidth = s * 0.07; c.stroke();
+    c.lineWidth = s * 0.04; c.beginPath(); c.moveTo(x, cy - w); c.lineTo(x, cy + s * 0.02); c.moveTo(x - w * 0.55, cy - w * 0.82); c.lineTo(x - w * 0.35, cy + s * 0.02); c.moveTo(x + w * 0.55, cy - w * 0.82); c.lineTo(x + w * 0.35, cy + s * 0.02); c.stroke();
+    c.fillStyle = "#4e6b34"; c.beginPath(); c.arc(x, y + s * 0.33, s * 0.075, 0, U.TAU); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(x - s * 0.08, y + s * 0.4); c.lineTo(x + s * 0.08, y + s * 0.4); c.lineTo(x + s * 0.06, y + s * 0.56); c.lineTo(x - s * 0.06, y + s * 0.56); c.closePath(); c.fill(); c.stroke();
+  }
+  // delta-wing one-way attack drone seen from above, nose up
+  function droneIcon(c, x, y, s) {
+    c.beginPath();
+    c.moveTo(x, y - s * 0.5); c.lineTo(x + s * 0.08, y - s * 0.2); c.lineTo(x + s * 0.5, y + s * 0.32); c.lineTo(x + s * 0.5, y + s * 0.42);
+    c.lineTo(x + s * 0.1, y + s * 0.34); c.lineTo(x + s * 0.06, y + s * 0.5); c.lineTo(x - s * 0.06, y + s * 0.5); c.lineTo(x - s * 0.1, y + s * 0.34);
+    c.lineTo(x - s * 0.5, y + s * 0.42); c.lineTo(x - s * 0.5, y + s * 0.32); c.lineTo(x - s * 0.08, y - s * 0.2); c.closePath();
+    c.fillStyle = "#d9dde0"; c.fill(); c.lineWidth = s * 0.08; c.strokeStyle = "#10202c"; c.stroke();
+    c.lineWidth = s * 0.06; c.beginPath(); c.moveTo(x + s * 0.42, y + s * 0.2); c.lineTo(x + s * 0.42, y + s * 0.42); c.moveTo(x - s * 0.42, y + s * 0.2); c.lineTo(x - s * 0.42, y + s * 0.42); c.stroke();
+    c.fillStyle = "#c0392b"; c.beginPath(); c.arc(x, y + s * 0.52, s * 0.07, 0, U.TAU); c.fill();
+  }
+
   function drawAircraft(c, p) {
     const age = P.now - p.t0; if (age < 0) return;
     const q = age / p.dur, uav = p.kind === "uav";
