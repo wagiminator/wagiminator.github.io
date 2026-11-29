@@ -445,7 +445,8 @@
     if (!t.type.isAir) {
       d += t.entrench;
       const h = G.S.hex[t.idx];
-      if (!h.river && G.TER[h.t].close) d += t.type.armor ? { forest: 1, town: 1, city: 2 }[h.t] : { forest: 2, town: 3, city: 4 }[h.t];
+      // in close terrain infantry finds the most cover; a vehicle with its squad dismounted around it finds more than a tank
+      if (!h.river && G.TER[h.t].close) d += !t.type.armor ? { forest: 2, town: 3, city: 4 }[h.t] : t.type.squad ? { forest: 2, town: 2, city: 3 }[h.t] : { forest: 1, town: 1, city: 2 }[h.t];
       if (att && !att.type.isAir && !indirect && G.elev(t.idx) > G.elev(att.idx)) d += 1;
     }
     return d;
@@ -454,7 +455,9 @@
     let a = G.atkValue(u.type, t) + G.stars(u);
     if (!indirect && !u.type.isAir && !airTarget(t)) {
       if (G.elev(u.idx) > G.elev(t.idx)) a += 2;
-      if (G.isClose(u.idx) || G.isClose(t.idx)) { if (u.type.mob === "foot") a += 2; else if (!t.type.armor) a -= 2; }
+      // close terrain favours infantry; a vehicle whose squad dismounts to clear it does not lose out there
+      if (G.isClose(u.idx) || G.isClose(t.idx)) { if (u.type.mob === "foot") a += 2; else if (!t.type.armor && !u.type.squad) a -= 2; }
+      else if (u.type.squad && t.type.mob === "foot") a += 1; // in the open the squad joins the fight against infantry
       if (G.S.hex[u.idx].river) a -= 3;
     }
     return a;
