@@ -179,6 +179,18 @@
     return S;
   }
 
+  // larger pictures only for the database: the helicopters with their main rotor
+  const DBPIC = ["tiger", "lkh", "lkh_rkt", "nh90", "ka52", "mi8", "ah64e", "uh60m", "z10", "z20"];
+  const pics = {};
+  function picture(id) {
+    if (DBPIC.indexOf(id) < 0) return D.sprite(id);
+    if (pics[id] === undefined) {
+      pics[id] = null;
+      const im = new Image(); im.onload = () => { pics[id] = im; }; im.onerror = () => { pics[id] = false; }; im.src = "assets/db/" + id + ".webp";
+    }
+    return pics[id] || (pics[id] === false ? D.sprite(id) : null);
+  }
+
   const TABS = ["DE", "RU", "US", "CN", "*"];
   const tabName = (n) => (n === "*" ? "Specials & FARP" : MG.NATIONS[n].name);
   function listFor(nat) {
@@ -254,14 +266,13 @@
       const t = TY[id], X = LX + LW + 30, PIC = 270;
       c.fillStyle = "rgba(0,0,0,0.3)"; c.fillRect(X, LY, PIC, PIC);
       c.strokeStyle = "#3e4c5a"; c.lineWidth = 1; c.strokeRect(X + 0.5, LY + 0.5, PIC - 1, PIC - 1);
-      const img = D.sprite(id);
+      const img = picture(id);
       if (img) {
-        const s = (PIC - 20) / 256;
+        const sz = PIC - 16;
         c.save(); c.translate(X + PIC / 2, LY + PIC / 2);
+        c.imageSmoothingQuality = "high";
         c.shadowColor = "rgba(0,0,0,0.6)"; c.shadowBlur = 10; c.shadowOffsetX = 4; c.shadowOffsetY = 6;
-        c.drawImage(img, -128 * s, -128 * s, 256 * s, 256 * s);
-        c.shadowColor = "transparent";
-        if (MG.ROTORS[id] && D.rotors) D.rotors(c, MG.ROTORS[id], s, null, 0);
+        c.drawImage(img, -sz / 2, -sz / 2, sz, sz);
         c.restore();
       } else D.text(c, "loading…", X + PIC / 2, LY + PIC / 2, 14, D.C.dim, "center", 600);
       const TX = X + PIC + 26, TW = W - 70 - TX;
