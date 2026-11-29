@@ -460,7 +460,7 @@
       if (u.landed) notes.push(u.grounded ? "out of fuel – on the ground" : "landed at FARP");
       if (u.cargo) notes.push("carrying " + G.byId(u.cargo).type.name);
       if (T.bridge) notes.push(u.carry ? "bridge on board" : "bridge laid");
-      if (own && u.noAttack && !u.attacked) notes.push("slow going – cannot fire this turn");
+      if (own && u.noAttack && !u.attacked) notes.push("cannot fire this turn");
       if (u.dug && !T.isAir) notes.push("dug in – moving gives it up");
       if (own && T.isAir && !T.cap && u.attacked) notes.push("has fired this turn – no more shots, may still fly on");
       if (notes.length) { D.para(c, notes.join(" · "), px, y - 6, 14, pw, "#c7d3df"); y += 20 * Math.ceil(notes.join(" · ").length / 40); }

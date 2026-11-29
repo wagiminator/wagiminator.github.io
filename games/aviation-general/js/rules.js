@@ -401,7 +401,6 @@
       const c = G.stepCost(u.type, path[k - 1], nx, u.side);
       u.idx = nx; done.push(nx);
       if (u.type.isAir) { u.mpUsed += 1; u.fuel -= 1; } else u.mpUsed += c;
-      if (c === 2 && !u.type.isAir && u.type.mob !== "foot") u.noAttack = true;
       tick(0.13);
       if (u.type.isAir) {
         G.adReact(u, nx);
@@ -506,7 +505,7 @@
   G.whyNot = function (u, t) {
     if (u.landed) return "on the ground";
     if (u.attacked) return "has already fired this turn";
-    if (u.noAttack) return "cannot fire after slow going";
+    if (u.noAttack) return "cannot fire this turn";
     const air = airTarget(t), d = G.dist(u.idx, t.idx);
     if ((u.type.aam && air ? u.aam : u.ammo) <= 0) return air && u.type.aam ? "no Stinger left" : "out of ammunition";
     if (air) {

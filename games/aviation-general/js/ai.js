@@ -332,7 +332,7 @@
       if (h.obj && h.obj.owner !== side) s += 12;
       if (attackPosture) s -= far(i) * 1.5;
       let tgt = null;
-      if (!(n.slow && u.type.mob !== "foot")) {
+      {
         asIf(u, i, () => {
           let ts = 0;
           for (const t of G.enemiesSeen(side)) { if (!G.canAttack(u, t)) continue; const v = attackScore(u, t); if (v > ts) { ts = v; tgt = t; } }
