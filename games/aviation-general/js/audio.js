@@ -64,6 +64,73 @@
   }
   function chop(t, dur, rate, vol) { for (let k = 0; k < dur * rate; k++) noise(t + k / rate, 0.06, 900, 200, vol, "lowpass"); }
 
+
+  /* ---------- movement sounds: as long as the move is shown, from where the unit is on screen ----------
+     kind: tracks, wheels, foot, heli, uav; heavy: 0 (light) … 1 (main battle tank); pan: -1 left … 1 right */
+  A.move = function (kind, dur, heavy = 0.5, pan = 0) {
+    if (!A.ctx || A.muted) return;
+    const ctx = A.ctx, t = ctx.currentTime + 0.01, T = Math.max(0.35, dur) + 0.35; // a short tail after the unit stops
+    // levels balanced against the weapon sounds (offline render): movement stays below the shots
+    const out = ctx.createGain(); out.gain.value = { tracks: 0.55, wheels: 0.8, foot: 1.6, heli: 3.4, uav: 1.5 }[kind] || 1;
+    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-0.8, Math.min(0.8, pan)); out.connect(p); p.connect(A.sfxBus); } else out.connect(A.sfxBus);
+    const send = ctx.createGain(); send.gain.value = 0.18; out.connect(send); send.connect(A.verbIn);
+    // a sustained voice with fade in and fade out
+    const env = (node, vol, fadeIn = 0.15, fadeOut = 0.35) => {
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + fadeIn);
+      g.gain.setValueAtTime(vol, t + T - fadeOut); g.gain.exponentialRampToValueAtTime(0.0001, t + T);
+      node.connect(g); g.connect(out); return g;
+    };
+    const osc = (type, f, f1) => { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); if (f1) o.frequency.linearRampToValueAtTime(f1, t + Math.min(T, 1.2)); o.start(t); o.stop(t + T + 0.05); return o; };
+    const lfo = (rate, depth, target) => { const l = ctx.createOscillator(), g = ctx.createGain(); l.frequency.value = rate; g.gain.value = depth; l.connect(g); g.connect(target); l.start(t); l.stop(t + T + 0.05); };
+    const filt = (type, f, q = 0.7) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+    const hiss = () => { const n = ctx.createBufferSource(); n.buffer = A.noiseBuf; n.loop = true; n.start(t, Math.random()); n.stop(t + T + 0.05); return n; };
+    const ticks = (rate, fn) => { for (let k = 0, n = Math.floor(T * rate); k < n; k++) fn(t + k / rate + Math.random() * 0.25 / rate, k); };
+    if (kind === "tracks" || kind === "wheels") {
+      const tr = kind === "tracks", f0 = tr ? 42 - 10 * heavy : 62, f1 = tr ? 50 - 10 * heavy : 92;
+      // diesel engine: a sawtooth growl, low-passed, with a slow throb
+      const e = osc("sawtooth", f0, f1), lp = filt("lowpass", tr ? 420 : 650, 1.2); e.connect(lp);
+      const eg = env(lp, tr ? 0.16 + 0.06 * heavy : 0.12); lfo(tr ? 7 : 11, 0.04, eg.gain);
+      const sub = osc("sine", f0 / 2, f1 / 2); env(sub, tr ? 0.12 + 0.08 * heavy : 0.05);
+      // exhaust and ground noise
+      const n = hiss(), nl = filt("lowpass", tr ? 260 : 900, 0.8); n.connect(nl); env(nl, tr ? 0.10 : 0.07);
+      if (tr) {
+        // track links clanking and squealing over the sprockets
+        ticks(11 - 3 * heavy, (tt, k) => {
+          noise(tt, 0.05, 2600, 1400, 0.035 + 0.015 * heavy, "bandpass", 4, out);
+          if (k % 3 === 0) noise(tt + 0.02, 0.03, 900, 500, 0.05, "bandpass", 2, out);
+        });
+        ticks(1.3, (tt) => tone(tt, 0.25, 1900 + Math.random() * 400, 1700, 0.006, "sine", out));
+      } else {
+        // tyres on the road
+        const r = hiss(), rb = filt("bandpass", 1100, 0.6); r.connect(rb); env(rb, 0.035, 0.4);
+      }
+    } else if (kind === "foot") {
+      // a squad marching: four soldiers out of step, boots on the ground, kit rattling now and then
+      for (let s = 0; s < 4; s++) {
+        const rate = 1.85 + s * 0.07, ph = Math.random() * 0.5;
+        for (let k = 0, n = Math.floor((T - 0.3) * rate); k < n; k++) {
+          const tt = t + ph + k / rate + Math.random() * 0.04;
+          noise(tt, 0.09, 650, 220, 0.09, "bandpass", 1.1, out);
+          noise(tt + 0.01, 0.05, 2200, 900, 0.025, "bandpass", 1.5, out); // gravel under the boots
+          tone(tt, 0.07, 95, 55, 0.07, "sine", out);
+          if (Math.random() < 0.1) noise(tt + 0.05, 0.04, 4200, 3000, 0.012, "bandpass", 3, out); // kit rattling
+        }
+      }
+    } else if (kind === "heli") {
+      // main rotor blade slap ("wop-wop"), turbine whine and the buzz of the tail rotor
+      ticks(6.2, (tt) => { noise(tt, 0.09, 700, 180, 0.13, "lowpass", 1.4, out); tone(tt, 0.08, 85, 55, 0.07, "sine", out); });
+      const w = hiss(), wl = filt("lowpass", 500, 0.7); w.connect(wl); const wg = env(wl, 0.07, 0.25); lfo(6.2, 0.03, wg.gain);
+      const tb = osc("sine", 2400, 2550); env(tb, 0.008, 0.3);
+      const tr = hiss(), tbp = filt("bandpass", 380, 3); tr.connect(tbp); const tg = env(tbp, 0.03, 0.25); lfo(28, 0.02, tg.gain);
+    } else if (kind === "uav") {
+      // a small two-stroke engine and propeller, buzzing with a slight wobble
+      const e = osc("sawtooth", 150, 165), lp = filt("lowpass", 1800, 1.5); e.connect(lp);
+      const g = env(lp, 0.04, 0.2); lfo(5, 3, e.frequency);
+      const p = osc("square", 300, 330), pl = filt("bandpass", 900, 2); p.connect(pl); env(pl, 0.012, 0.2);
+    }
+  };
+
   A.sfx = function (name) {
     if (!A.ctx || A.muted) return;
     const now = A.ctx.currentTime;
