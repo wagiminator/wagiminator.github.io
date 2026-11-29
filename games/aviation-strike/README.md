@@ -1,0 +1,96 @@
+# Aviation Strike
+
+A real-time strategy game for the browser in the spirit of *Sudden Strike* (Fireglow / CDV, 2000), set in the same fictional conflict of 2031 as *Aviation General*. The focus is on the helicopters: attack helicopters that pop up from cover to fire, transport helicopters for air assault, FARPs that follow the front, paratroopers, attack UAVs and the enemy air defence.
+
+Play it at https://wagiminator.github.io/games/aviation-strike/
+
+**Prototype 0.9:** start screen, tutorial and the campaigns of all four armies – the **Bundeswehr**, the **Russian Ground Forces**, the **US Army** and the **People's Liberation Army** (eight battles each) – with graphics made with **Higgsfield** (GPT Image 2.6): photo maps of the tutorial and of the 32 campaign battles, each made from the layout plan of its map, and a sprite atlas of top-down units (tanks, IFVs and howitzers with hull and turret apart, so the turret turns on its own), helicopters without rotor blades (the rotor is turned by code), the A400M, Il-76, C-17 and Y-20, drones, soldiers of all four armies in several poses, houses intact and destroyed, and the FARP. The graphics drawn by code remain only as a fallback when the pictures cannot be loaded. The soldiers speak: short radio calls in the language of their army (German, Russian, English, Mandarin), made with Higgsfield (ElevenLabs v4); all other sound is synthesized with the Web Audio API. No build step.
+
+## Features
+
+- **Real time with pause:** Space pauses the battle; orders can be given while paused. Speed 1× or 2×.
+- **Terrain from Aviation General, on an 8 m grid:** Go / Slow Go / No Go for tracked, wheeled and foot units (forests are No Go for tracked vehicles except on roads, the marsh is No Go for wheeled vehicles, the river is crossed at the two bridges, the ford, by swimming infantry or by the amphibious BMP-3), four kinds of ground, heights with a hillshade, villages with houses that artillery can destroy.
+- **Line of sight and spotting:** forests, houses and ridges block the view. Units in forests and villages are seen only from close by, or when they fire. Reconnaissance vehicles see further into cover and move under cover themselves: the enemy spots them only at half the usual distance unless they fire. Fog of war shows what your units can see; red crosses mark where enemies were last seen.
+- **Combat:** tank guns, autocannons, anti-tank missiles in flight, infantry with rifles and anti-tank weapons, howitzers and the MARS II (salvos of three guided rockets) firing at what your spotters keep in sight, air defence guns and missiles.
+- **Sharper terrain when zoomed in:** the visible part of the map is enlarged in 128 m tiles in steps of two with an unsharp mask (SVG convolution filter) and cached.
+- **Ranges:** all weapon ranges and sights are half of the values in the tables of `data.js` (factor `AS.RANGE`). The V overlay shows sight (white), ground weapon ranges (yellow), weapons that also fire at aircraft (blue) and minimum ranges of the selected units; the circles are the shortened ranges of the game, their labels name the weapon and its real range.
+- **Counter-battery radar:** every gun or rocket launcher that fires is located and visible to the other side for 15 seconds (pulsing ring). The computer's artillery answers with counter-battery fire; you can do the same. Armour is strongest at the front. Infantry is safer in forests and villages and can dig in.
+- **Experience:** hits and kills earn up to three stars (better aim, faster reloading, a little more sight). At the end of a battle the survivors and their experience are stored for the campaigns.
+- **Helicopters:**
+  - fly low (12 m) behind trees and ridges and pop up (40 m) to fire – air defence sees them better in that moment; against helicopters in low-level flight the air defence reaches only about two thirds of its range (dashed inner circle of the T overlay);
+  - use fuel all the time and return to the FARP by themselves when fuel or missiles run low (or with R);
+  - land on the FARP pads to refuel, rearm and be repaired (four pads, so four helicopters at a time); on the ground they are easy targets;
+  - run out of fuel → emergency landing; a FARP set up next to them refuels them.
+  - **Tiger UHT** with PARS 3 LR and Stinger, **H145M LKH** with 8 × Spike ER2 (fires at anything your units spot, 600 m), **NH90** for air assault, enemy **Ka-52M** flying sorties from its own FARP.
+- **FARP that moves by land:** pack up (30 s) → drive as a column of trucks → set up (45 s, open firm ground only). No service while packed up.
+- **Air assault:** select infantry, right-click an NH90 to board; select the NH90, press U and click a landing zone. It lands, unloads and flies back to the FARP.
+- **Specials:** paratroopers from an A400M (once per battle, wind scatter, air defence on the route), long range attack UAVs (10 drones, every 2 minutes, air defence shoots some down), LUNA NG reconnaissance UAV.
+- **Computer opponent:** knows only what its units spot; holds posts at the objectives and strikes at enemies that come close; infantry digs in; a tank reserve counter-attacks lost objectives; the artillery fires short missions at spotted groups; the Ka-52 attacks from its fixed FARP.
+- **Tutorial – Operation Brückenkopf:** take Ostwalde, Furtbach, Hill 312 and Kreuzfeld within 40 minutes. A coach panel walks through 17 tips (camera, selection, groups, Go overlay, scouting, attack, artillery, helicopters, air defence, FARP service, moving the FARP, air assault, paratroopers, attack UAVs); each tip waits until you have tried it. Winning the tutorial unlocks the campaigns.
+- **Campaigns:** four armies (Bundeswehr, Russian Ground Forces, US Army, People's Liberation Army) with eight battles each, as in Aviation General. Playable now:
+  - **Germany** – Border Watch, The Mill Valley, Hold the Ridge, Forest Road, Twin Bridges, Counterstroke, The Long River, Gates of the Capital.
+  - **Russia** – Recon in Force, Marsh Road, The Bend, Hill Country, Night Bridge, Rearguard, Breakthrough, Last Line. The core force: 3 T-90M, 2 T-80BVM, 3 BMP-3, 4 motor rifle squads, 2 Tigr-M, 2 Msta-S, Tornado-S, Pantsir-S1, 3 Ka-52M, 2 Mi-8AMTSh; specials Il-76 with VDV paratroopers, attack UAVs and the Orlan-10.
+  - **USA** – Beachhead Valley, Route Iron, Hold the Pass, River of Hills, Air Cavalry, Firebase, Highland Push, The Citadel, on a temperate island in the Pacific against the PLA (ZTZ-100, ZTZ-99A, ZBD-04A, ZBL-08, PGL-625, HQ-17A, PCL-181, PHL-16, Z-10). The core force: 3 M1E3, 1 M1A2, 3 M2A4 Bradley, 4 infantry squads, 2 JLTV, 2 M109A7, HIMARS, M-SHORAD, 3 AH-64E, 2 UH-60M; specials C-17 with the 82nd Airborne, attack UAVs and the MQ-1C.
+  - **China** – First Contact, Terraced Hills, Hold the Crossing, Valley Thrust, Lightning Bridges, The Dam Road, Mountain Gate, Decisive Battle: the landing force on the same Pacific island against the US Army (M1E3, M1A2, M2A4, Stryker, JLTV, M109A7, HIMARS, M-SHORAD, NASAMS, AH-64E). The core force: 3 ZTZ-100, 1 ZTZ-99A, 3 ZBD-04A, 4 infantry squads, 2 CSK-181, 2 PCL-181, PHL-16, PGL-625, 3 Z-10, 2 Z-20; specials Y-20 with PLA airborne troops, attack UAVs and the CH-4.
+  - Some battles are defences (three for Germany, two each for Russia, the USA and China): hold at least the given number of objectives until the time is up (or until the attack has been beaten off); the enemy attacks in waves. The others are attacks as in the tutorial.
+  - The core force (Germany: 4 Leopard 2A8, 3 Puma, 4 Panzergrenadier squads, 2 Fennek, 2 PzH 2000, MARS II, Skyranger, 2 Tiger, 2 H145M, 2 NH90) carries over from battle to battle: survivors keep their experience and gain a bonus for surviving, losses are gone. Each battle adds a few reinforcements. Units of the same type that survived the tutorial pass their experience on to the core force.
+  - Progress is stored in the browser; the campaign screen shows the battles, the core force and the next reinforcements, and can restart the campaign.
+- **Database** (title menu and pause menu), taken over from Aviation General: every system of the four armies – Bundeswehr, Russian Ground Forces, US Army, People's Liberation Army – with its picture, what it is, its real top speed and the real ranges of its weapons, its values in the game (protection, reload, damage, ammunition) and how to play it. The helicopters are shown with their rotor (pictures rendered for Aviation General). Systems that are not in a battle yet are marked “later”.
+- **Voices:** your troops answer orders over the radio (“Jawohl!”, “Verstanden.”, “Zu Befehl!”, “Wird gemacht.”, “Feuer frei!”) and report contact, losses, objectives taken or lost and victory (“Wir haben den Gegner geworfen!”) – in the language of the army you lead. Enemy soldiers on the screen shout in theirs when they come under fire, fall or are thrown out of a village. Menu item *Voices* switches them off.
+- Mouse, touch (tap, drag, pinch; *Box* button for box selection), keyboard and gamepad; fullscreen; minimap.
+
+## Running it
+
+The pictures (`atlas_v4.webp`, 400 KB, `map_tutorial.jpg`, `map_de1_v2.jpg` … `map_de8_v2.jpg`, `map_ru1.jpg` … `map_ru8.jpg`, `map_us1.jpg` … `map_us8.jpg` and `map_cn1.jpg` … `map_cn8.jpg`, about 1.5 MB each) and the voices (`voice_DE.mp3`, `voice_RU.mp3`, `voice_US.mp3`, `voice_CN.mp3`, about 120 KB each; files of older versions in `assets/` can be deleted) are loaded from `assets/` if they are there, otherwise from the Higgsfield CDN – so the first start needs an internet connection. The campaign maps are loaded only when their battle starts. `tools/get-assets.sh` (Linux/macOS) or `tools/get-assets.ps1` (Windows PowerShell) copies them into `assets/`; after that the game runs offline and can be published with them.
+
+Serve the folder with any static web server, for example
+
+```
+python3 -m http.server 8000
+```
+
+and open http://localhost:8000/ in Chrome, Edge or Firefox. Opening `index.html` directly from the disk works as well. `index.html?unlock` opens the campaign overview without winning the tutorial.
+
+## Controls
+
+| Action | Mouse | Keyboard | Gamepad |
+|---|---|---|---|
+| Select | click, drag a box, double-click = same type on screen, Shift adds | Tab next unit | A |
+| Move / attack | right-click ground / enemy | – | B |
+| Attack-move | – | A, then click | – |
+| Stop · hold position · fire at will | buttons | S · H · X | – |
+| Dig in (infantry) | button | D | – |
+| Land · unload · back to FARP | buttons | L · U · R | – |
+| FARP pack up / set up | button | P | – |
+| Groups | – | Ctrl+1…9 store, 1…9 select (twice: jump) | – |
+| Camera | right/middle drag, screen edge, wheel, minimap | arrow keys, + − | right stick, LB RB |
+| Overlays | buttons above the minimap | G Go/No Go · V sight and weapon ranges · T air defence | – |
+| Pause · tips · menu | buttons | Space · F1 · Esc | Start · – · Back |
+| Fullscreen · sound | – | F · M | – |
+
+The graphics drawn by code are only a fallback when the pictures cannot be loaded; there is no menu switch for them any more.
+
+## Files
+
+- `index.html`, `style.css`: page with one canvas
+- `js/util.js`: helpers, input (mouse, touch, keyboard, gamepad), storage – from Aviation General
+- `js/data.js`: weapons, unit types, the four armies and their campaign battles
+- `js/map.js`: the terrain grid built from features (heights, river, bridges, ford, roads, forests, marsh, villages and houses) and the tutorial scenario
+- `js/sim.js`: the simulation – path finding (A* with path shortening), movement and spacing, spotting and line of sight, fog of war, weapons and projectiles, helicopters and FARP, air assault, specials, objectives, end of battle
+- `js/campaign.js`: the campaign battles (map features, forces, waves, briefings), the core force, carry-over of survivors
+- `js/ai.js`: the computer commander
+- `js/audio.js`: synthesized weapon sounds (from Aviation General), loudness by distance, rotor and engine loops, the voices (one mp3 per army, cut into calls, played over a radio filter)
+- `js/assets.js`: loads the Higgsfield atlas and photo map (local first, then CDN) and cuts the sprites out of the atlas (pixels per metre, turret ring, turret pivot, rotor mast)
+- `js/draw.js`: photo map or painted terrain, photo sprites or the code-drawn fallback, houses, bridges, wrecks, effects
+- `js/db.js`: the database screen
+- `assets/units/*.webp`: the 3/4-view pictures of the database, from Aviation General
+- `tools/get-assets.sh`, `tools/get-assets.ps1`: copy the pictures into `assets/`
+- `js/play.js`: the battle screen – camera, selection, orders, command bar, specials, minimap, overlays, pause menu, result
+- `js/tutorial.js`: the coach of the tutorial
+- `js/ui.js`: start screen, campaign overview, briefing, help
+- `js/main.js`: main loop, scaling, fullscreen, screen wake lock, state machine
+
+## Next steps
+
+- Engineers, mines, bridge layer, bridges that can be blown
+- Saving during a battle

@@ -73,6 +73,7 @@ games/
   woolly-wallop/        Woolly Wallop (slingshot physics game)
   starhaul/             Starhaul (3D space trading and combat game)
   aviation-general/     Aviation General (turn-based hex strategy game with helicopters)
+  aviation-strike/      Aviation Strike (real-time strategy game with helicopters)
 ```
 
 Every app lives in its own folder under `apps/` and is reachable at `https://wagiminator.github.io/apps/<app-name>/`. Apps are plain HTML, CSS and JavaScript without a build step and run entirely in the browser. Browser games live in the same way under `games/<game-name>/` and are listed under "Games" on the start page.
@@ -764,6 +765,24 @@ Turn-based hex strategy game as a homage to Panzer General (SSI, 1994), set in a
 - Mouse, touch, keyboard and gamepad controls, fullscreen mode.
 
 Code: `js/data.js` (nations, unit types), `js/rules.js` (movement, line of sight, combat, air defence, logistics, air assault, specials), `js/maps.js` (tutorial battle), `js/campaign.js` (campaign map generator and orders of battle), `js/ai.js` (computer opponent), `js/play.js` (map screen, side panel, coach, animations), `js/draw.js` (map, units, drawing helpers), `js/audio.js` (weapon sounds and music), `js/ui.js` (screens), `js/db.js` (database of all systems), `js/util.js` (helpers), `js/main.js` (main loop); see `games/aviation-general/README.md`.
+
+### Aviation Strike
+
+Real-time strategy game in the spirit of Sudden Strike (Fireglow / CDV, 2000), set in the same fictional conflict of 2031 as Aviation General, with the focus on helicopters. A tutorial battle with a coach teaches the game; winning it unlocks four campaigns – Germany, Russia, the USA and China – of eight battles each. The photo maps (each made from the layout plan of its battle, so picture and rules agree), the top-down sprite atlas and the radio calls of the soldiers were made with Higgsfield (GPT Image 2.6, ElevenLabs v4); rotors are turned by code and all other sound is synthesized with the Web Audio API. Name, scenario and artwork are original; unit values are game abstractions, and the game has no connection to any manufacturer or armed force.
+
+- Real time with pause on an 8 m grid: Go / Slow Go / No Go for tracked, wheeled and foot units, heights, line of sight blocked by forests, houses and ridges, rivers crossed at bridges and fords, villages with houses that artillery can destroy, fog of war.
+- Attack helicopters that fly low behind cover and pop up to fire, with fuel and ammunition, serviced on the four pads of a FARP that packs up and follows the front by land.
+- Air assault with transport helicopters, paratroopers from a transport aircraft once per battle, attack UAVs and reconnaissance drones; layered air defence that reaches less far against helicopters in low-level flight.
+- Tanks with turning turrets, IFVs, infantry that digs in, howitzers and rocket launchers firing at what the spotters see, counter-battery radar, experience stars.
+- Computer opponent that knows only what its units spot, holds the objectives, counter-attacks with a tank reserve and flies attack helicopter sorties from its own FARP.
+- 32 campaign battles, attacks and defences against waves, with a core force whose survivors and their experience carry over.
+- Soldiers who answer orders and report contact, losses and objectives over the radio in the language of their army (German, Russian, English, Mandarin); the enemy shouts in his.
+- A database of every system with its picture, real top speed and real weapon ranges.
+- Mouse, touch, keyboard and gamepad controls, fullscreen mode.
+
+The photo maps, the sprite atlas and the voices are loaded from the Higgsfield CDN unless they are in `games/aviation-strike/assets/` (`tools/get-assets.sh` or `.ps1` copies them there).
+
+Code: `js/data.js` (weapons, unit types, real ranges), `js/map.js` (terrain grid, tutorial), `js/sim.js` (path finding, movement, spotting, weapons, helicopters, FARP, air assault, specials, objectives), `js/campaign.js` (campaign battles and core force), `js/ai.js` (computer commander), `js/audio.js` (weapon sounds, loops, voices), `js/assets.js` (Higgsfield pictures), `js/draw.js` (map, sprites, effects), `js/play.js` (battle screen), `js/tutorial.js` (coach), `js/ui.js` (screens), `js/db.js` (database), `js/util.js` (helpers, input), `js/main.js` (main loop); see `games/aviation-strike/README.md`.
 
 ## Start page
 
