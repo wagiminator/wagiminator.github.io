@@ -182,7 +182,7 @@
     const S = G.S;
     return JSON.stringify({
       v: 1, scen: S.scen.id, hex: S.hex, links: [...S.links], nextId: S.nextId, turn: S.turn, side: S.side, half: S.half,
-      units: S.units.map((u) => { const o = { ...u }; delete o.type; delete o.firedAt; delete o.anim; delete o.deadT; delete o.strHold; return o; }),
+      units: S.units.map((u) => { const o = { ...u }; delete o.type; delete o.firedAt; delete o.anim; delete o.deadT; delete o.strHold; delete o.showAt; return o; }),
       sides: Object.fromEntries(Object.entries(S.sides).map(([k, v]) => [k, { ...v, captured: [...v.captured] }])),
       mem: Object.fromEntries(Object.entries(S.mem).map(([k, m]) => [k, [...m]])),
       log: S.log.slice(-30),
@@ -319,15 +319,43 @@
         if (!old || tot < old.cost - 1e-9) { best.set(nx, { cost: tot, prev: cur, slow }); open.push(nx); }
       }
     }
-    // only hexes with a free slot are destinations
+    // helicopters and drones fly around known air defence where their move allows it
+    if (T.isAir) airRoutes(u, best, budget);
+    // only hexes with a free slot are destinations; a hex with an enemy the side has not seen counts as free –
+    // the unit sets off towards it and is stopped in front of it (otherwise the map would give the enemy away)
     for (const [i] of best) {
       if (i === u.idx) continue;
       const o = G.at(i, T.isAir);
-      if (o) best.get(i).pass = true;
+      if (o && (o.side === side || S.spot[side].has(o.id))) best.get(i).pass = true;
     }
     return best;
   };
-  G.pathTo = (reach, i) => { const p = []; let k = i; while (k >= 0) { p.unshift(k); k = reach.get(k).prev; } return p; };
+  // the route to every hex in reach that passes least known air defence (then the shortest of those):
+  // a search over (hex, hexes flown), as every hex costs one point of the move
+  function airRoutes(u, best, budget) {
+    const side = u.side, H = G.airH(u), thr = new Map();
+    for (const [i] of best) thr.set(i, G.threat(side, i, H));
+    if (![...thr.values()].some((t) => t > 0)) return; // nothing known to avoid: the shortest routes stand
+    const final = new Map();
+    let layer = new Map([[u.idx, { c: 0, i: u.idx, from: null }]]);
+    for (let k = 1; k <= budget; k++) {
+      const next = new Map();
+      for (const [, st] of layer) for (const nx of NB[st.i]) {
+        if (!best.has(nx) || nx === u.idx) continue;
+        const c = st.c + thr.get(nx) * 100 + 1;
+        const o = next.get(nx);
+        if (!o || c < o.c) next.set(nx, { c, i: nx, from: st, k });
+      }
+      for (const [i, st] of next) { const f = final.get(i); if (!f || st.c < f.c) final.set(i, st); }
+      layer = next;
+    }
+    for (const [i, st] of final) { const n = best.get(i); n.route = st; n.cost = st.k; }
+  }
+  G.pathTo = (reach, i) => {
+    const n = reach.get(i);
+    if (n && n.route) { const p = []; for (let st = n.route; st; st = st.from) p.unshift(st.i); return p; }
+    const p = []; let k = i; while (k >= 0) { p.unshift(k); k = reach.get(k).prev; } return p;
+  };
 
   function capture(u) {
     const h = G.S.hex[u.idx];
@@ -843,6 +871,7 @@
     u.reserve = false; u.idx = land; u.moved = u.attacked = true; u.noAttack = true; u.still = false;
     tick(0.2);
     ev({ type: "chute", i: land });
+    ev({ type: "appear", u: u.id }); // on the map only once the aircraft is over the drop zone
     const h = S.hex[land];
     if (G.TER[h.t].close || h.t === "swamp" || h.t === "mountain") { damage(u, 1); G.log("Rough drop zone: −1.", "#ffb36a"); }
     if (u.alive && nearEnemy(u)) { damage(u, 1); G.log("Hot drop zone: −1.", "#ffb36a"); }
