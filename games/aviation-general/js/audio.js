@@ -109,16 +109,19 @@
         const r = hiss(), rb = filt("bandpass", 1100, 0.6); r.connect(rb); env(rb, 0.035, 0.4);
       }
     } else if (kind === "foot") {
-      // a squad marching: four soldiers out of step, boots on the ground, kit rattling now and then
-      for (let s = 0; s < 4; s++) {
-        const rate = 4.2 + s * 0.15, ph = s * 0.06 + Math.random() * 0.05;
-        for (let k = 0, n = Math.max(3, Math.floor((T - 0.15) * rate)); k < n; k++) {
-          const tt = t + ph + k / rate + Math.random() * 0.04, f = fade(tt) * fade(tt); // the squad halts, the last steps fall quiet
-          noise(tt, 0.09, 650, 220, 0.09 * f, "bandpass", 1.1, out);
-          noise(tt + 0.01, 0.05, 2200, 900, 0.025 * f, "bandpass", 1.5, out); // gravel under the boots
-          tone(tt, 0.07, 95, 55, 0.07 * f, "sine", out);
-          if (Math.random() < 0.1) noise(tt + 0.05, 0.04, 4200, 3000, 0.012 * f, "bandpass", 3, out); // kit rattling
+      // a squad marching in step: 120 steps a minute, every boot of the squad lands together (a few
+      // milliseconds apart, which gives the full sound of a group); left and right foot differ a little;
+      // even a short move is heard as at least four steps, the last ones falling quiet as the squad halts
+      const rate = 2, n = Math.max(4, Math.ceil((D + 0.5) * rate));
+      for (let k = 0; k < n; k++) {
+        const tt = t + 0.05 + k / rate, f = k < n - 2 ? 1 : k === n - 2 ? 0.6 : 0.3, left = k % 2 === 0;
+        for (let b = 0; b < 5; b++) {
+          const bt = tt + Math.random() * 0.018;
+          noise(bt, 0.11, left ? 600 : 520, 180, 0.07 * f, "bandpass", 1.1, out);    // the boot on the ground
+          noise(bt + 0.008, 0.06, 2000, 800, 0.018 * f, "bandpass", 1.4, out);      // gravel
         }
+        tone(tt, 0.09, left ? 92 : 84, 50, 0.11 * f, "sine", out);                   // the weight of the squad
+        noise(tt + 0.06, 0.07, 3800, 2600, 0.01 * f, "bandpass", 3, out);           // kit moving with the step
       }
     } else if (kind === "heli") {
       // main rotor blade slap ("wop-wop") and the buzz of the tail rotor
