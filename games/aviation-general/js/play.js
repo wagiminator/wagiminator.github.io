@@ -255,7 +255,7 @@
     c.save();
     c.beginPath(); c.rect(MAP.x, MAP.y, MAP.w, MAP.h); c.clip();
     c.translate(MAP.x, MAP.y); c.scale(P.cam.z, P.cam.z); c.translate(-P.cam.x, -P.cam.y);
-    c.drawImage(D.mapCanvas, 0, 0, D.mapCanvas.width / D.mapScale, D.mapCanvas.height / D.mapScale);
+    D.drawMap(c, P.cam.x, P.cam.y, P.cam.x + MAP.w / P.cam.z, P.cam.y + MAP.h / P.cam.z, c.getTransform().a);
     const u = selU(), me = player();
     const vis = s.vis[me];
     // overlays
@@ -618,6 +618,7 @@
     const sc = S().scen, M = [
       { label: "Resume", on: () => { P.menu = false; } },
       { label: "How to play", on: () => { P.menu = false; MG.Main.setState("help", { back: "play" }); } },
+      { label: "Database", on: () => { P.menu = false; MG.Main.setState("database", { back: "play", nat: player() }); } },
       { label: "Restart battle", on: () => { MG.Store.set("save", null); P.menu = false; MG.Main.setState("play", { scen: sc.camp ? MG.Campaign.scenario(sc.camp.army, sc.camp.index) : sc }); } },
     ];
     if (sc.camp) M.push({ label: "Campaign", on: () => { P.menu = false; MG.Main.setState("campaign", { army: sc.camp.army }); } });

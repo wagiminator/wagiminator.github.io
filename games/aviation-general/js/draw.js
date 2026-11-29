@@ -112,6 +112,75 @@
   };
   D.texReady = () => TEXN.every((n) => tex[n]);
 
+  /* ---------- sharper map when zoomed in ----------
+     The map canvas holds about two pixels per world unit. Zoomed in further, the visible part is
+     rebuilt in tiles of 3 or 4 pixels per unit and sharpened with an unsharp mask (an SVG
+     convolution filter used as canvas filter). Finished tiles are cached, new ones are made from
+     the middle of the screen outwards within a time budget per frame. */
+  const TILE = 128, PAD = 4, MAXTILES = 48, BUDGET = 10; // BUDGET: ms per frame for new tiles
+  const tiles = new Map();
+  let tilesFor = null, sharpOK = null;
+  function sharpFilters() {
+    if (sharpOK !== null) return sharpOK;
+    sharpOK = false;
+    try {
+      const probe = document.createElement("canvas").getContext("2d");
+      if (!probe || !("filter" in probe)) return false;
+      const k = (a) => [0, -a, 0, -a, 1 + 4 * a, -a, 0, -a, 0].map((v) => +v.toFixed(3)).join(" ");
+      const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("width", "0"); svg.setAttribute("height", "0");
+      svg.style.position = "absolute"; svg.style.width = svg.style.height = "0"; svg.setAttribute("aria-hidden", "true");
+      svg.innerHTML =
+        `<filter id="mgSharp" color-interpolation-filters="sRGB"><feConvolveMatrix order="3" kernelMatrix="${k(0.55)}" preserveAlpha="true" edgeMode="duplicate"/></filter>`;
+      document.body.appendChild(svg);
+      sharpOK = true;
+    } catch (e) { sharpOK = false; }
+    return sharpOK;
+  }
+  // one tile: world rectangle (tx·TILE … +TILE) with a small margin, at d pixels per world unit
+  function makeTile(tx, ty, d) {
+    const src = D.mapCanvas, k = D.mapScale;
+    const wx = tx * TILE - PAD, wy = ty * TILE - PAD, ws = TILE + 2 * PAD;
+    const cv = document.createElement("canvas");
+    cv.width = Math.ceil(ws * d); cv.height = Math.ceil(ws * d);
+    const c = cv.getContext("2d");
+    c.fillStyle = "#1b2026"; c.fillRect(0, 0, cv.width, cv.height);
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
+    // enlarging and sharpening in one step is as sharp as two steps and faster
+    c.filter = "url(#mgSharp)";
+    c.drawImage(src, wx * k, wy * k, ws * k, ws * k, 0, 0, cv.width, cv.height);
+    c.filter = "none";
+    return { cv, d };
+  }
+  // draws the map for the visible world rectangle; px: screen pixels per world unit
+  D.drawMap = function (c, x0, y0, x1, y1, px) {
+    const src = D.mapCanvas, k = D.mapScale;
+    c.drawImage(src, 0, 0, src.width / k, src.height / k);
+    if (tilesFor !== src) { tiles.clear(); tilesFor = src; }
+    if (px < k * 1.15 || !sharpFilters()) return;
+    const d = px > 3 ? 4 : 3;
+    const ww = src.width / k, wh = src.height / k, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    const want = [];
+    for (let ty = Math.max(0, Math.floor(y0 / TILE)); ty * TILE < Math.min(y1, wh); ty++)
+      for (let tx = Math.max(0, Math.floor(x0 / TILE)); tx * TILE < Math.min(x1, ww); tx++)
+        want.push([tx, ty, Math.hypot((tx + 0.5) * TILE - mx, (ty + 0.5) * TILE - my)]);
+    want.sort((a, b) => a[2] - b[2]); // the middle of the screen first
+    const t0 = performance.now();
+    let made = 0;
+    for (const [tx, ty] of want) {
+      const key = tx + "," + ty + "," + d;
+      let t = tiles.get(key);
+      if (!t) {
+        if (made && performance.now() - t0 > BUDGET) continue; // at least one per frame, then within the time budget
+        t = makeTile(tx, ty, d); made++;
+        tiles.set(key, t);
+        if (tiles.size > MAXTILES) tiles.delete(tiles.keys().next().value);
+      } else { tiles.delete(key); tiles.set(key, t); } // most recently used last
+      const p = PAD * t.d;
+      c.drawImage(t.cv, p, p, TILE * t.d, TILE * t.d, tx * TILE, ty * TILE, TILE, TILE);
+    }
+  };
+
   D.renderMap = function () {
     const S = G.S, R = D.R, k = Math.min(2, 3600 / D.worldW());
     const cv = document.createElement("canvas");
@@ -540,6 +609,7 @@
   }
 
   // main rotor blades over a picture: spinning with a blurred disc in flight, still when landed
+  D.rotors = (c, list, sc, t, seed) => rotors(c, list, sc, t, seed);
   function rotors(c, list, sc, t, seed) {
     for (const ro of list) {
       const hx = (ro.x - 128) * sc, hy = (ro.y - 128) * sc, r = ro.r * sc, ry = ro.ry, dir = ro.dir || 1;

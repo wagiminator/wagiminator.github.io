@@ -13,7 +13,8 @@ The 33 photo maps (tutorial and campaigns), the ground textures, the title pictu
   - **Tiger UHT** with long-range anti-tank missiles and Stinger missiles against enemy helicopters and drones (it also fires them back when one comes close), and **NH90** transport helicopters for air assault.
 - **Air defence:** Skyranger 30, IRIS-T SLM, Pantsir-S1, Tor-M2 and Verba MANPADS fire on every aircraft and drone they can see in their reach. Fly low behind ridges and forests to stay hidden. Overlays show the reach of known enemy air defence, and a flight path turns orange or red where it is in danger.
 - **Air assault and paratroopers:** NH90s fly infantry to a landing zone; the Fallschirmjäger jump from a transport aircraft, with air defence along the flight path and scatter from the wind. Both sit under SPECIALS in the side panel; the transport aircraft (A400M, Il-76, C-17, Y-20) is shown flying in.
-- **Reconnaissance:** fast reconnaissance vehicles (one or two more in every battle) that move under cover – the enemy only spots them from two hexes away unless they fire – and reconnaissance UAVs; every five turns each side receives a new UAV at its own map edge.
+- **Database:** every system with its picture, movement, sight and fire ranges in hexes, what it is and how to play it – from the title menu and the in-game menu (Esc).
+- **Reconnaissance:** fast reconnaissance vehicles (one or two more in every battle) that move under cover – the enemy only spots them from two hexes away (UAVs and helicopters from three) unless they fire – and reconnaissance UAVs; every five turns each side receives a new UAV at its own map edge.
 - **Long range attack UAV:** once per turn a swarm of one-way attack drones strikes any reconnoitred enemy. The drones route around known air defence where possible; air defence they must pass shoots some down, but each system fires only one salvo and downs at most 5 drones (saturation). A fresh flight of 10 drones is ready every turn; the Fallschirmjäger jump only once per battle.
 - **Engineers:** hidden minefields, mines scattered by MARS II and ISDM that last four turns, the Kodiak mine-clearing vehicle, the Leguan bridge layer, and engineers who blow bridges. The enemy blows the bridges when you come close.
 - **Loitering munitions and UAVs:** LUNA NG, Orlan-10, Lancet, and a German loitering munition team.
@@ -71,7 +72,8 @@ Every unit type has a transparent 256 × 256 WebP picture in `assets/units/` (to
 - `js/campaign.js`: the campaigns – map generator, battles, orders of battle, progress
 - `js/ai.js`: the computer commander
 - `js/audio.js`: sound effects and a quiet music loop
-- `js/draw.js`: the map, units, markers and effects
+- `js/draw.js`: the map (sharpened in tiles when zoomed in), units, markers and effects
 - `js/play.js`: the battle screen – camera, orders, overlays, panel, playback of events, the computer's turn
 - `js/ui.js`: title, army choice, campaign, briefing and help screens
+- `js/db.js`: the database of all systems
 - `js/main.js`: main loop, scaling, fullscreen, screen wake lock, state machine

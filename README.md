@@ -652,7 +652,7 @@ Tower-defense garden game as a homage to the PC classic Plants vs. Zombies (PopC
 - Tracker-style soundtrack, sound effects and short voice announcements (Web Speech API, can be switched off).
 - Mouse and touch, keyboard and gamepad controls, fullscreen mode (F); progress is saved in the browser.
 
-Code: `js/plants.js` (plants), `js/zombies.js` (zombies and boss), `js/levels.js` (areas, levels, modes, waves, save game), `js/game.js` (board, rules, special modes), `js/draw.js` (backgrounds and drawing helpers), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/main.js` (main loop); see `games/garden-siege/README.md`.
+Code: `js/plants.js` (plants), `js/zombies.js` (zombies and boss), `js/levels.js` (areas, levels, modes, waves, save game), `js/game.js` (board, rules, special modes), `js/draw.js` (backgrounds and drawing helpers), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/db.js` (database of all systems), `js/main.js` (main loop); see `games/garden-siege/README.md`.
 
 ### Feather Frenzy
 
@@ -665,7 +665,7 @@ Grouse-shooting arcade game as a homage to the PC classic Moorhuhn (Witan Entert
 - Tracker-style soundtrack for every level, sound effects and short voice announcements (Web Speech API, can be switched off).
 - Mouse and touch, keyboard and gamepad controls, fullscreen mode (F); progress and scores are saved in the browser.
 
-Code: `js/scenes.js` (levels, layers, props), `js/birds.js` (grouse, animals and other sprites), `js/game.js` (round, shooting, scoring, HUD), `js/draw.js` (drawing and landscape helpers), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/main.js` (main loop); see `games/feather-frenzy/README.md`.
+Code: `js/scenes.js` (levels, layers, props), `js/birds.js` (grouse, animals and other sprites), `js/game.js` (round, shooting, scoring, HUD), `js/draw.js` (drawing and landscape helpers), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/db.js` (database of all systems), `js/main.js` (main loop); see `games/feather-frenzy/README.md`.
 
 ### Starlane Command
 
@@ -678,7 +678,7 @@ Real-time fleet command game as a homage to SPACECOM (Flow Combine / 11 bit stud
 - Tracker-style soundtrack, sound effects and short voice reports (Web Speech API, can be switched off).
 - Mouse and touch (drag to send fleets), keyboard and gamepad controls, fullscreen mode (F); progress is saved in the browser.
 
-Code: `js/game.js` (simulation), `js/ai.js` (computer commanders), `js/maps.js` (operations and map generator), `js/play.js` (tactical map, command panel, orders), `js/draw.js` (display style and widgets), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/main.js` (main loop); see `games/starlane-command/README.md`.
+Code: `js/game.js` (simulation), `js/ai.js` (computer commanders), `js/maps.js` (operations and map generator), `js/play.js` (tactical map, command panel, orders), `js/draw.js` (display style and widgets), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/db.js` (database of all systems), `js/main.js` (main loop); see `games/starlane-command/README.md`.
 
 ### Mossling March
 
@@ -691,7 +691,7 @@ Puzzle game as a homage to the classic Lemmings (DMA Design / Psygnosis, 1991). 
 - Tracker-style soundtrack for every landscape, sound effects and a few voice lines (Web Speech API, can be switched off).
 - Mouse and touch, keyboard and gamepad controls, fullscreen mode (F); progress is saved in the browser.
 
-Code: `js/terrain.js` (destructible terrain), `js/sprites.js` (mosslings, hatch and door), `js/game.js` (simulation and jobs), `js/levels.js` (levels), `js/play.js` (playfield, job panel, minimap, input), `js/draw.js` (drawing helpers and widgets), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/main.js` (main loop); see `games/mossling-march/README.md`.
+Code: `js/terrain.js` (destructible terrain), `js/sprites.js` (mosslings, hatch and door), `js/game.js` (simulation and jobs), `js/levels.js` (levels), `js/play.js` (playfield, job panel, minimap, input), `js/draw.js` (drawing helpers and widgets), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/db.js` (database of all systems), `js/main.js` (main loop); see `games/mossling-march/README.md`.
 
 ### Mole Mayhem
 
@@ -704,7 +704,7 @@ Turn-based artillery game as a homage to the classic Worms (Team17, 1995). Teams
 - Tracker-style soundtracks for every landscape and for sudden death, sound effects and short voice calls (Web Speech API, can be switched off).
 - Keyboard, mouse, touch (on-screen buttons) and gamepad controls, zoom, drag the map to look around, fullscreen mode (F).
 
-Code: `js/terrain.js` (island generator, textures, craters), `js/moles.js` (moles, weapons, objects), `js/game.js` (turns, physics, weapons, explosions), `js/ai.js` (computer players), `js/play.js` (camera, HUD, weapon menu, controls), `js/draw.js` (drawing helpers and widgets), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/main.js` (main loop); see `games/mole-mayhem/README.md`.
+Code: `js/terrain.js` (island generator, textures, craters), `js/moles.js` (moles, weapons, objects), `js/game.js` (turns, physics, weapons, explosions), `js/ai.js` (computer players), `js/play.js` (camera, HUD, weapon menu, controls), `js/draw.js` (drawing helpers and widgets), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/db.js` (database of all systems), `js/main.js` (main loop); see `games/mole-mayhem/README.md`.
 
 ### Pearl Panic
 
@@ -717,7 +717,7 @@ Marble-shooting puzzle game as a homage to the classic Zuma (PopCap, 2003). Chai
 - Tracker-style soundtrack for every world, a fast tune when the chain gets close to the clam, sound effects and short voice calls (Web Speech API, can be switched off).
 - Mouse, touch, keyboard and gamepad controls, fullscreen mode (F); every pearl colour also carries its own symbol.
 
-Code: `js/levels.js` (track shapes, worlds, levels), `js/game.js` (chains, shots, matches, combos, power pearls), `js/sprites.js` (pearls, Puff, clam, backdrops, grooves), `js/play.js` (level screen, HUD, controls), `js/draw.js` (drawing helpers and widgets), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/main.js` (main loop); see `games/pearl-panic/README.md`.
+Code: `js/levels.js` (track shapes, worlds, levels), `js/game.js` (chains, shots, matches, combos, power pearls), `js/sprites.js` (pearls, Puff, clam, backdrops, grooves), `js/play.js` (level screen, HUD, controls), `js/draw.js` (drawing helpers and widgets), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/db.js` (database of all systems), `js/main.js` (main loop); see `games/pearl-panic/README.md`.
 
 ### Woolly Wallop
 
@@ -732,7 +732,7 @@ Slingshot physics game as a homage to the slingshot games of the early smartphon
 - Tracker-style soundtrack for every landscape, bleating sheep and crashing blocks, short voice calls (Web Speech API, can be switched off).
 - Mouse, touch, keyboard and gamepad controls, fullscreen mode (F).
 
-Code: `js/physics.js` (rigid-body engine), `js/levels.js` (materials, sheep and wolves, landscapes, levels), `js/game.js` (slingshot, flight, tricks, damage, scoring), `js/sprites.js` (flock, wolves, blocks, landscapes), `js/play.js` (level screen, camera, HUD, controls), `js/draw.js` (drawing helpers and widgets), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/main.js` (main loop); see `games/woolly-wallop/README.md`.
+Code: `js/physics.js` (rigid-body engine), `js/levels.js` (materials, sheep and wolves, landscapes, levels), `js/game.js` (slingshot, flight, tricks, damage, scoring), `js/sprites.js` (flock, wolves, blocks, landscapes), `js/play.js` (level screen, camera, HUD, controls), `js/draw.js` (drawing helpers and widgets), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/db.js` (database of all systems), `js/main.js` (main loop); see `games/woolly-wallop/README.md`.
 
 ### Starhaul
 
@@ -759,10 +759,11 @@ Turn-based hex strategy game as a homage to Panzer General (SSI, 1994), set in a
 - Engineers, hidden and scattered minefields, mine clearing, bridge layers and bridges blown by the enemy; loitering munitions and reconnaissance drones; infantry that digs in.
 - Computer opponent that knows only what its units spot and attacks or defends along a cost map across bridges, fords and mine lanes.
 - 32 generated campaign battles on maps from 27 × 18 to 36 × 23 hexes, attacks and defences, with prestige for reinforcements carried over between battles; automatic saving at the start of every turn.
+- A database of every system with its picture, ranges in hexes and how to play it.
 - A synthesized sound for every weapon system with an outdoor echo.
 - Mouse, touch, keyboard and gamepad controls, fullscreen mode.
 
-Code: `js/data.js` (nations, unit types), `js/rules.js` (movement, line of sight, combat, air defence, logistics, air assault, specials), `js/maps.js` (tutorial battle), `js/campaign.js` (campaign map generator and orders of battle), `js/ai.js` (computer opponent), `js/play.js` (map screen, side panel, coach, animations), `js/draw.js` (map, units, drawing helpers), `js/audio.js` (weapon sounds and music), `js/ui.js` (screens), `js/util.js` (helpers), `js/main.js` (main loop); see `games/aviation-general/README.md`.
+Code: `js/data.js` (nations, unit types), `js/rules.js` (movement, line of sight, combat, air defence, logistics, air assault, specials), `js/maps.js` (tutorial battle), `js/campaign.js` (campaign map generator and orders of battle), `js/ai.js` (computer opponent), `js/play.js` (map screen, side panel, coach, animations), `js/draw.js` (map, units, drawing helpers), `js/audio.js` (weapon sounds and music), `js/ui.js` (screens), `js/db.js` (database of all systems), `js/util.js` (helpers), `js/main.js` (main loop); see `games/aviation-general/README.md`.
 
 ## Start page
 

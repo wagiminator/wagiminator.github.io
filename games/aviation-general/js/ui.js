@@ -64,8 +64,9 @@
       items.push({ label: "Tutorial: Operation Brückenkopf", on: () => MG.Main.setState("briefing", { scen: MG.SCENARIOS[0] }) });
       items.push({ label: prog.tut ? "Campaigns" : "Campaigns (win the tutorial)", disabled: !prog.tut, on: () => MG.Main.setState("armies") });
       items.push({ label: "How to play", on: () => MG.Main.setState("help", { back: "title" }) });
+      items.push({ label: "Database", on: () => MG.Main.setState("database", { back: "title" }) });
       items.push({ label: "Sound: " + (A.muted ? "off" : "on") + " (M)", on: () => A.toggleMute() });
-      items.forEach((b, k) => Object.assign(b, { x: bx, y: 188 + k * 40, w: 340, h: 34, size: 16 }));
+      items.forEach((b, k) => Object.assign(b, { x: bx, y: 188 + k * 36, w: 340, h: 31, size: 16 }));
       menu(this, items);
     },
     update(dt) { bgT += dt; },
@@ -73,7 +74,7 @@
       if (picture(c, 0)) {
         const g = c.createLinearGradient(0, 0, 0, 200); g.addColorStop(0, "rgba(10,12,16,0.55)"); g.addColorStop(1, "rgba(10,12,16,0)");
         c.fillStyle = g; c.fillRect(0, 0, W, 200);
-        c.fillStyle = "rgba(10,12,16,0.35)"; c.fillRect(W - 420, 180, 380, (this.items || []).length * 40 + 10);
+        c.fillStyle = "rgba(10,12,16,0.35)"; c.fillRect(W - 420, 180, 380, (this.items || []).length * 36 + 10);
       } else background(c, 0);
       c.shadowColor = "rgba(0,0,0,0.7)"; c.shadowBlur = 14;
       D.text(c, "AVIATION GENERAL", W / 2, 78, 64, "#ffd36a", "center", 900, D.LOGO);
@@ -205,13 +206,13 @@
     ["Your turn", "Select a unit and click a lit hex to move it, or a red ring to attack. Each ground unit moves once and then may fire; it cannot move after firing. Press E or the button to end the turn, N to jump to the next unit with something to do. Units that stay put dig in a little each turn; infantry can also choose Dig in: no move or fire that turn, but two levels deeper (more defence) until it moves again."],
     ["Go · Slow Go · No Go", "Every hex is Go, Slow Go (costs two points, vehicles cannot fire afterwards) or No Go for each kind of running gear: tracked, wheeled or on foot. Forests are No Go for tracked vehicles except along a road. Roads are faster. Rivers are No Go except at bridges, at the ford, for amphibious vehicles, or for infantry who swim across with their whole move. Press G to colour the map for the selected unit."],
     ["Sight and range", "Forests, towns and higher ground block the view; from a hill you see one hex further. Units in forests and towns are only seen from next door or when they fire. In close terrain all direct fire is at one hex (two for helicopters). Artillery needs another unit to spot its target. Press V to see what the selected unit sees."],
-    ["Reconnaissance", "Reconnaissance vehicles are fast (10 hexes on wheels), see five hexes and move under cover: the enemy only spots them from two hexes away, unless they fire. Reconnaissance UAVs fly high over everything; every five turns each side receives a new one, which enters at its own map edge."],
+    ["Reconnaissance", "Reconnaissance vehicles are fast (10 hexes on wheels), see five hexes and move under cover: the enemy only spots them from two hexes away (UAVs and helicopters from three), unless they fire. Reconnaissance UAVs fly high over everything; every five turns each side receives a new one, which enters at its own map edge."],
     ["Helicopters", "Helicopters fly over everything, may move, fire and then fly on with the rest of their move, and use one fuel per hex. To fire, a helicopter pops up over the trees: it sees over forests and villages in between and has its full range into forests and towns, but air defence sees it better then. The Tiger also carries Stinger missiles (range 3) against enemy helicopters and drones and fires them back when one comes close. Land next to or on a FARP to refuel, rearm and repair – they then sit on the ground until your next turn, open to artillery and drones. Out of fuel means an emergency landing. The LKH carries one quad launcher with Spike ER2 on each side: it fires at anything a friendly unit spots, without its own line of sight. At a FARP it can swap to rockets and a 20 mm gun against soft targets. A red, struck-through crosshair marks a helicopter that has already fired this turn."],
     ["Air defence", "Skyranger, IRIS-T, Pantsir, Tor and infantry with MANPADS fire on every aircraft and drone that flies, lands or attacks within their reach – but only if they can see it. Fly low behind hills and forests. Press T to show the reach of the enemy air defence you know about; the flight path turns orange or red where it is in danger."],
     ["Air assault and parachutes", "An NH90 picks up infantry from its own or a neighbouring hex, flies them and lands them on open ground or a road. A hot landing zone costs strength. The Fallschirmjäger under SPECIALS jump from a transport aircraft (A400M, Il-76, C-17, Y-20); air defence on the flight path fires at the aircraft, and the wind may scatter the jump."],
     ["Long range attack UAV", "Also under SPECIALS: once per turn the one-way attack drones strike any enemy you have reconnoitred, anywhere on the map. They take off from your map edge and fly around known air defence where they can; air defence they cannot avoid shoots some of them down – each system fires one salvo and downs at most 5 drones, so a swarm can saturate a single system. Every turn a fresh flight of 10 drones is ready again."],
     ["Mines and bridges", "Engineers and minelayers lay hidden minefields next to them; MARS II and ISDM scatter mines several hexes away that everyone can see and that last four turns. Reconnaissance, engineers and UAVs find mines nearby. The Kodiak clears a minefield in two steps (first a lane), engineers breach a lane. The Leguan lays an assault bridge over a river hex and can recover it. Engineers can blow bridges – the enemy will."],
-    ["Winning", "The attacker must take all objectives (flags) before the last turn; the defender wins by holding at least one. Win the tutorial to unlock the campaigns: Germany, Russia, the USA and China each fight eight battles on growing maps. The battle also ends when one side has no ground forces left. Prestige comes from hits and captured objectives and pays for reinforcements and Spike ER2. The game saves itself at the start of each of your turns."],
+    ["Winning", "The attacker must take all objectives (flags) before the last turn; the defender wins by holding at least one. Win the tutorial to unlock the campaigns: Germany, Russia, the USA and China each fight eight battles on growing maps. The battle also ends when one side has no ground forces left. Prestige comes from hits and captured objectives and pays for reinforcements and Spike ER2. The game saves itself at the start of each of your turns. The Database (title menu and Esc menu) shows every system with its ranges and how to play it."],
   ];
   States.help = {
     enter(arg) { this.back = (arg && arg.back) || "title"; this.page = 0; },
