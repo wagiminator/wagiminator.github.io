@@ -118,7 +118,7 @@
       U("fsj", "DE", -1, -1, { reserve: true });
       U("lrauv", "DE", -1, -1, { reserve: true });
       U("pio", "DE", 5, 11);
-      U("fennek", "DE", 7, 5);
+      U("fennek", "DE", 7, 5); U("fennek", "DE", 7, 12);
       U("pzh2000", "DE", 1, 8); U("pzh2000", "DE", 1, 11);
       U("mars2", "DE", 0, 9);
       U("skyranger", "DE", 3, 7);
@@ -149,6 +149,7 @@
       U("farp", "RU", 26, 10);
       U("ka52", "RU", 26, 10);
       U("orlan", "RU", 25, 8);
+      U("tigr", "RU", 21, 6, dug(1));
       U("lancet", "RU", 24, 9);
     },
     // where the computer defender keeps its forces

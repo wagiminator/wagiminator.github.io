@@ -951,11 +951,30 @@
       u.moved = u.attacked = u.noAttack = false; u.attackedNoMove = false; u.mpUsed = 0; u.still = true;
       if (u.landed && !u.grounded) u.landed = false;
     }
+    if (S.turn > 1 && (S.turn - 1) % G.UAV_EVERY === 0) reinforceUAV(side);
     for (let i = 0; i < N; i++) {
       const m = S.hex[i].mine;
       if (m && m.remote && m.side === side && m.expires <= S.turn) { S.hex[i].mine = null; if (side === S.scen.player) G.log("Scattered mines have self-neutralised.", "#aab4c0"); }
     }
   }
+  // every 5 turns each side receives a new reconnaissance UAV; it enters at the side's own map edge
+  G.UAV_EVERY = 5;
+  function reinforceUAV(side) {
+    const S = G.S, tid = MG.ROLES[side] && MG.ROLES[side].uav;
+    if (!tid || !TY[tid]) return;
+    const col = S.scen.dropEdge ? S.scen.dropEdge[side] : 0, mid = Math.floor(G.H / 2);
+    const rows = []; for (let r = 0; r < G.H; r++) rows.push(r);
+    rows.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
+    for (const r of rows) {
+      const i = G.idx(col, r);
+      if (G.at(i, true)) continue;
+      newUnit(tid, side, i);
+      if (side === S.scen.player) G.log("Reinforcement: a new " + TY[tid].name + " has arrived at your map edge.", "#9fe08a");
+      else G.log("The enemy has launched a new reconnaissance UAV.", "#ffb36a");
+      return;
+    }
+  }
+
   G.endTurn = function () {
     const S = G.S;
     if (S.over) return;
