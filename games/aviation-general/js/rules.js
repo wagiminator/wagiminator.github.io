@@ -237,6 +237,7 @@
   };
   const adjacentTo = (i, side) => { for (const j of NB[i]) { const g = G.at(j, false); if (g && g.side === side) return true; } return false; };
 
+  G.RECON_STEALTH = 2; // how close an enemy must be to spot a reconnaissance vehicle
   G.updateVis = function () {
     const S = G.S;
     for (const side of G.SIDES) {
@@ -257,6 +258,9 @@
           }
         } else if (vis[e.idx]) seen = !G.isClose(e.idx) || adjacentTo(e.idx, side) || e.revealed >= S.half;
         if (e.revealed >= S.half && !seen && !e.type.isAir) seen = vis[e.idx] === 1;
+        // reconnaissance vehicles move under cover: spotted only from close by, unless they have just fired
+        if (seen && e.type.recon && !e.type.isAir && !(e.revealed >= S.half))
+          seen = own.some((o) => G.dist(o.idx, e.idx) <= G.RECON_STEALTH && G.los(o.idx, e.idx, G.eyeH(o), H_EYE));
         if (seen) { spot.add(e.id); S.mem[side].set(e.id, { idx: e.idx, tid: e.tid, half: S.half }); }
       }
       for (const [id, m] of S.mem[side]) { const u = G.byId(id); if (!u || !u.alive) S.mem[side].delete(id); else if (S.half - m.half > 6) S.mem[side].delete(id); }
