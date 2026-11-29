@@ -842,8 +842,7 @@
     const dir = G.col(target) >= G.col(entry) ? 1 : -1;
     const beyond = G.idx(U.clamp(G.col(target) + dir * 6, 0, G.W - 1), G.row(target));
     const flight = path.concat(G.line(target, beyond).slice(1));
-    sfx("plane");
-    ev({ type: "plane", kind: "transport", path: flight, side: u.side, dur: flight.length * 0.1 });
+    ev({ type: "plane", kind: "transport", path: flight, side: u.side, dur: flight.length * 0.1, drop: path.length / flight.length });
     // air defence along the flight path fires at the aircraft; the losses fall on the paratroopers
     const fired = new Set();
     for (const i of path) {
@@ -922,7 +921,6 @@
     u.str = 10;
     let n = 10;
     const path = G.strikeRoute(u, target), step = 0.08;
-    sfx("drone");
     ev({ type: "plane", kind: "uav", path, side: u.side, dur: path.length * step, n: 4 });
     // every air defence system engages the swarm once, where it first sees it in reach;
     // a salvo holds at most 5 interceptors, so one system never downs more than 5 drones (saturation)

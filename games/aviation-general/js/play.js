@@ -57,6 +57,8 @@
     if (S().side !== player()) startAI();
   };
 
+  // the sound of each army's transport aircraft: the A400M has turboprops, the others jet engines
+  const TRANSPORT_SOUND = { DE: "turboprop", RU: "jet", US: "jet", CN: "jet" };
   /* ---------------- playing back events ---------------- */
   function seenByPlayer(u, before) { return u && (u.side === player() || before.has(u.id) || S().spot[player()].has(u.id)); }
   function play(evs, before = new Set()) {
@@ -88,7 +90,12 @@
       else if (e.type === "dead") { const u = G.byId(e.u); if (u) u.deadT = t0 + 0.2; }
       else if (e.type === "str") { const u = G.byId(e.u); if (u) (u.strHold = (u.strHold || []).filter((h) => h.until > now)).push({ v: e.v, until: t0 }); }
       else if (e.type === "flag") P.sounds.push({ t: t0, n: "flag" });
-      else if (e.type === "plane") { P.planes.push({ ...e, t0 }); end = Math.max(end, t0 + e.dur); }
+      else if (e.type === "plane") {
+        P.planes.push({ ...e, t0 }); end = Math.max(end, t0 + e.dur);
+        const sx = (i) => ((D.cx(i) - P.cam.x) * P.cam.z - MAP.w / 2) / (MAP.w / 2);
+        const kind = e.kind === "uav" ? "swarm" : TRANSPORT_SOUND[e.side] || "jet";
+        P.sounds.push({ t: t0, flight: [kind, e.dur, e.drop || 0.5, sx(e.path[0]), sx(e.path[e.path.length - 1]), 6] });
+      }
       else if (e.type === "appear") { const u = G.byId(e.u); if (u) u.showAt = t0 + 0.7; }
       else if (e.type === "chute") { P.floats.push({ i: e.i, txt: "⛉", t0, col: "#ffffff", chute: true }); end = Math.max(end, t0 + 0.8); }
       else if (e.type === "sfx") { const u = e.u ? G.byId(e.u) : null; if (!u || seenByPlayer(u, before)) P.sounds.push({ t: t0, n: e.name }); }
@@ -230,7 +237,7 @@
 
   P.update = function (dt) {
     P.now += dt; D.clock = P.now;
-    while (P.sounds.length && P.sounds[0].t <= P.now) { const s = P.sounds.shift(); if (s.move) A.move(...s.move); else A.sfx(s.n); }
+    while (P.sounds.length && P.sounds[0].t <= P.now) { const s = P.sounds.shift(); if (s.move) A.move(...s.move); else if (s.flight) A.flight(...s.flight); else A.sfx(s.n); }
     P.sounds.sort((a, b) => a.t - b.t);
     if (P.aiOn && !P.menu) aiTick();
     P.fx = P.fx.filter((f) => P.now - f.t0 < (f.dur || 0.6) + 0.4);
