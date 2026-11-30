@@ -60,4 +60,9 @@ curl -fL -o assets/models/ka52.glb "https://d2ol7oe51mr4n9.cloudfront.net/user_3
 curl -fL -o assets/models/a400m.glb "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/449fef4d-310d-4acb-b09e-10cffa4989e7.glb"
 curl -fL -o assets/models/lrauv.glb "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/48f9be98-01f4-47be-bfe8-daeda6da94f4.glb"
 curl -fL -o assets/models/luna.glb "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/dcca375e-acf7-487d-95cd-eb3aff2a3a0e.glb"
+curl -fL -o assets/models/farp.glb "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/55ef96df-62c6-45da-a322-3e2e5f4dafeb.glb"
+curl -fL -o assets/models/inf_DE.glb "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/ec1ff2ba-4b54-42c0-9f60-e24afe60d209.glb"
+curl -fL -o assets/models/inf_RU.glb "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/7f13fbc1-707e-4407-8296-b88d57c1aa3c.glb"
+curl -fL -o assets/models/inf_US.glb "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/e1614a1d-35ab-45fb-bb38-b2362a50b4df.glb"
+curl -fL -o assets/models/inf_CN.glb "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/77816cb1-96ac-4f77-9110-0bac2c50badc.glb"
 ls -l assets assets/models
