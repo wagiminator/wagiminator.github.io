@@ -27,11 +27,11 @@
     skyranger: { remote: CDN + "eddbe27f-d372-4737-ae5c-195e5fc8a262.glb" },
     torm2: { remote: CDN + "445ad040-f004-4b2d-accc-61d8b5eef9af.glb" },
     pantsir: { remote: CDN + "2e9c777a-939f-49fc-8007-121e21e8b8f9.glb" },
-    mars2: { remote: CDN + "c678d4d4-2c41-4c9e-a445-219a36cf004e.glb", double: true }, // thin launcher walls
+    mars2: { remote: CDN + "abd258aa-dded-47fa-9235-ac3303a4bfd9.glb", double: true }, // thin launcher walls
     fennek: { remote: CDN + "e77c394b-b765-4a91-b9ee-2c5877e75980.glb" },
     tiger: { remote: CDN + "38463942-84ce-4410-b0c1-ea386c1fa171.glb", tail: { hub: [-5.3, 5.5, -0.65], r: 1.45, side: -1, z0: 0.28, z1: 1.15 } },
-    lkh: { remote: CDN + "14c81ee7-cfbc-4404-b58d-52943bf03144.glb", tail: { hub: [-5.42, 4.05, 0], r: 0.72, side: 1, z0: -0.25, z1: 0.25 } }, // fenestron
-    nh90: { remote: CDN + "df822b9e-124d-48dc-839d-fac9faf6cc36.glb", tail: { hub: [-6.92, 6.05, -0.05], r: 1.9, axis: "x", dx: 0.65, nx: 0.6, coreY: 6.5 } },
+    lkh: { remote: CDN + "14c81ee7-cfbc-4404-b58d-52943bf03144.glb" },
+    nh90: { remote: CDN + "540ec4d4-5445-4b41-ab96-dc6e0230c0bf.glb", tail: { hub: [-6.72, 5.67, 0.42], r: 1.45, side: 1, z0: 0.3, z1: 0.62 } },
     ka52: { remote: CDN + "b9985e92-c286-423f-b969-cdd77483a4bf.glb" },
     a400m: { remote: CDN + "449fef4d-310d-4acb-b09e-10cffa4989e7.glb" },
     lrauv: { remote: CDN + "48f9be98-01f4-47be-bfe8-daeda6da94f4.glb" },
@@ -646,6 +646,7 @@
   /* =====================================================================================
      3D models (GLB, made with Higgsfield): loaded once, cloned per unit
      ===================================================================================== */
+  let lidMat = null;
   const models = new Map(); // id -> { state: "loading"|"ok"|"none", scene, top, rotor }
   let loader = null;
   function model(id) {
@@ -678,7 +679,24 @@
         if (plug && plug.parent === par) {
           const piv = new THREE.Group(); piv.name = "turretPivot";
           piv.position.set(plug.position.x, 0, plug.position.z);
-          par.add(piv); turret.position.sub(piv.position); piv.add(turret); turret = piv;
+          par.add(piv); turret.position.sub(piv.position); piv.add(turret);
+          // a lid over the whole hole the turret leaves in the hull (the round plate covers only its middle), so the
+          // hull does not look open from above when the turret turns
+          sc.updateMatrixWorld(true);
+          let tm = null; turret.traverse((o) => { if (!tm && o.isMesh) tm = o; });
+          if (tm) {
+            const g = bakeGeo(tm), p = g.attributes.position, deck = plug.getWorldPosition(new THREE.Vector3()).y + 0.04 * par.getWorldScale(new THREE.Vector3()).y;
+            let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+            for (let i = 0; i < p.count; i++) if (p.getY(i) < deck + 0.45) { const x = p.getX(i), z = p.getZ(i); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+            const hm = sc.getObjectByName("hull");
+            if (hm) { const hb = new THREE.Box3().setFromObject(hm); x0 = Math.max(x0, hb.min.x + 0.15); x1 = Math.min(x1, hb.max.x - 0.15); z0 = Math.max(z0, hb.min.z + 0.15); z1 = Math.min(z1, hb.max.z - 0.15); }
+            if (x1 > x0 && z1 > z0) {
+              lidMat = lidMat || new THREE.MeshLambertMaterial({ color: 0x4a5040 });
+              const lid = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.1, z1 - z0), lidMat); lid.name = "lid"; lid.receiveShadow = true;
+              lid.position.set((x0 + x1) / 2, deck - 0.07, (z0 + z1) / 2); sc.add(lid); par.attach(lid);
+            }
+          }
+          turret = piv;
         }
       }
       if (info.tail) splitTail(sc, info.tail, e);
@@ -703,21 +721,12 @@
     if (!hull) return;
     sc.updateMatrixWorld(true);
     const g = bakeGeo(hull), pos = g.attributes.position, idx = g.index ? g.index.array : null, n = idx ? idx.length / 3 : pos.count / 3;
-    const vi = (k) => (idx ? idx[k] : k), keep = [], tail = [], e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+    const vi = (k) => (idx ? idx[k] : k), keep = [], tail = [];
     for (let f = 0; f < n; f++) {
       let cx = 0, cy = 0, cz = 0;
       for (let q = 0; q < 3; q++) { const v = vi(f * 3 + q); cx += pos.getX(v); cy += pos.getY(v); cz += pos.getZ(v); }
       cx /= 3; cy /= 3; cz /= 3;
-      let inside;
-      if (t.axis === "x") {
-        // blades across the flight direction: their faces look along x, the skin of the fin looks along z
-        const a = vi(f * 3), b = vi(f * 3 + 1), c = vi(f * 3 + 2);
-        e1.set(pos.getX(b) - pos.getX(a), pos.getY(b) - pos.getY(a), pos.getZ(b) - pos.getZ(a));
-        e2.set(pos.getX(c) - pos.getX(a), pos.getY(c) - pos.getY(a), pos.getZ(c) - pos.getZ(a));
-        e1.cross(e2).normalize();
-        inside = Math.hypot(cy - t.hub[1], cz - t.hub[2]) < t.r && Math.abs(cx - t.hub[0]) < t.dx && (Math.abs(e1.x) > t.nx || cy > t.coreY);
-      }
-      else { const sz = cz * (t.side || 1); inside = Math.hypot(cx - t.hub[0], cy - t.hub[1]) < t.r && sz > t.z0 && sz < t.z1; }
+      const sz = cz * (t.side || 1), inside = Math.hypot(cx - t.hub[0], cy - t.hub[1]) < t.r && sz > t.z0 && sz < t.z1;
       (inside ? tail : keep).push(vi(f * 3), vi(f * 3 + 1), vi(f * 3 + 2));
     }
     if (!tail.length) return;
@@ -726,9 +735,8 @@
     const H = new THREE.Mesh(hg, hull.material); H.name = "hull"; H.castShadow = H.receiveShadow = true;
     const T = new THREE.Mesh(tg, hull.material); T.name = "tailRotor"; T.position.set(t.hub[0], t.hub[1], t.hub[2]); T.castShadow = true;
     const disc = new THREE.Mesh(new THREE.CircleGeometry(t.r * 0.95, 24), new THREE.MeshBasicMaterial({ color: 0x22241f, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }));
-    if (t.axis === "x") disc.rotation.y = Math.PI / 2; else disc.position.z = (t.side || 1) * (t.z0 + t.z1) / 2 - t.hub[2];
+    disc.position.z = (t.side || 1) * (t.z0 + t.z1) / 2 - t.hub[2];
     disc.userData.disc = true; disc.visible = false; T.add(disc);
-    T.userData.axis = t.axis || "z";
     hull.parent.remove(hull); sc.add(H); sc.add(T);
     e.tail = true;
   }
@@ -1329,7 +1337,7 @@
         const live = u.alt > 0.3 || (u.rotorT != null && time - u.rotorT < 40);
         const hubs = v.rotor.userData.hubs;
         hubs.forEach((hb, i) => { if (live && P.speed > 0) hb.rotation.y += (i ? -1 : 1) * dt * 26; hb.children.forEach((ch2) => { if (ch2.userData.disc) ch2.visible = live && P.speed > 0; }); });
-        if (v.tail) { const on = live && P.speed > 0; if (on) v.tail.rotation[v.tail.userData.axis] += dt * 34; for (const ch2 of v.tail.children) if (ch2.userData.disc) ch2.visible = on; }
+        if (v.tail) { const on = live && P.speed > 0; if (on) v.tail.rotation.z += dt * 34; for (const ch2 of v.tail.children) if (ch2.userData.disc) ch2.visible = on; }
       }
     }
     for (const [id, v] of vis) if (!seen.has(id)) v.obj.visible = false;
