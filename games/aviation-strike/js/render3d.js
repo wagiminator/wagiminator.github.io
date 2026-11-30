@@ -27,11 +27,11 @@
     skyranger: { remote: CDN + "eddbe27f-d372-4737-ae5c-195e5fc8a262.glb" },
     torm2: { remote: CDN + "445ad040-f004-4b2d-accc-61d8b5eef9af.glb" },
     pantsir: { remote: CDN + "2e9c777a-939f-49fc-8007-121e21e8b8f9.glb" },
-    mars2: { remote: CDN + "c678d4d4-2c41-4c9e-a445-219a36cf004e.glb" },
+    mars2: { remote: CDN + "c678d4d4-2c41-4c9e-a445-219a36cf004e.glb", double: true }, // thin launcher walls
     fennek: { remote: CDN + "e77c394b-b765-4a91-b9ee-2c5877e75980.glb" },
-    tiger: { remote: CDN + "38463942-84ce-4410-b0c1-ea386c1fa171.glb" },
-    lkh: { remote: CDN + "14c81ee7-cfbc-4404-b58d-52943bf03144.glb" },
-    nh90: { remote: CDN + "df822b9e-124d-48dc-839d-fac9faf6cc36.glb" },
+    tiger: { remote: CDN + "38463942-84ce-4410-b0c1-ea386c1fa171.glb", tail: { hub: [-5.3, 5.5, -0.65], r: 1.45, side: -1, z0: 0.28, z1: 1.15 } },
+    lkh: { remote: CDN + "14c81ee7-cfbc-4404-b58d-52943bf03144.glb", tail: { hub: [-5.42, 4.05, 0], r: 0.72, side: 1, z0: -0.25, z1: 0.25 } }, // fenestron
+    nh90: { remote: CDN + "df822b9e-124d-48dc-839d-fac9faf6cc36.glb", tail: { hub: [-6.92, 6.05, -0.05], r: 1.9, axis: "x", dx: 0.65, nx: 0.6, coreY: 6.5 } },
     ka52: { remote: CDN + "b9985e92-c286-423f-b969-cdd77483a4bf.glb" },
     a400m: { remote: CDN + "449fef4d-310d-4acb-b09e-10cffa4989e7.glb" },
     lrauv: { remote: CDN + "48f9be98-01f4-47be-bfe8-daeda6da94f4.glb" },
@@ -48,8 +48,13 @@
   const modelId = (T) => (T.farp ? "farp" : T.id);
 
   R3.wanted = () => AS.Store.get("view", "3d") === "3d";
+  // checked once: every check makes a WebGL context, and browsers drop the oldest when there are too many
+  let webgl2 = null;
   R3.supported = function () {
-    try { const c = document.createElement("canvas"); return !!c.getContext("webgl2"); } catch (e) { return false; }
+    if (webgl2 === null) {
+      try { const c = document.createElement("canvas"), gl = c.getContext("webgl2"); webgl2 = !!gl; if (gl) { const ext = gl.getExtension("WEBGL_lose_context"); if (ext) ext.loseContext(); } } catch (e) { webgl2 = false; }
+    }
+    return webgl2;
   };
   // load three.js once (a classic script, so the game still starts from the disk without a server)
   R3.load = function (cb) {
@@ -110,9 +115,17 @@
         }
       }
     }
-    return hS(x, y);
+    return meshH(x, y);
   }
   R3.ground = (x, y) => ground(x, y);
+  // the height of the terrain mesh itself (its triangles over the cell corners), so feet and wheels sit on what is drawn
+  function meshH(x, y) {
+    const m = W3.m, vh = W3.vh;
+    if (!vh) return hS(x, y);
+    const C = M.CELL, fx = U.clamp(x / C, 0, m.cw - 1e-6), fy = U.clamp(y / C, 0, m.ch - 1e-6), i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, nx = m.cw + 1;
+    const a = vh[j * nx + i], b = vh[j * nx + i + 1], c = vh[(j + 1) * nx + i], d = vh[(j + 1) * nx + i + 1];
+    return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
+  }
 
   /* =====================================================================================
      Small textures made by code
@@ -157,10 +170,10 @@
   }
   function buildTerrain(P) {
     const m = W3.m, S = W3.S, cw = m.cw, ch = m.ch, C = M.CELL;
-    const nx = cw + 1, ny = ch + 1, pos = new Float32Array(nx * ny * 3), uv = new Float32Array(nx * ny * 2);
+    const nx = cw + 1, ny = ch + 1, pos = new Float32Array(nx * ny * 3), uv = new Float32Array(nx * ny * 2), vh = (W3.vh = new Float32Array(nx * ny));
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
       const x = Math.min(i * C, m.w), y = Math.min(j * C, m.h), o = j * nx + i;
-      pos[o * 3] = x; pos[o * 3 + 1] = hS(x, y); pos[o * 3 + 2] = y;
+      pos[o * 3] = x; pos[o * 3 + 1] = hS(x, y); pos[o * 3 + 2] = y; vh[o] = pos[o * 3 + 1];
       uv[o * 2] = x / m.w; uv[o * 2 + 1] = y / m.h;
     }
     const idx = new Uint32Array(cw * ch * 6);
@@ -267,6 +280,50 @@
     g.computeVertexNormals();
     return g;
   }
+  /* ---------- hedgerows ----------
+     Bushes on the borders between the parcels of fields and meadows, where the photo maps have their strips of
+     bushes. The border is found exactly with the parcel function of map.js (bisection between two cell centres), so
+     the bushes follow a smooth line, not the 8 m grid. Now and then a tree stands in the hedge. */
+  function hedgePoints() {
+    const m = W3.m, K = M.K, C = M.CELL, cw = m.cw, nz2 = U.noise2(m.desc.seed + 7), rnd = U.rng(m.desc.seed + 13);
+    const key = (x, y) => Math.floor((x + nz2(x / 300, y / 300) * 90) / 150) * 4096 + Math.floor((y + nz2(y / 300 + 9, x / 300) * 70) / 95);
+    const open = (k) => (m.ter[k] === K.FIELD || m.ter[k] === K.MEADOW) && !m.road[k] && !m.bridge[k] && m.house[k] < 0;
+    const bushes = [], trees = [];
+    const put = (x0, y0, x1, y1) => {
+      const ka = key(x0, y0);
+      if (ka === key(x1, y1)) return;
+      let lo = 0, hi = 1;
+      for (let b = 0; b < 7; b++) { const t = (lo + hi) / 2; if (key(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t) === ka) lo = t; else hi = t; }
+      const t = (lo + hi) / 2, x = x0 + (x1 - x0) * t + (rnd() - 0.5) * 1.2, y = y0 + (y1 - y0) * t + (rnd() - 0.5) * 1.2;
+      if (rnd() < 0.2) return; // gaps
+      if (rnd() < 0.07) trees.push([x, y, rnd(), rnd(), rnd()]);
+      else bushes.push([x, y, rnd(), rnd(), rnd()]);
+    };
+    for (let j = 1; j < m.ch - 1; j++) for (let i = 1; i < cw - 1; i++) {
+      const k = j * cw + i;
+      if (!open(k) || m.parcel[k] === undefined) continue;
+      // with the cell to the right and the cell below, two places along each border
+      if (open(k + 1) && !m.road[k + 2] && !m.road[k - 1]) for (const f of [0.25, 0.75]) put((i + 0.5) * C, (j + f) * C, (i + 1.5) * C, (j + f) * C);
+      if (open(k + cw) && !m.road[k + 2 * cw] && !m.road[k - cw]) for (const f of [0.25, 0.75]) put((i + f) * C, (j + 0.5) * C, (i + f) * C, (j + 1.5) * C);
+    }
+    return { bushes, trees };
+  }
+  function buildHedges(mat, pts) {
+    if (!pts.length) return;
+    // a bush: three squashed low-poly balls, darker at the bottom
+    const ball = (r, x, y, z) => { const g = new THREE.IcosahedronGeometry(r, 0).translate(x, y, z), p = g.attributes.position, col = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) { const v = 0.62 + 0.38 * U.clamp((p.getY(i) - 0.1) / 1.6, 0, 1); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = v; }
+      g.setAttribute("color", new THREE.BufferAttribute(col, 3)); return g; };
+    const geo = merge([ball(1.0, 0, 0.75, 0), ball(0.8, 0.75, 0.6, 0.25), ball(0.75, -0.7, 0.55, -0.2)]);
+    const im = new THREE.InstancedMesh(geo, mat, pts.length), mt = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+    pts.forEach(([x, y, a, b, c], i) => {
+      const s = 1.1 + a * 1.2; q.setFromAxisAngle(up, b * 6.283);
+      mt.compose(new THREE.Vector3(x, meshH(x, y) - 0.25, y), q, new THREE.Vector3(s * (0.9 + c * 0.4), s * (0.75 + b * 0.5), s)); im.setMatrixAt(i, mt);
+      im.setColorAt(i, col.setRGB(0.24 + c * 0.1, 0.34 + a * 0.12, 0.16 + b * 0.06));
+    });
+    im.castShadow = true; im.receiveShadow = true;
+    scene.add(im); trees.push(im);
+  }
   function buildForest() {
     const m = W3.m, K = M.K, C = M.CELL, rnd = U.rng(m.desc.seed + 5);
     const trunk = [0.42, 0.33, 0.24];
@@ -278,6 +335,8 @@
       if (m.ter[k] !== K.FOREST) continue;
       for (let t = 0; t < 2; t++) pts[rnd() < 0.55 ? 0 : 1].push([(i + rnd()) * C, (j + rnd()) * C, rnd(), rnd(), rnd()]);
     }
+    const hedge = hedgePoints();
+    pts[1].push(...hedge.trees);
     const mat = treeMaterial(), mt = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
     [conifer, broad].forEach((geo, g) => {
       if (!pts[g].length) return;
@@ -291,6 +350,7 @@
       im.castShadow = true; im.receiveShadow = true;
       scene.add(im); trees.push(im);
     });
+    buildHedges(new THREE.MeshLambertMaterial({ vertexColors: true }), hedge.bushes); // low bushes stay solid
   }
   /* ---------- houses ----------
      All houses of the map are one merged geometry with UVs in metres: the walls are cut into bays of about 3.2 m,
@@ -604,14 +664,26 @@
         if (o.isMesh) {
           o.castShadow = true; o.receiveShadow = true;
           const ms = Array.isArray(o.material) ? o.material : [o.material];
-          for (const mm of ms) { if ("metalness" in mm) { mm.metalness = 0; mm.roughness = Math.max(0.75, mm.roughness || 0); mm.metalnessMap = null; } }
+          for (const mm of ms) { if ("metalness" in mm) { mm.metalness = 0; mm.roughness = Math.max(0.75, mm.roughness || 0); mm.metalnessMap = null; } if (info.double) mm.side = THREE.DoubleSide; }
         }
         if (o.name === "hull") hull = o;
         if (o.name === "turret") turret = o;
         if (o.name === "mast") mast = o.getWorldPosition(new THREE.Vector3());
       });
+      // In the optimised (quantized) files the node "turret" carries the offset of the dequantization, so it would turn
+      // about the middle of its bounding box (with the gun far forward). Hang it into a group at the turret ring, which
+      // the plate "plug" under the turret marks.
+      if (turret) {
+        const plug = sc.getObjectByName("plug"), par = turret.parent;
+        if (plug && plug.parent === par) {
+          const piv = new THREE.Group(); piv.name = "turretPivot";
+          piv.position.set(plug.position.x, 0, plug.position.z);
+          par.add(piv); turret.position.sub(piv.position); piv.add(turret); turret = piv;
+        }
+      }
+      if (info.tail) splitTail(sc, info.tail, e);
       const bb = new THREE.Box3().setFromObject(sc);
-      e.scene = sc; e.top = bb.max.y; e.state = "ok"; e.turretName = turret ? "turret" : null; e.mast = mast;
+      e.scene = sc; e.top = bb.max.y; e.state = "ok"; e.turretName = turret ? turret.name : null; e.mast = mast;
       void hull;
     };
     const fail2 = () => { e.state = "none"; };
@@ -624,6 +696,42 @@
   /* =====================================================================================
      Rotors (turned by code, as in 2D)
      ===================================================================================== */
+  // a tail rotor that turns: the triangles of the hull in a short cylinder around the hub (radius t.r, across the fin
+  // from t.z0 to t.z1 on side t.side) go into a mesh of their own whose pivot is the hub; it turns about the z axis
+  function splitTail(sc, t, e) {
+    let hull = null; sc.traverse((o) => { if (!hull && o.isMesh && o.name === "hull") hull = o; });
+    if (!hull) return;
+    sc.updateMatrixWorld(true);
+    const g = bakeGeo(hull), pos = g.attributes.position, idx = g.index ? g.index.array : null, n = idx ? idx.length / 3 : pos.count / 3;
+    const vi = (k) => (idx ? idx[k] : k), keep = [], tail = [], e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+    for (let f = 0; f < n; f++) {
+      let cx = 0, cy = 0, cz = 0;
+      for (let q = 0; q < 3; q++) { const v = vi(f * 3 + q); cx += pos.getX(v); cy += pos.getY(v); cz += pos.getZ(v); }
+      cx /= 3; cy /= 3; cz /= 3;
+      let inside;
+      if (t.axis === "x") {
+        // blades across the flight direction: their faces look along x, the skin of the fin looks along z
+        const a = vi(f * 3), b = vi(f * 3 + 1), c = vi(f * 3 + 2);
+        e1.set(pos.getX(b) - pos.getX(a), pos.getY(b) - pos.getY(a), pos.getZ(b) - pos.getZ(a));
+        e2.set(pos.getX(c) - pos.getX(a), pos.getY(c) - pos.getY(a), pos.getZ(c) - pos.getZ(a));
+        e1.cross(e2).normalize();
+        inside = Math.hypot(cy - t.hub[1], cz - t.hub[2]) < t.r && Math.abs(cx - t.hub[0]) < t.dx && (Math.abs(e1.x) > t.nx || cy > t.coreY);
+      }
+      else { const sz = cz * (t.side || 1); inside = Math.hypot(cx - t.hub[0], cy - t.hub[1]) < t.r && sz > t.z0 && sz < t.z1; }
+      (inside ? tail : keep).push(vi(f * 3), vi(f * 3 + 1), vi(f * 3 + 2));
+    }
+    if (!tail.length) return;
+    const hg = g.clone(); hg.setIndex(keep);
+    const tg = g.clone(); tg.setIndex(tail); tg.translate(-t.hub[0], -t.hub[1], -t.hub[2]);
+    const H = new THREE.Mesh(hg, hull.material); H.name = "hull"; H.castShadow = H.receiveShadow = true;
+    const T = new THREE.Mesh(tg, hull.material); T.name = "tailRotor"; T.position.set(t.hub[0], t.hub[1], t.hub[2]); T.castShadow = true;
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(t.r * 0.95, 24), new THREE.MeshBasicMaterial({ color: 0x22241f, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }));
+    if (t.axis === "x") disc.rotation.y = Math.PI / 2; else disc.position.z = (t.side || 1) * (t.z0 + t.z1) / 2 - t.hub[2];
+    disc.userData.disc = true; disc.visible = false; T.add(disc);
+    T.userData.axis = t.axis || "z";
+    hull.parent.remove(hull); sc.add(H); sc.add(T);
+    e.tail = true;
+  }
   function makeRotor(T) {
     const g = new THREE.Group(), R = (T.rotor || 10) / 2, nb = T.icon === "lkh" ? 5 : T.icon === "trans" ? 4 : T.coax ? 3 : 4;
     const bladeMat = lam(0x1f211d), discMat = new THREE.MeshBasicMaterial({ color: 0x22241f, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
@@ -654,11 +762,13 @@
     const T = u.t;
     if (v.body) v.obj.remove(v.body);
     if (v.rotor) { v.obj.remove(v.rotor); v.rotor = null; }
+    v.tail = null;
     const md = model(modelId(T));
     let top, mast = null;
     if (md.state === "ok") {
       v.body = md.scene.clone(true); v.kind = "model";
       v.turret = md.turretName ? v.body.getObjectByName(md.turretName) : null;
+      v.tail = md.tail ? v.body.getObjectByName("tailRotor") : null;
       top = md.top;
       if (T.rotor) mast = md.mast ? md.mast.clone() : new THREE.Vector3(T.len * 0.08, top + 0.15, 0);
     } else {
@@ -964,7 +1074,7 @@
     camera = new THREE.PerspectiveCamera(42, U.W / U.H, 1, 9000);
     hemi = new THREE.HemisphereLight(0xe2ecf5, 0x5d5a44, 1.25); scene.add(hemi);
     sun = new THREE.DirectionalLight(0xfff1dc, 2.3);
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.5;
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.00008; sun.shadow.normalBias = 0.04;
     scene.add(sun); scene.add(sun.target);
     buildTerrain(P); buildBridges(); buildForest(); buildHouses(); buildMen(); buildPlates();
     smoke = particleLayer(false); fire = particleLayer(true);
@@ -1020,8 +1130,8 @@
     // the sun and its shadow box follow the target
     const sd = new THREE.Vector3(-0.42, 0.78, -0.46).normalize(), half = U.clamp(c.dist * 0.85, 140, 1100);
     sun.target.position.set(P.cam.x, c.h, P.cam.y);
-    sun.position.copy(sun.target.position).addScaledVector(sd, 2000);
-    Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 100, far: 4000 });
+    sun.position.copy(sun.target.position).addScaledVector(sd, 1200);
+    Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1200 - half - 450, far: 1200 + half + 200 });
     sun.shadow.camera.updateProjectionMatrix();
   }
   // camera input (replaces the 2D camera of play.js in 3D)
@@ -1219,6 +1329,7 @@
         const live = u.alt > 0.3 || (u.rotorT != null && time - u.rotorT < 40);
         const hubs = v.rotor.userData.hubs;
         hubs.forEach((hb, i) => { if (live && P.speed > 0) hb.rotation.y += (i ? -1 : 1) * dt * 26; hb.children.forEach((ch2) => { if (ch2.userData.disc) ch2.visible = live && P.speed > 0; }); });
+        if (v.tail) { const on = live && P.speed > 0; if (on) v.tail.rotation[v.tail.userData.axis] += dt * 34; for (const ch2 of v.tail.children) if (ch2.userData.disc) ch2.visible = on; }
       }
     }
     for (const [id, v] of vis) if (!seen.has(id)) v.obj.visible = false;
