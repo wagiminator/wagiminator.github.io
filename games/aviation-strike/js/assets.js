@@ -68,6 +68,7 @@
       const f = As.files[k];
       const tryLoad = (src, next) => {
         const im = new Image();
+        if (/^https?:/.test(src)) im.crossOrigin = "anonymous"; // the 3D view uploads the pictures to WebGL
         im.onload = () => { As.img[k] = im; As.done++; if (As.done >= As.total) { clearTimeout(timer); end(); } };
         im.onerror = () => { if (next) tryLoad(next, null); else { As.done++; if (As.done >= As.total) { clearTimeout(timer); end(); } } };
         im.src = src;
@@ -82,7 +83,7 @@
     const f = As.files[k];
     if (!f || As.img[k] || f.loading) return;
     f.loading = true;
-    const tryLoad = (src, next) => { const im = new Image(); im.onload = () => { As.img[k] = im; }; im.onerror = () => { if (next) tryLoad(next, null); else As.failed[k] = true; }; im.src = src; };
+    const tryLoad = (src, next) => { const im = new Image(); if (/^https?:/.test(src)) im.crossOrigin = "anonymous"; im.onload = () => { As.img[k] = im; }; im.onerror = () => { if (next) tryLoad(next, null); else As.failed[k] = true; }; im.src = src; };
     tryLoad(f.local, f.remote);
   };
 

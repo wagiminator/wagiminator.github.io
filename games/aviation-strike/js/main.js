@@ -8,7 +8,7 @@
   const ctx = canvas.getContext("2d");
   const view = { scale: 1, dpr: 1 };
 
-  const Main = (AS.Main = { state: "boot" });
+  const Main = (AS.Main = { state: "boot", view });
   let cur = States.boot;
   Main.setState = function (name, arg) {
     Main.state = name;
@@ -68,7 +68,11 @@
     if (cur.input) cur.input(dt);
     if (cur.update) cur.update(dt);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // in the 3D view the 2D canvas only carries the HUD: it is cleared, the 3D canvas shows through
+    const r3 = AS.R3 && AS.R3.on && Main.state === "play" && AS.P && AS.P.is3d;
+    if (AS.R3) AS.R3.show(!!r3);
+    if (r3) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    else { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
     ctx.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, U.W, U.H); ctx.clip();
     cur.draw(ctx);
