@@ -12,6 +12,10 @@
   M.K = { MEADOW, FIELD, FOREST, YARD, WATER, MARSH };
   M.KNAME = ["Meadow", "Field", "Forest", "Village", "River", "Marsh"];
   M.OBST = [0, 0, 18, 0, 0, 0]; // obstacle height above the ground for line of sight (forest)
+  // vertical exaggeration of the relief: the maps of Aviation General are flat (a few tens of metres); in 3D the
+  // hills only show when they are higher; 1.5 keeps the tutorial as winnable as before (bot test). The simulation uses the same heights as the picture, so
+  // line of sight and the 3D view always agree (also in 2D).
+  M.VEX = 1.5;
   M.HOUSE_H = 9;
 
   const segDist = (px, py, ax, ay, bx, by) => {
@@ -52,7 +56,7 @@
       const dr = x - rx(y);
       if (d.river) h -= 12 * Math.exp(-((dr / 260) ** 2));
       for (const hl of d.hills) h += hl.a * Math.exp(-(((x - hl.x) / hl.sx) ** 2 + ((y - hl.y) / hl.sy) ** 2));
-      m.hgt[k] = h;
+      m.hgt[k] = h * M.VEX;
       // parcels of fields and meadows
       const px = Math.floor((x + nz2(x / 300, y / 300) * 90) / 150), py = Math.floor((y + nz2(y / 300 + 9, x / 300) * 70) / 95);
       const hsh = ((px * 73856093) ^ (py * 19349663) ^ d.seed) >>> 0;

@@ -64,7 +64,7 @@ window.AS = window.AS || {};
     m: { x: 640, y: 360, inside: true, moved: false, wheel: 0, pinch: 1,
       ldown: false, lpress: false, lrelease: false, lx: 0, ly: 0, ldist: 0, dbl: false,
       rdown: false, rpress: false, rrelease: false, rx: 0, ry: 0, rdist: 0,
-      mdown: false, panX: 0, panY: 0 },
+      mdown: false, panX: 0, panY: 0, midX: 0, midY: 0 },
     pad: { connected: false, buttons: [], prev: [], pressed: new Set(), lx: 0, ly: 0, rx: 0, ry: 0 },
     touch: false, lastDevice: "mouse", onGesture: null,
   });
@@ -101,7 +101,7 @@ window.AS = window.AS || {};
       const dx = m.x - ox, dy = m.y - oy;
       if (m.ldown) m.ldist += Math.abs(dx) + Math.abs(dy);
       if (m.rdown) { m.rdist += Math.abs(dx) + Math.abs(dy); if (m.rdist > 8) { m.panX += dx; m.panY += dy; } }
-      if (m.mdown) { m.panX += dx; m.panY += dy; }
+      if (m.mdown) { m.panX += dx; m.panY += dy; m.midX += dx; m.midY += dy; }
       if (I.touch && m.ldown && !I.boxMode) { m.panX += dx; m.panY += dy; }
       I.lastDevice = "mouse";
     });
@@ -167,6 +167,6 @@ window.AS = window.AS || {};
     I.pressed.clear();
     const m = I.m;
     m.lpress = m.lrelease = m.rpress = m.rrelease = m.moved = m.dbl = m.cancel = false;
-    m.wheel = 0; m.panX = 0; m.panY = 0; m.pinch = 1;
+    m.wheel = 0; m.panX = 0; m.panY = 0; m.midX = 0; m.midY = 0; m.pinch = 1;
   };
 })(window.AS);

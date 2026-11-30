@@ -61,6 +61,8 @@
     enter() {
       this.n = 2; this.loaded = false;
       if (typeof location !== "undefined" && /[?&]unlock\b/.test(location.search)) AS.Store.set("progress", { tut: true });
+      if (typeof location !== "undefined" && /[?&]3d\b/.test(location.search)) AS.Store.set("view", "3d");
+      if (typeof location !== "undefined" && /[?&]2d\b/.test(location.search)) AS.Store.set("view", "2d");
       if (AS.Assets) AS.Assets.load(() => { this.loaded = true; });
       else this.loaded = true;
     },
@@ -89,8 +91,10 @@
       items.push({ label: "Database", on: () => AS.Main.setState("database", { back: "title" }) });
       items.push({ label: "Sound: " + (A.muted ? "off" : "on") + " (M)", on: () => A.toggleMute() });
       items.push({ label: "Voices: " + (A.voices ? "on" : "off"), on: () => A.toggleVoices() });
+      const v3 = AS.Store.get("view", "2d") === "3d", ok3 = AS.R3 && AS.R3.supported();
+      items.push({ label: "View: " + (v3 ? (ok3 ? "3D" : "3D (no WebGL 2 – 2D is used)") : "2D (top-down)"), on: () => AS.Store.set("view", v3 ? "2d" : "3d") });
       items.push({ label: "Fullscreen (F)", on: () => AS.Main.toggleFullscreen() });
-      items.forEach((b, k) => Object.assign(b, { x: bx, y: 230 + k * 44, w: 350, h: 36, size: 17 }));
+      items.forEach((b, k) => Object.assign(b, { x: bx, y: 222 + k * 42, w: 350, h: 35, size: 17 }));
       menu(this, items);
     },
     update(dt) { this.dt = dt; },
@@ -99,7 +103,7 @@
       background(c, this.dt, 0.3);
       const g = c.createLinearGradient(0, 0, 0, 220); g.addColorStop(0, "rgba(10,12,16,0.75)"); g.addColorStop(1, "rgba(10,12,16,0)");
       c.fillStyle = g; c.fillRect(0, 0, W, 220);
-      c.fillStyle = "rgba(10,12,16,0.5)"; c.fillRect(W - 420, 214, 390, (this.items || []).length * 44 + 22);
+      c.fillStyle = "rgba(10,12,16,0.5)"; c.fillRect(W - 420, 206, 390, (this.items || []).length * 42 + 22);
       c.shadowColor = "rgba(0,0,0,0.75)"; c.shadowBlur = 16;
       D.text(c, "AVIATION STRIKE", W / 2, 84, 66, "#ffd36a", "center", 900, D.LOGO);
       D.text(c, "Real-time Strategy · Combined Arms Warfare · 2031", W / 2, 142, 24, "#ffffff", "center", 700);
@@ -271,6 +275,7 @@
       ["Dig in (infantry)", "D"],
       ["Groups", "Ctrl+1…9 store, 1…9 select, twice = jump there"],
       ["Camera", "Arrow keys, screen edge, right/middle drag, wheel, minimap"],
+      ["3D view", "Title or pause menu: View 2D / 3D. Q / E or middle drag turn, PageUp / PageDown or middle drag tilt, Home: north up"],
       ["Overlays", "G Go/No Go · V sight and weapon ranges (labelled with the real ranges) · T known air defence"],
       ["Pause · speed", "Space · buttons at the top right"],
       ["Tips · menu", "F1 · Esc"],

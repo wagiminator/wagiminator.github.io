@@ -11,9 +11,11 @@
   const inRect = (x, y, r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 
   /* ---------- camera ---------- */
-  P.toWorld = (sx, sy) => ({ x: P.cam.x + (sx - U.W / 2) / P.cam.z, y: P.cam.y + (sy - U.H / 2) / P.cam.z });
-  P.toScreen = (wx, wy) => ({ x: (wx - P.cam.x) * P.cam.z + U.W / 2, y: (wy - P.cam.y) * P.cam.z + U.H / 2 });
+  // in the 3D view (render3d.js) the screen and the ground are linked by the 3D camera
+  P.toWorld = (sx, sy) => (P.is3d ? AS.R3.toWorld(sx, sy) : { x: P.cam.x + (sx - U.W / 2) / P.cam.z, y: P.cam.y + (sy - U.H / 2) / P.cam.z });
+  P.toScreen = (wx, wy) => (P.is3d ? AS.R3.toScreen(wx, wy) : { x: (wx - P.cam.x) * P.cam.z + U.W / 2, y: (wy - P.cam.y) * P.cam.z + U.H / 2 });
   function clampCam() {
+    if (P.is3d) { AS.R3.clampCam(P); return; }
     const m = G.S.map, z = P.cam.z;
     P.cam.z = U.clamp(z, 0.45, 4);
     const hw = U.W / 2 / P.cam.z, hh = (U.H - TOP - BOT) / 2 / P.cam.z;
@@ -44,12 +46,19 @@
     return best;
   }
 
+  // the unit under a point of the screen: in 3D by its picture (aircraft are high above their ground point)
+  function pickUnit(sx, sy, side) {
+    if (P.is3d) return AS.R3.unitAt(sx, sy, side);
+    const w = P.toWorld(sx, sy); return unitAt(w.x, w.y, side);
+  }
+
   /* ---------- orders ---------- */
-  function orderAt(wx, wy) {
+  function orderAt(wx, wy, sx, sy) {
     const S = G.S, sel = P.selected();
     if (!sel.length) return;
-    const enemy = unitAt(wx, wy, S.enemy);
-    const own = unitAt(wx, wy, S.player);
+    const scr = sx != null && P.is3d;
+    const enemy = scr ? pickUnit(sx, sy, S.enemy) : unitAt(wx, wy, S.enemy);
+    const own = scr ? pickUnit(sx, sy, S.player) : unitAt(wx, wy, S.player);
     if (P.mode === "amove") { G.groupMove(sel.filter((u) => !u.t.farp || u.farpState === "mobile"), wx, wy, true); P.flags.amove = true; feedback(wx, wy, "#ffd36a"); P.mode = null; A.sfx("order"); voiceAck(); return; }
     if (P.mode === "unload") {
       let n = 0;
@@ -157,6 +166,7 @@
       { label: "2×", key: "", on: () => setSpeed(2), active: P.speed === 2, w: 40 },
       { label: "Menu", key: "", on: () => { P.menu = true; }, w: 64 },
     ];
+    if (P.is3d) tb.unshift({ label: "⟲", key: "", on: () => AS.R3.rotate(P, 0.5), w: 32 }, { label: "⟳", key: "", on: () => AS.R3.rotate(P, -0.5), w: 32 });
     let tx = W - 8;
     for (let i = tb.length - 1; i >= 0; i--) { const b = tb[i]; tx -= b.w; Object.assign(b, { x: tx, y: 4, h: 26, size: 14 }); tx -= 4; }
     list.push(...tb);
@@ -193,6 +203,8 @@
       clampCam();
       P.coach = !!P.scen.coach && !!AS.Coach;
       if (P.coach) AS.Coach.start(P);
+      P.is3d = false;
+      P.setView(AS.R3 && AS.R3.wanted() ? "3d" : "2d");
       A.sfx("turn");
     },
     update(dt) {
@@ -204,11 +216,17 @@
           if (!As.img["map_" + id] && !As.failed["map_" + id] && performance.now() - P.mapWait < 25000) return;
         }
         P.mapWait = 0;
+        // the 3D view: three.js is loaded the first time it is needed
+        const R3 = AS.R3;
+        if (P.loading === 2 && R3 && R3.wanted() && !R3.ready && !R3.failed && R3.supported()) {
+          if (!R3.loading) R3.load(() => {});
+          return;
+        }
         if (--P.loading === 0) this.start();
         return;
       }
       const S = G.S;
-      P.time += dt;
+      P.time += dt; P.frameDt = dt;
       if (P.menu || S.result) { if (S.result && !P.result) finish(); this.menuInput(); return; }
       this.handle(dt);
       // the simulation runs in fixed steps
@@ -223,8 +241,8 @@
       if (P.coach) AS.Coach.update(P, S.events);
       S.events.length = 0;
       this.sounds();
-      for (const c of S.craters.splice(0)) { D.crater(P.terrain, c.x, c.y, c.r); invalidateTiles(c.x, c.y, c.r * 2 + MARGIN); }
-      if (S.houseChanged) S.houseChanged = false;
+      for (const c of S.craters.splice(0)) { D.crater(P.terrain, c.x, c.y, c.r); invalidateTiles(c.x, c.y, c.r * 2 + MARGIN); if (P.is3d) AS.R3.terrainChanged(); }
+      if (S.houseChanged) { S.houseChanged = false; if (P.is3d) AS.R3.housesChanged(); }
       // drop dead units from the selection
       for (const id of P.sel) { const u = G.byId(id); if (!u || !u.alive || u.inside) P.sel.delete(id); }
     },
@@ -250,6 +268,12 @@
     },
     handle(dt) {
       const S = G.S, m = I.m, W = U.W, H = U.H;
+      if (P.is3d) { AS.R3.cameraInput(P, I, dt); AS.R3.setCursor(m.inside && m.y > TOP && m.y < H - BOT ? P.toWorld(m.x, m.y) : null); }
+      else this.camera2d(dt);
+      this.mouse(dt);
+    },
+    camera2d(dt) {
+      const m = I.m, W = U.W, H = U.H;
       // camera: arrow keys, screen edge, drag, wheel, pinch, right stick
       let sx = 0, sy = 0;
       if (I.held("ArrowLeft")) sx -= 1; if (I.held("ArrowRight")) sx += 1; if (I.held("ArrowUp")) sy -= 1; if (I.held("ArrowDown")) sy += 1;
@@ -272,7 +296,9 @@
         P.flags.cam = (P.flags.cam || 0) + 60;
       }
       clampCam();
-
+    },
+    mouse() {
+      const S = G.S, m = I.m, H = U.H;
       // buttons
       const btns = buttons();
       P.btns = btns;
@@ -300,7 +326,7 @@
         const mr = miniRect();
         if (P.mode) { P.mode = null; }
         else if (inRect(m.x, m.y, mr)) orderAt(((m.x - mr.x) / mr.w) * S.map.w, ((m.y - mr.y) / mr.h) * S.map.h);
-        else if (!overHud(m.x, m.y)) { const w = P.toWorld(m.x, m.y); orderAt(w.x, w.y); }
+        else if (!overHud(m.x, m.y)) { const w = P.toWorld(m.x, m.y); orderAt(w.x, w.y, m.x, m.y); }
       }
 
       // keys
@@ -339,16 +365,16 @@
         if (G.special(P.mode, w.x, w.y)) { P.flags[P.mode] = true; feedback(w.x, w.y, "#6ad1ff"); A.sfx("order"); voiceAck(); } P.mode = null; return;
       }
       if (P.mode === "uav") {
-        const e = unitAt(w.x, w.y, S.enemy);
+        const e = pickUnit(sx, sy, S.enemy);
         if (!e) { G.msg("Click a spotted enemy for the attack UAVs.", S.player); A.sfx("deny"); return; }
         if (G.special("uav", w.x, w.y, e)) { P.flags.uav = true; feedback(e.x, e.y, "#ff5a4a"); A.sfx("order"); voiceAck("fire"); }
         P.mode = null; return;
       }
-      if (P.mode) { orderAt(w.x, w.y); return; }
-      const own = unitAt(w.x, w.y, S.player);
+      if (P.mode) { orderAt(w.x, w.y, sx, sy); return; }
+      const own = pickUnit(sx, sy, S.player);
       if (own) {
         // touch: tapping a transport with infantry selected boards it
-        if (I.touch && own.t.cap && P.selected().some((u) => u.t.airmob) && !P.sel.has(own.id)) { orderAt(w.x, w.y); return; }
+        if (I.touch && own.t.cap && P.selected().some((u) => u.t.airmob) && !P.sel.has(own.id)) { orderAt(w.x, w.y, sx, sy); return; }
         if (m.dbl) {
           const same = S.units.filter((u) => u.alive && !u.inside && u.side === S.player && u.type === own.type && inView(u));
           select(same, I.shift);
@@ -357,15 +383,17 @@
         return;
       }
       // touch: tapping the ground or an enemy gives an order
-      if (I.touch && P.sel.size) { orderAt(w.x, w.y); return; }
-      const enemy = unitAt(w.x, w.y, S.enemy);
+      if (I.touch && P.sel.size) { orderAt(w.x, w.y, sx, sy); return; }
+      const enemy = pickUnit(sx, sy, S.enemy);
       if (enemy) { P.info = enemy.id; return; }
       if (!I.shift) P.sel.clear();
       P.info = null;
     },
     boxSelect(x0, y0, x1, y1) {
       const S = G.S, a = P.toWorld(Math.min(x0, x1), Math.min(y0, y1)), b = P.toWorld(Math.max(x0, x1), Math.max(y0, y1));
-      const list = S.units.filter((u) => u.alive && !u.inside && u.side === S.player && !u.t.plane && !u.t.drone && !u.t.uav && u.x >= a.x && u.x <= b.x && u.y >= a.y && u.y <= b.y);
+      const bx0 = Math.min(x0, x1), bx1 = Math.max(x0, x1), by0 = Math.min(y0, y1), by1 = Math.max(y0, y1);
+      const inBox = P.is3d ? (u) => { const p = AS.R3.unitScreen(u); return p.front && p.x >= bx0 && p.x <= bx1 && p.y >= by0 && p.y <= by1; } : (u) => u.x >= a.x && u.x <= b.x && u.y >= a.y && u.y <= b.y;
+      const list = S.units.filter((u) => u.alive && !u.inside && u.side === S.player && !u.t.plane && !u.t.drone && !u.t.uav && inBox(u));
       if (list.length) { select(list, I.shift); if (list.length >= 2) P.flags.box = true; }
       else if (!I.shift) P.sel.clear();
     },
@@ -383,7 +411,7 @@
         D.text(c, "Preparing the battlefield…", U.W / 2, U.H / 2, 26, "#e8edf2", "center", 700);
         return;
       }
-      drawWorld(c);
+      if (P.is3d) drawWorld3D(c); else drawWorld(c);
       drawHud(c);
       if (P.menu || P.result) drawMenu(c);
     },
@@ -470,9 +498,10 @@
       { label: "Database", on: () => AS.Main.setState("database", { back: "play", nat: G.S.player }) },
       { label: (A.muted ? "Sound: off" : "Sound: on") + " (M)", on: () => A.toggleMute() },
       { label: "Voices: " + (A.voices ? "on" : "off"), on: () => A.toggleVoices() },
+      { label: P.is3d ? "View: 3D (switch to 2D)" : AS.R3 && AS.R3.supported() ? "View: 2D (switch to 3D)" : "View: 2D (no WebGL 2)", on: () => P.setView(P.is3d ? "2d" : "3d", true) },
       { label: "Main menu", on: () => AS.Main.setState("title") },
     ];
-    its.forEach((b, i) => Object.assign(b, { x, y: H / 2 - 110 + i * 46, w: 260, h: 38 }));
+    its.forEach((b, i) => Object.assign(b, { x, y: H / 2 - 156 + i * 46, w: 260, h: 38 }));
     return its;
   }
   function drawMenu(c) {
@@ -493,8 +522,8 @@
       if (r.campaign && r.win) D.text(c, r.campaign.done ? "The campaign is won – congratulations!" : r.campaign.carry + " units carry over into the next battle (+" + AS.Campaign.SURVIVE_XP + " experience each).", W / 2, H / 2 + 128, 17, "#7dff8a", "center", 700);
       if (r.campaign && !r.win) D.text(c, "The battle can be fought again with the same forces.", W / 2, H / 2 + 128, 17, "#ffd36a", "center", 700);
     } else {
-      D.panel(c, W / 2 - 160, H / 2 - 160, 320, 384, 0.92);
-      D.text(c, "PAUSED", W / 2, H / 2 - 135, 26, "#ffd36a", "center", 900, D.LOGO);
+      D.panel(c, W / 2 - 160, H / 2 - 208, 320, 430, 0.92);
+      D.text(c, "PAUSED", W / 2, H / 2 - 183, 26, "#ffd36a", "center", 900, D.LOGO);
     }
     for (const b of P.menuItems || []) D.button(c, b, inRect(I.m.x, I.m.y, b));
   }
@@ -599,9 +628,7 @@
     for (const u of ground) D.drawUnit(c, u, { time, sel: P.sel.has(u.id) });
     for (const w of S.wrecks) if (vis(w.x, w.y) && w.air) D.drawWreck(c, w, time);
     // fog of war
-    const fc = P.fogCv.getContext("2d"), img = fc.createImageData(S.fogW, S.fogH);
-    for (let i = 0; i < S.fog.length; i++) { img.data[i * 4 + 3] = S.fog[i] ? 0 : 105; }
-    fc.putImageData(img, 0, 0);
+    updateFogCv();
     c.imageSmoothingEnabled = true; c.drawImage(P.fogCv, 0, 0, S.fogW * 32, S.fogH * 32);
     // remembered positions of enemies that are out of sight
     for (const [id, k] of S.known[S.player]) {
@@ -708,12 +735,17 @@
     else if (P.info === u.id) { c.strokeStyle = "#ff8a7a"; c.lineWidth = 2 / z; c.beginPath(); c.ellipse(x, y, r + 2, (r + 2) * 0.8, 0, 0, U.TAU); c.stroke(); }
   }
   function bars(c, u, z) {
-    const S = G.S, sel = P.sel.has(u.id);
+    const sel = P.sel.has(u.id);
     if (u.t.plane || u.t.drone) return;
     const show = sel || z > 1.7 || u.hp < u.t.hp;
     if (!show) return;
     const r = u.t.men ? 12 : Math.max(6, u.rad);
     c.save(); c.translate(u.x, u.y - r - (u.t.air ? u.alt * 0.3 : 0) - 4 / z); c.scale(1 / z, 1 / z);
+    barsBody(c, u);
+    c.restore();
+  }
+  function barsBody(c, u) {
+    const S = G.S;
     const w = 26, f = u.hp / u.t.hp;
     c.fillStyle = "rgba(0,0,0,0.65)"; c.fillRect(-w / 2 - 1, -4, w + 2, 5);
     c.fillStyle = u.side === S.player ? (f > 0.5 ? "#7dff8a" : f > 0.25 ? "#ffd36a" : "#ff5a4a") : "#ff6a5a"; c.fillRect(-w / 2, -3, w * f, 3);
@@ -727,7 +759,66 @@
     if (u.cargo && u.cargo.length) D.text(c, "▣", -w / 2 - 8, -1, 11, "#6ad1ff", "center", 700);
     if (u.downed) D.text(c, "NO FUEL", 0, -12, 11, "#ff5a4a", "center", 700);
     if (u.dig) D.text(c, "⛉".repeat(Math.min(2, Math.ceil(u.dig / 2))), -w / 2 - 6, -1, 10, "#c9d2da", "center", 700);
-    c.restore();
+  }
+  function updateFogCv() {
+    const S = G.S, fc = P.fogCv.getContext("2d"), img = fc.createImageData(S.fogW, S.fogH);
+    for (let i = 0; i < S.fog.length; i++) { img.data[i * 4 + 3] = S.fog[i] ? 0 : 105; }
+    fc.putImageData(img, 0, 0);
+  }
+
+  /* ---------- the 3D view: the scene is drawn by render3d.js, the 2D canvas adds names, bars and the box ---------- */
+  P.setView = function (mode, announce) {
+    const R3 = AS.R3, S = G.S;
+    if (mode === "3d") {
+      AS.Store.set("view", "3d");
+      if (!R3 || !R3.supported()) { if (announce) G.msg("3D needs WebGL 2 – the browser does not offer it.", S.player); P.is3d = false; return; }
+      if (!R3.ready) { R3.load((ok) => { if (ok && G.S === S) P.setView("3d", announce); else if (!ok) G.msg("three.js could not be loaded (lib/three.min.js).", S.player); }); return; }
+      const keep = { x: P.cam.x, y: P.cam.y };
+      if (!R3.on || !R3.scene3For || R3.scene3For !== S) { P.is3d = R3.enter(S, P); R3.scene3For = S; } else P.is3d = true;
+      if (P.is3d) {
+        P.cam.x = keep.x; P.cam.y = keep.y; clampCam();
+        if (R3.tainted && announce !== false) G.msg("3D: the photo map from the disk cannot be used – start the game from a web server (see README).", S.player);
+      }
+    } else {
+      if (announce) AS.Store.set("view", "2d");
+      if (P.is3d) { P.cam.z = U.clamp(P.cam.z, 0.45, 4); }
+      P.is3d = false;
+    }
+  };
+  function drawWorld3D(c) {
+    const S = G.S, W = U.W, H = U.H;
+    updateFogCv();
+    AS.R3.render(P, P.frameDt);
+    // objective names above their rings
+    for (const o of S.objectives) {
+      const p = AS.R3.project(o.x, o.y, AS.R3.ground(o.x, o.y) + 28);
+      if (!p.front || p.y < TOP || p.y > H - BOT) continue;
+      c.shadowColor = "rgba(0,0,0,0.8)"; c.shadowBlur = 4;
+      D.text(c, o.name + (o.contested ? " ⚔" : ""), p.x, p.y, 15, o.side === S.player ? "#9cc6ff" : "#ffb0a6", "center", 700);
+      c.shadowBlur = 0;
+    }
+    // labels of the range rings (V)
+    for (const l of AS.R3.labels || []) {
+      const p = AS.R3.project(l.x, l.y, AS.R3.ground(l.x, l.y) + 3);
+      if (p.front) D.text(c, l.text, p.x, p.y - 8, 12, l.col, "center", 700);
+    }
+    // health bars, stars, markers
+    for (const u of S.units) {
+      if (!u.alive || u.inside || u.gone) continue;
+      if (u.side !== S.player && !G.spotted(S.player, u)) continue;
+      if (u.t.plane || u.t.drone) continue;
+      if (!(P.sel.has(u.id) || P.cam.z > 2.4 || u.hp < u.t.hp)) continue;
+      const p = AS.R3.unitScreen(u);
+      if (!p.front || p.x < -20 || p.x > W + 20 || p.topY < TOP - 10 || p.topY > H - BOT + 10) continue;
+      c.save(); c.translate(p.x, Math.min(p.topY, p.y - 10) - 5); barsBody(c, u); c.restore();
+    }
+    for (const mk of P.marks) mk.t += 1 / 60;
+    P.marks = P.marks.filter((mk) => mk.t < 0.7);
+    // the selection box
+    if (P.box && I.m.ldown && !(I.touch && !I.boxMode)) {
+      const bx = Math.min(P.box.x0, I.m.x), by = Math.min(P.box.y0, I.m.y), bw = Math.abs(I.m.x - P.box.x0), bh = Math.abs(I.m.y - P.box.y0);
+      if (bw + bh > 8) { c.strokeStyle = "#7dff8a"; c.lineWidth = 1; c.strokeRect(bx + 0.5, by + 0.5, bw, bh); c.fillStyle = "rgba(125,255,138,0.08)"; c.fillRect(bx, by, bw, bh); }
+    }
   }
 
   /* ---------- the HUD ---------- */
@@ -759,7 +850,7 @@
     if (P.mode) { D.text(c, hints[P.mode] + " · right-click cancels", I.m.x + 16, I.m.y + 18, 14, "#ffd36a", "left", 700); }
     // tooltip for the unit under the cursor
     if (I.m.y > TOP && I.m.y < H - BOT && !P.box) {
-      const w = P.toWorld(I.m.x, I.m.y), u = unitAt(w.x, w.y);
+      const u = pickUnit(I.m.x, I.m.y);
       if (u) {
         const T = u.t, s = T.name + (u.side === S.player ? "" : " (enemy)") + (u.t.men ? " · " + G.men(u) + " men" : "");
         c.font = `700 14px ${D.FONT}`; const tw = c.measureText(s).width;
@@ -825,8 +916,17 @@
       const s = u.t.air ? 3 : 2.5;
       c.fillRect(r.x + u.x * sx - s / 2, r.y + u.y * sy - s / 2, s, s);
     }
-    const a = P.toWorld(0, TOP), b = P.toWorld(U.W, U.H - BOT);
-    c.strokeStyle = "#fff"; c.lineWidth = 1; c.strokeRect(r.x + a.x * sx, r.y + a.y * sy, (b.x - a.x) * sx, (b.y - a.y) * sy);
+    if (P.is3d) {
+      const fp = AS.R3.footprint();
+      c.strokeStyle = "#fff"; c.lineWidth = 1; c.beginPath();
+      fp.forEach((p, i) => (i ? c.lineTo(r.x + p.x * sx, r.y + p.y * sy) : c.moveTo(r.x + p.x * sx, r.y + p.y * sy)));
+      c.closePath(); c.save(); c.beginPath(); c.rect(r.x, r.y, r.w, r.h); c.clip(); c.beginPath();
+      fp.forEach((p, i) => (i ? c.lineTo(r.x + p.x * sx, r.y + p.y * sy) : c.moveTo(r.x + p.x * sx, r.y + p.y * sy)));
+      c.closePath(); c.stroke(); c.restore();
+    } else {
+      const a = P.toWorld(0, TOP), b = P.toWorld(U.W, U.H - BOT);
+      c.strokeStyle = "#fff"; c.lineWidth = 1; c.strokeRect(r.x + a.x * sx, r.y + a.y * sy, (b.x - a.x) * sx, (b.y - a.y) * sy);
+    }
     c.strokeStyle = "rgba(255,255,255,0.3)"; c.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
   }
 })(window.AS);
