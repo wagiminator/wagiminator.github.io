@@ -55,7 +55,7 @@ curl -fL -o assets/models/mars2.glb "https://d2ol7oe51mr4n9.cloudfront.net/user_
 curl -fL -o assets/models/fennek.glb "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/e77c394b-b765-4a91-b9ee-2c5877e75980.glb"
 curl -fL -o assets/models/tiger.glb "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/38463942-84ce-4410-b0c1-ea386c1fa171.glb"
 curl -fL -o assets/models/lkh.glb "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/14c81ee7-cfbc-4404-b58d-52943bf03144.glb"
-curl -fL -o assets/models/nh90.glb "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/540ec4d4-5445-4b41-ab96-dc6e0230c0bf.glb"
+curl -fL -o assets/models/nh90.glb "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/f37b03c2-800c-4a85-945b-dd2c611376cf.glb"
 curl -fL -o assets/models/ka52.glb "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/b9985e92-c286-423f-b969-cdd77483a4bf.glb"
 curl -fL -o assets/models/a400m.glb "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/449fef4d-310d-4acb-b09e-10cffa4989e7.glb"
 curl -fL -o assets/models/lrauv.glb "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/48f9be98-01f4-47be-bfe8-daeda6da94f4.glb"

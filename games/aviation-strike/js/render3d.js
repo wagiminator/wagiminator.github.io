@@ -31,7 +31,7 @@
     fennek: { remote: CDN + "e77c394b-b765-4a91-b9ee-2c5877e75980.glb" },
     tiger: { remote: CDN + "38463942-84ce-4410-b0c1-ea386c1fa171.glb", tail: { hub: [-5.3, 5.5, -0.65], r: 1.45, side: -1, z0: 0.28, z1: 1.15 } },
     lkh: { remote: CDN + "14c81ee7-cfbc-4404-b58d-52943bf03144.glb" },
-    nh90: { remote: CDN + "540ec4d4-5445-4b41-ab96-dc6e0230c0bf.glb", tail: { hub: [-6.72, 5.67, 0.42], r: 1.45, side: 1, z0: 0.3, z1: 0.62 } },
+    nh90: { remote: CDN + "f37b03c2-800c-4a85-945b-dd2c611376cf.glb", double: true, tail: { hub: [-6.72, 5.67, -0.42], r: 1.45, side: -1, z0: 0.3, z1: 0.62 } },
     ka52: { remote: CDN + "b9985e92-c286-423f-b969-cdd77483a4bf.glb" },
     a400m: { remote: CDN + "449fef4d-310d-4acb-b09e-10cffa4989e7.glb" },
     lrauv: { remote: CDN + "48f9be98-01f4-47be-bfe8-daeda6da94f4.glb" },
@@ -646,7 +646,27 @@
   /* =====================================================================================
      3D models (GLB, made with Higgsfield): loaded once, cloned per unit
      ===================================================================================== */
-  let lidMat = null;
+  // the mean colour of a texture (for the lids under the turrets), darkened by k
+  function meanColour(tex, k) {
+    const col = new THREE.Color(0x4a5040);
+    try {
+      const img = tex && tex.image; if (!img) return col;
+      const cv = document.createElement("canvas"); cv.width = cv.height = 8; const c = cv.getContext("2d");
+      c.drawImage(img, 0, 0, 8, 8); const d = c.getImageData(0, 0, 8, 8).data; let r = 0, gg = 0, b = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; }
+      if (n) col.setRGB(r / n / 255 * k, gg / n / 255 * k, b / n / 255 * k, THREE.SRGBColorSpace);
+    } catch (e) { /* a texture from another origin without CORS: keep the default */ }
+    return col;
+  }
+  // the convex hull of points [x, z] (monotone chain)
+  function convexHull(pts) {
+    if (pts.length < 3) return pts;
+    pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+    for (const q of pts) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+    for (let i = pts.length - 1; i >= 0; i--) { const q = pts[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+    return lo.slice(0, -1).concat(up.slice(0, -1));
+  }
   const models = new Map(); // id -> { state: "loading"|"ok"|"none", scene, top, rotor }
   let loader = null;
   function model(id) {
@@ -680,20 +700,25 @@
           const piv = new THREE.Group(); piv.name = "turretPivot";
           piv.position.set(plug.position.x, 0, plug.position.z);
           par.add(piv); turret.position.sub(piv.position); piv.add(turret);
-          // a lid over the whole hole the turret leaves in the hull (the round plate covers only its middle), so the
-          // hull does not look open from above when the turret turns
+          // a lid over the hole the turret leaves in the hull (the round plate covers only its middle), so the hull does
+          // not look open from above when the turret turns: the outline of the cut (turret points just above the deck),
+          // drawn a little smaller, in the darkened mean colour of the vehicle's texture
           sc.updateMatrixWorld(true);
           let tm = null; turret.traverse((o) => { if (!tm && o.isMesh) tm = o; });
           if (tm) {
             const g = bakeGeo(tm), p = g.attributes.position, deck = plug.getWorldPosition(new THREE.Vector3()).y + 0.04 * par.getWorldScale(new THREE.Vector3()).y;
-            let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-            for (let i = 0; i < p.count; i++) if (p.getY(i) < deck + 0.45) { const x = p.getX(i), z = p.getZ(i); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-            const hm = sc.getObjectByName("hull");
-            if (hm) { const hb = new THREE.Box3().setFromObject(hm); x0 = Math.max(x0, hb.min.x + 0.15); x1 = Math.min(x1, hb.max.x - 0.15); z0 = Math.max(z0, hb.min.z + 0.15); z1 = Math.min(z1, hb.max.z - 0.15); }
-            if (x1 > x0 && z1 > z0) {
-              lidMat = lidMat || new THREE.MeshLambertMaterial({ color: 0x4a5040 });
-              const lid = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.1, z1 - z0), lidMat); lid.name = "lid"; lid.receiveShadow = true;
-              lid.position.set((x0 + x1) / 2, deck - 0.07, (z0 + z1) / 2); sc.add(lid); par.attach(lid);
+            let pts = [];
+            for (const band of [0.15, 0.3, 0.45]) { pts = []; for (let i = 0; i < p.count; i++) if (p.getY(i) < deck + band) pts.push([p.getX(i), p.getZ(i)]); if (pts.length >= 12) break; }
+            const hullPts = convexHull(pts), hm = sc.getObjectByName("hull"), hb = hm ? new THREE.Box3().setFromObject(hm) : null;
+            if (hullPts.length >= 3) {
+              let cx = 0, cz = 0; for (const q of hullPts) { cx += q[0]; cz += q[1]; } cx /= hullPts.length; cz /= hullPts.length;
+              const shape = new THREE.Shape(hullPts.map(([x, z]) => {
+                x = cx + (x - cx) * 0.94; z = cz + (z - cz) * 0.94;
+                if (hb) { x = U.clamp(x, hb.min.x + 0.15, hb.max.x - 0.15); z = U.clamp(z, hb.min.z + 0.15, hb.max.z - 0.15); }
+                return new THREE.Vector2(x, -z);
+              }));
+              const lid = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: meanColour(tm.material.map, 0.62), side: THREE.DoubleSide }));
+              lid.name = "lid"; lid.receiveShadow = true; lid.position.y = deck - 0.05; sc.add(lid); par.attach(lid);
             }
           }
           turret = piv;

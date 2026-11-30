@@ -55,7 +55,7 @@ Invoke-WebRequest -Uri "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pF
 Invoke-WebRequest -Uri "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/e77c394b-b765-4a91-b9ee-2c5877e75980.glb" -OutFile "assets\models\fennek.glb"
 Invoke-WebRequest -Uri "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/38463942-84ce-4410-b0c1-ea386c1fa171.glb" -OutFile "assets\models\tiger.glb"
 Invoke-WebRequest -Uri "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/14c81ee7-cfbc-4404-b58d-52943bf03144.glb" -OutFile "assets\models\lkh.glb"
-Invoke-WebRequest -Uri "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/540ec4d4-5445-4b41-ab96-dc6e0230c0bf.glb" -OutFile "assets\models\nh90.glb"
+Invoke-WebRequest -Uri "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/f37b03c2-800c-4a85-945b-dd2c611376cf.glb" -OutFile "assets\models\nh90.glb"
 Invoke-WebRequest -Uri "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/b9985e92-c286-423f-b969-cdd77483a4bf.glb" -OutFile "assets\models\ka52.glb"
 Invoke-WebRequest -Uri "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/449fef4d-310d-4acb-b09e-10cffa4989e7.glb" -OutFile "assets\models\a400m.glb"
 Invoke-WebRequest -Uri "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/48f9be98-01f4-47be-bfe8-daeda6da94f4.glb" -OutFile "assets\models\lrauv.glb"
