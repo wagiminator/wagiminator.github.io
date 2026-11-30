@@ -60,4 +60,9 @@ Invoke-WebRequest -Uri "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pF
 Invoke-WebRequest -Uri "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/449fef4d-310d-4acb-b09e-10cffa4989e7.glb" -OutFile "assets\models\a400m.glb"
 Invoke-WebRequest -Uri "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/48f9be98-01f4-47be-bfe8-daeda6da94f4.glb" -OutFile "assets\models\lrauv.glb"
 Invoke-WebRequest -Uri "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/dcca375e-acf7-487d-95cd-eb3aff2a3a0e.glb" -OutFile "assets\models\luna.glb"
+Invoke-WebRequest -Uri "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/55ef96df-62c6-45da-a322-3e2e5f4dafeb.glb" -OutFile "assets\models\farp.glb"
+Invoke-WebRequest -Uri "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/ec1ff2ba-4b54-42c0-9f60-e24afe60d209.glb" -OutFile "assets\models\inf_DE.glb"
+Invoke-WebRequest -Uri "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/7f13fbc1-707e-4407-8296-b88d57c1aa3c.glb" -OutFile "assets\models\inf_RU.glb"
+Invoke-WebRequest -Uri "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/e1614a1d-35ab-45fb-bb38-b2362a50b4df.glb" -OutFile "assets\models\inf_US.glb"
+Invoke-WebRequest -Uri "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/77816cb1-96ac-4f77-9110-0bac2c50badc.glb" -OutFile "assets\models\inf_CN.glb"
 Get-ChildItem assets
