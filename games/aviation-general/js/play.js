@@ -511,7 +511,7 @@
       y += 22;
       const own = u.side === me;
       if (T.isAir) statLine(c, "Move left", G.mpLeft(u) + " / " + T.move, px, y);
-      else statLine(c, "Move", (G.canMove(u) ? T.move : 0) + " / " + T.move + " · " + { track: "tracked", wheel: "wheeled", foot: "on foot" }[T.mob] + (T.amph ? ", amphibious" : ""), px, y);
+      else statLine(c, G.stepwise(T) ? "Move left" : "Move", (G.canMove(u) ? Math.round(G.mpLeft(u) * 2) / 2 : 0) + " / " + T.move + " · " + { track: "tracked", wheel: "wheeled", foot: "on foot" }[T.mob] + (T.amph ? ", amphibious" : ""), px, y);
       y += 19;
       if (T.fuel) { statLine(c, "Fuel", u.fuel + " / " + T.fuel, px, y, u.fuel <= T.move ? "#ff9a5a" : null); y += 19; }
       if (T.ammo) { statLine(c, T.aaRange && !T.range ? "Missiles" : "Ammunition", Math.floor(u.ammo) + " / " + T.ammo, px, y, u.ammo <= 0 ? "#ff6a5a" : null); y += 19; }

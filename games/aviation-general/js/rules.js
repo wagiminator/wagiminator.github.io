@@ -285,11 +285,14 @@
   G.canMove = (u) => {
     if (!G.alive(u) || u.grounded || u.landed) return false;
     if (u.type.isAir) return !u.attackedNoMove && G.mpLeft(u) > 0;
-    return !u.moved && !u.attacked;
+    return !u.moved && !u.attacked && G.mpLeft(u) > 0;
   };
+  // reconnaissance vehicles move in steps, like helicopters and UAVs, until their move is used up
+  G.stepwise = (T) => !!(T.recon && !T.isAir);
   G.mpLeft = (u) => {
     if (u.type.isAir) return Math.max(0, Math.min(u.type.move - u.mpUsed, u.fuel));
-    return u.moved ? 0 : u.type.move;
+    if (u.moved) return 0;
+    return G.stepwise(u.type) ? Math.max(0, u.type.move - u.mpUsed) : u.type.move;
   };
   // Dijkstra over the hexes this unit can reach; ZOC stops ground units next to known enemies
   G.reach = function (u) {
@@ -427,7 +430,13 @@
     if (u.alive && G.at(u.idx, u.type.isAir) !== u) {
       while (done.length > 1 && G.S.units.some((o) => o !== u && G.alive(o) && o.idx === u.idx && !!o.type.isAir === !!u.type.isAir)) { done.pop(); u.idx = done[done.length - 1]; }
     }
-    if (!u.type.isAir) u.moved = true;
+    // a stop (ambush, contact, mines) ends the move; a recon vehicle may otherwise go on with what is left,
+    // unless it now stands in a firefight: a known enemy ground unit right next to it
+    if (!u.type.isAir && u.alive && G.stepwise(u.type) && !stopped && G.mpLeft(u) > 0 &&
+        NB[u.idx].some((j) => G.S.units.some((e) => G.alive(e) && e.idx === j && e.side !== u.side && !e.type.isAir && S.spot[u.side].has(e.id)))) {
+      stopped = true; G.log(u.type.name + " is in contact with the enemy and stops.", "#ffb36a");
+    }
+    if (!u.type.isAir && (stopped || !G.stepwise(u.type) || G.mpLeft(u) <= 0)) u.moved = true;
     u.still = false;
     ev({ type: "move", u: u.id, path: done, at: 0, dur: (done.length - 1) * 0.13 });
     G.updateVis();
@@ -706,7 +715,7 @@
   G.actions = function (u) {
     const S = G.S, A = [];
     if (!G.alive(u) || S.over || u.side !== S.side) return A;
-    const T = u.type, fresh = !u.moved && !u.attacked;
+    const T = u.type, fresh = !u.moved && !u.attacked && (T.isAir || !u.mpUsed);
     if (!T.isAir) {
       if (T.mob === "foot" && fresh && u.idx >= 0 && !S.hex[u.idx].river && u.entrench < entrenchCap({ ...u, dug: true })) A.push({ id: "digin", label: "Dig in (+2, no move/fire)" });
       if (fresh && !nearEnemy(u) && (u.ammo < T.ammo || u.mines < (T.mines || 0))) A.push({ id: "resupply", label: "Resupply" });
