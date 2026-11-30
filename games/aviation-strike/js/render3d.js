@@ -258,14 +258,54 @@
      ===================================================================================== */
   let trees = [], treeHide = null, houses = null;
   const HIDE_N = 32;
-  function treeMaterial() {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    treeHide = { hide: { value: Array.from({ length: HIDE_N }, () => new THREE.Vector3(-1e5, -1e5, 0)) } };
+  /* Foliage and bark: two small textures drawn by code, laid over crowns, bushes and trunks by triplanar projection
+     in object space (so the low-poly shapes get no seams); the position of each tree shifts the pattern, so
+     neighbours do not look alike. Crown or trunk is told by the vertex colour (crowns are light, trunks brown). */
+  let foliageTex = null;
+  function foliageTextures() {
+    if (foliageTex) return foliageTex;
+    const mk = (n, draw) => { const cv = document.createElement("canvas"); cv.width = cv.height = n; draw(cv.getContext("2d"), n); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); return t; };
+    const R = prng(2718), wrap = (c, n, f) => { for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) f(dx, dy); };
+    const leaf = mk(256, (c, N) => {
+      c.fillStyle = "#6e6e6e"; c.fillRect(0, 0, N, N);
+      // dark gaps between the clumps of leaves
+      for (let i = 0; i < 70; i++) { const x = R() * N, y = R() * N, r = 6 + R() * 14, v = 40 + R() * 30; wrap(c, N, (dx, dy) => { c.fillStyle = `rgba(${v},${v},${v},0.55)`; c.beginPath(); c.ellipse(x + dx, y + dy, r, r * 0.7, R() * 3, 0, 7); c.fill(); }); }
+      // the leaves: small ellipses in many shades, lighter on top
+      for (let i = 0; i < 2600; i++) {
+        const x = R() * N, y = R() * N, a = R() * Math.PI, rx = 2.2 + R() * 4, ry = 1 + R() * 1.8, v = 120 + R() * 135, warm = (R() - 0.5) * 18;
+        wrap(c, N, (dx, dy) => { c.fillStyle = `rgb(${v + warm},${v},${v - warm})`; c.beginPath(); c.ellipse(x + dx, y + dy, rx, ry, a, 0, 7); c.fill(); });
+        if (R() < 0.3) wrap(c, N, (dx, dy) => { c.fillStyle = "rgba(255,255,240,0.35)"; c.beginPath(); c.ellipse(x + dx - 0.6, y + dy - 0.6, rx * 0.5, ry * 0.4, a, 0, 7); c.fill(); });
+      }
+    });
+    const bark = mk(128, (c, N) => {
+      c.fillStyle = "#a8a8a8"; c.fillRect(0, 0, N, N);
+      for (let i = 0; i < 140; i++) { const x = R() * N, w = 1 + R() * 3, v = R() < 0.6 ? 60 + R() * 50 : 190 + R() * 50, y0 = R() * N, l = 20 + R() * 90; wrap(c, N, (dx, dy) => { c.fillStyle = `rgba(${v},${v},${v},0.7)`; c.fillRect(x + dx, y0 + dy, w, l); }); }
+      for (let i = 0; i < 40; i++) { const y = R() * N, x = R() * N; wrap(c, N, (dx, dy) => { c.fillStyle = "rgba(50,50,50,0.5)"; c.fillRect(x + dx, y + dy, 6 + R() * 10, 1.2); }); }
+    });
+    foliageTex = { leaf, bark };
+    return foliageTex;
+  }
+  function treeMaterial(hideTrees = true) {
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), tx = foliageTextures();
+    if (hideTrees) treeHide = { hide: { value: Array.from({ length: HIDE_N }, () => new THREE.Vector3(-1e5, -1e5, 0)) } };
+    const hide = hideTrees ? treeHide : null;
+    mat.customProgramCacheKey = () => (hideTrees ? "foliage-hide" : "foliage"); // the same onBeforeCompile source would share one program
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, treeHide);
-      sh.vertexShader = "varying vec2 vIO;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vIO = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz;");
-      sh.fragmentShader = `varying vec2 vIO;\nuniform vec3 hide[${HIDE_N}];\n` + sh.fragmentShader.replace("void main() {", `void main() {
-        for (int i = 0; i < ${HIDE_N}; i++) { if (distance(vIO, hide[i].xy) < hide[i].z) { if (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y) * 2.0, 4.0) > 0.5) discard; } }`);
+      sh.uniforms.leafTex = { value: tx.leaf }; sh.uniforms.barkTex = { value: tx.bark };
+      if (hide) Object.assign(sh.uniforms, hide);
+      sh.vertexShader = "varying vec2 vIO;\nvarying vec3 vObjP;\nvarying vec3 vObjN;\nvarying float vLeaf;\nvarying vec2 vOff;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+        vIO = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz;
+        vObjP = position; vObjN = normal; vLeaf = color.g > 0.5 ? 1.0 : 0.0; vOff = vec2(instanceMatrix[3].x, instanceMatrix[3].z) * 0.37;`);
+      sh.fragmentShader = `varying vec2 vIO;\nvarying vec3 vObjP;\nvarying vec3 vObjN;\nvarying float vLeaf;\nvarying vec2 vOff;\nuniform sampler2D leafTex;\nuniform sampler2D barkTex;\n` + (hide ? `uniform vec3 hide[${HIDE_N}];\n` : "") +
+        sh.fragmentShader.replace("void main() {", hide ? `void main() {
+        for (int i = 0; i < ${HIDE_N}; i++) { if (distance(vIO, hide[i].xy) < hide[i].z) { if (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y) * 2.0, 4.0) > 0.5) discard; } }` : "void main() {")
+        .replace("#include <color_fragment>", `#include <color_fragment>
+        {
+          vec3 w = pow(abs(normalize(vObjN)), vec3(4.0)); w /= (w.x + w.y + w.z);
+          vec3 tl = texture2D(leafTex, vObjP.zy * 0.42 + vOff).rgb * w.x + texture2D(leafTex, vObjP.xz * 0.42 + vOff.yx).rgb * w.y + texture2D(leafTex, vObjP.xy * 0.42 - vOff).rgb * w.z;
+          vec3 tb = texture2D(barkTex, vec2(atan(vObjP.z, vObjP.x) * 0.48, vObjP.y * 0.35) + vOff).rgb;
+          diffuseColor.rgb *= mix(tb * 1.25, tl * 1.35, vLeaf);
+        }`);
     };
     return mat;
   }
@@ -350,7 +390,7 @@
       im.castShadow = true; im.receiveShadow = true;
       scene.add(im); trees.push(im);
     });
-    buildHedges(new THREE.MeshLambertMaterial({ vertexColors: true }), hedge.bushes); // low bushes stay solid
+    buildHedges(treeMaterial(false), hedge.bushes); // low bushes stay solid
   }
   /* ---------- houses ----------
      All houses of the map are one merged geometry with UVs in metres: the walls are cut into bays of about 3.2 m,
@@ -717,7 +757,7 @@
                 if (hb) { x = U.clamp(x, hb.min.x + 0.15, hb.max.x - 0.15); z = U.clamp(z, hb.min.z + 0.15, hb.max.z - 0.15); }
                 return new THREE.Vector2(x, -z);
               }));
-              const lid = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: meanColour(tm.material.map, 0.62), side: THREE.DoubleSide }));
+              const lid = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: meanColour(tm.material.map, 0.8), side: THREE.DoubleSide }));
               lid.name = "lid"; lid.receiveShadow = true; lid.position.y = deck - 0.05; sc.add(lid); par.attach(lid);
             }
           }
