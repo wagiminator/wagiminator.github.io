@@ -672,10 +672,10 @@
     D.text(c, "Turn " + Math.min(s.turn, s.maxTurn) + " · prestige " + s.sides[player()].prestige, bx + 240, by + 130, 16, D.C.dim, "center");
     const sc = s.scen, camp = sc.camp;
     if (sc.tutorial) D.text(c, win ? (P.unlocked ? "The campaigns are now unlocked!" : "Campaigns unlocked – choose your army.") : "Win the tutorial battle to unlock the campaigns.", bx + 240, by + 152, 16, "#ffd36a", "center", 700);
-    else if (camp) D.text(c, MG.NATIONS[camp.army].name + " campaign · battle " + (camp.index + 1) + " of 8" + (win && camp.index === 7 ? " · CAMPAIGN WON!" : ""), bx + 240, by + 152, 16, "#ffd36a", "center", 700);
+    else if (camp) D.text(c, MG.NATIONS[camp.army].name + " campaign · battle " + (camp.index + 1) + " of " + MG.Campaign.COUNT + (win && camp.index === MG.Campaign.COUNT - 1 ? " · CAMPAIGN WON!" : ""), bx + 240, by + 152, 16, "#ffd36a", "center", 700);
     const again = () => MG.Main.setState("briefing", { scen: camp ? MG.Campaign.scenario(camp.army, camp.index) : sc });
     let b1, b2;
-    if (camp && win && camp.index < 7) b1 = { x: bx + 40, y: by + 180, w: 180, h: 40, label: "Next battle", on: () => MG.Main.setState("briefing", { scen: MG.Campaign.scenario(camp.army, camp.index + 1) }) };
+    if (camp && win && camp.index < MG.Campaign.COUNT - 1) b1 = { x: bx + 40, y: by + 180, w: 180, h: 40, label: "Next battle", on: () => MG.Main.setState("briefing", { scen: MG.Campaign.scenario(camp.army, camp.index + 1) }) };
     else if (sc.tutorial && win) b1 = { x: bx + 40, y: by + 180, w: 180, h: 40, label: "Campaigns", on: () => MG.Main.setState("armies") };
     else b1 = { x: bx + 40, y: by + 180, w: 180, h: 40, label: win ? "Play again" : "Try again", on: again };
     if (camp) b2 = { x: bx + 260, y: by + 180, w: 180, h: 40, label: "Campaign", on: () => MG.Main.setState("campaign", { army: camp.army }) };

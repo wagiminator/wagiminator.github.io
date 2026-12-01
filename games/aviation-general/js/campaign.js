@@ -1,5 +1,5 @@
 /* Aviation General: the campaigns – a map generator (rivers, ridges, forests, towns, roads and
-   bridges from a seed), the four armies' eight battles each, the orders of battle and the
+   bridges from a seed), the four armies' ten battles each, the orders of battle and the
    player's progress. Every battle is built from a fixed seed, so it is the same every time.  */
 "use strict";
 
@@ -9,14 +9,18 @@
 
   C.ARMIES = ["DE", "RU", "US", "CN"];
   C.ENEMY = { DE: "RU", RU: "DE", US: "CN", CN: "US" };
-  const SIZES = (C.SIZES = [[27, 18], [28, 18], [29, 19], [30, 19], [31, 20], [32, 21], [34, 22], [36, 23]]);
+  const SIZES = (C.SIZES = [[27, 18], [28, 18], [29, 19], [30, 19], [31, 20], [32, 21], [34, 22], [36, 23], [38, 24], [40, 25]]);
+  C.COUNT = SIZES.length;
+  C.HARD = 8; // battles from here on are the elite battles: much stronger, dug-in enemies
+  // difficulty in points 1 … 5 for the battle list
+  C.points = (index) => (index >= C.HARD ? 5 : 1 + Math.floor(index / 2));
 
   // battle titles and modes; "defend" means the computer attacks
   C.BATTLES = {
-    DE: [["Border Watch", "defend"], ["The Mill Valley", "attack"], ["Hold the Ridge", "defend"], ["Forest Road", "attack"], ["Twin Bridges", "attack"], ["Counterstroke", "defend"], ["The Long River", "attack"], ["Gates of the Capital", "attack"]],
-    RU: [["Recon in Force", "attack"], ["Marsh Road", "attack"], ["The Bend", "defend"], ["Hill Country", "attack"], ["Night Bridge", "attack"], ["Rearguard", "defend"], ["Breakthrough", "attack"], ["Last Line", "attack"]],
-    US: [["Beachhead Valley", "attack"], ["Route Iron", "attack"], ["Hold the Pass", "defend"], ["River of Hills", "attack"], ["Air Cavalry", "attack"], ["Firebase", "defend"], ["Highland Push", "attack"], ["The Citadel", "attack"]],
-    CN: [["First Contact", "attack"], ["Terraced Hills", "attack"], ["Hold the Crossing", "defend"], ["Valley Thrust", "attack"], ["Lightning Bridges", "attack"], ["The Dam Road", "defend"], ["Mountain Gate", "attack"], ["Decisive Battle", "attack"]],
+    DE: [["Border Watch", "defend"], ["The Mill Valley", "attack"], ["Hold the Ridge", "defend"], ["Forest Road", "attack"], ["Twin Bridges", "attack"], ["Counterstroke", "defend"], ["The Long River", "attack"], ["Gates of the Capital", "attack"], ["The Iron Wall", "defend"], ["Operation Thunderstrike", "attack"]],
+    RU: [["Recon in Force", "attack"], ["Marsh Road", "attack"], ["The Bend", "defend"], ["Hill Country", "attack"], ["Night Bridge", "attack"], ["Rearguard", "defend"], ["Breakthrough", "attack"], ["Last Line", "attack"], ["Steel Tide", "defend"], ["The Fortress Line", "attack"]],
+    US: [["Beachhead Valley", "attack"], ["Route Iron", "attack"], ["Hold the Pass", "defend"], ["River of Hills", "attack"], ["Air Cavalry", "attack"], ["Firebase", "defend"], ["Highland Push", "attack"], ["The Citadel", "attack"], ["Typhoon Ridge", "defend"], ["Operation Trident", "attack"]],
+    CN: [["First Contact", "attack"], ["Terraced Hills", "attack"], ["Hold the Crossing", "defend"], ["Valley Thrust", "attack"], ["Lightning Bridges", "attack"], ["The Dam Road", "defend"], ["Mountain Gate", "attack"], ["Decisive Battle", "attack"], ["Iron Monsoon", "defend"], ["Dragon Gate", "attack"]],
   };
   const NAMES = {
     eu: ["Altdorf", "Birkenau", "Dannberg", "Eichhof", "Feldmark", "Grünau", "Hasel", "Immenrode", "Kalkhorst", "Lindow", "Moorbach", "Neuhof", "Oberried", "Pfahl", "Quellen", "Rotwasser", "Sandau", "Tannfeld", "Unterbach", "Vogelsang", "Weidenau", "Zollhaus", "Bärental", "Steinkirch", "Wolfsgrund", "Ostrava", "Belaya", "Krasnoe", "Lesnoy", "Sosnovka"],
@@ -52,8 +56,10 @@
     const [W, H] = SIZES[index];
     const [title, mode] = C.BATTLES[army][index];
     const attack = mode === "attack";
-    const d = index / 7; // difficulty 0 … 1
-    const maxTurn = attack ? 14 + index : 12 + Math.round(index * 0.6);
+    const hard = index >= C.HARD;
+    const d = Math.min(1, index / 7); // difficulty 0 … 1 (the elite battles go beyond it in their orders of battle)
+    // the elite battles give no more turns than battle 8, on larger maps
+    const maxTurn = attack ? 14 + Math.min(index, 7) : 12 + Math.round(Math.min(index, 7) * 0.6) + (hard ? 4 : 0);
     const prog = C.progress().camp[army];
     const seed = 1000 + C.ARMIES.indexOf(army) * 100 + index * 7;
     const nObj = Math.min(5, 3 + Math.floor(index / 3));
@@ -61,15 +67,15 @@
     const sc = {
       id: "camp-" + army + "-" + index, camp: { army, index }, title, year: 2031, photo: "assets/maps/camp-" + army + "-" + index + ".webp",
       W, H, maxTurn, player: army, sides: [army, enemy], first: attack ? army : enemy, attacker: attack ? army : enemy,
-      prestige: { [army]: 250 + index * 40 + (prog ? prog.prestige : 0), [enemy]: 150 },
+      prestige: { [army]: 250 + index * 40 + (prog ? prog.prestige : 0), [enemy]: hard ? 300 : 150 },
       dropEdge: { [army]: 0, [enemy]: W - 1 },
       ai: { [enemy]: { posture: attack ? "defend" : "attack", farpFixed: true, noAirAssault: true } },
-      seed, difficulty: d, nObj, theme: army === "US" || army === "CN" ? "pac" : "eu",
+      seed, difficulty: d, hard, nObj, theme: army === "US" || army === "CN" ? "pac" : "eu",
     };
     sc.briefing = (attack
-      ? `Battle ${index + 1} of 8. ${N[enemy].adj} forces hold the east of the map. Take all ${nObj} objectives within ${maxTurn} turns.`
-      : `Battle ${index + 1} of 8. ${N[enemy].adj} forces are attacking from the east. Hold your ${nObj} objectives until the end of turn ${maxTurn} – if the enemy takes them all, the battle is lost.`) +
-      `\n\nThe map is ${W} × ${H} hexes. ` + (index < 3 ? (attack ? "Expect a light screen of infantry and tanks with some air defence." : "Expect a probing attack by tanks and infantry with some air defence and attack helicopters.") : index < 6 ? "The enemy is stronger now: layered air defence, artillery, minefields and attack helicopters." : "This is a major battle against a strong, well-equipped enemy with dense air defence.") +
+      ? `Battle ${index + 1} of ${C.COUNT}. ${N[enemy].adj} forces hold the east of the map. Take all ${nObj} objectives within ${maxTurn} turns.`
+      : `Battle ${index + 1} of ${C.COUNT}. ${N[enemy].adj} forces are attacking from the east. Hold your ${nObj} objectives until the end of turn ${maxTurn} – if the enemy takes them all, the battle is lost.`) +
+      `\n\nThe map is ${W} × ${H} hexes. ` + (index < 3 ? (attack ? "Expect a light screen of infantry and tanks with some air defence." : "Expect a probing attack by tanks and infantry with some air defence and attack helicopters.") : index < 6 ? "The enemy is stronger now: layered air defence, artillery, minefields and attack helicopters." : !hard ? "This is a major battle against a strong, well-equipped enemy with dense air defence." : "ELITE BATTLE – difficulty 5 of 5. The enemy's best troops, dug in deep behind minefields, with a dense, layered air defence, several attack helicopter squadrons and strong artillery. Expect losses; every helicopter counts.") +
       " Your helicopters are your trump card – keep them out of sight of air defence and keep them fed from your FARPs.";
     sc.hints = [
       "Scout first: reconnaissance vehicles and UAVs find hidden units and minefields.",
@@ -235,6 +241,8 @@
     if (i >= 5) P.push("mbt2", "atk", "inf");
     if (i >= 6) P.push("mbt", "arty", "shorad", "atk2", "para*");
     if (i >= 7) P.push("ifv", "mlrs", "inf");
+    if (i >= 8) P.push("mbt2", "sam", "eng", "recon"); // the elite battles: a little more, but far less than the enemy gains
+    if (i >= 9) P.push("atk", "arty");
     if (attack) P.push("bridge"); else P.push("mlayer", "inf");
     // the enemy's force
     const d = 1 + i * 0.5;
@@ -250,6 +258,8 @@
       if (i >= 3) E.push("rmine", "recon");
       if (i >= 3) E.push("atk");
       if (i >= 5) E.push("sam", "lm");
+      if (i >= 8) E.push("mbt", "mbt2", "ifv", "inf", "inf", "sam", "shorad", "shorad", "mlrs", "atk", "atk2", "rmine", "lm"); // elite defence
+      if (i >= 9) E.push("mbt", "ifv", "sam", "arty", "atk");
       E.push("uav");
     } else { // enemy attacks
       for (let k = 0; k < n(3 + i * 0.6); k++) E.push(k % 2 ? "mbt2" : "mbt");
@@ -259,6 +269,8 @@
       if (i >= 2) E.push("mlrs", "lm", "sam", "recon");
       if (i >= 3) E.push("atk");
       if (i >= 5) E.push("mbt", "ifv", "clear", "arty");
+      if (i >= 8) E.push("mbt", "mbt2", "mbt", "mbt2", "mbt", "ifv", "ifv", "ifv", "apc", "inf", "inf", "arty", "mlrs", "mlrs", "sam", "shorad", "atk", "atk", "atk2", "recon"); // elite assault
+      if (i >= 9) E.push("mbt2", "ifv", "arty", "atk");
     }
     void d;
     return { P, E };
@@ -353,7 +365,7 @@
         else if (T.ind || T.mineRemote || T.aaRange >= 4) score = rear;
         else if (defending && (r === "inf" || r === "eng")) score = (i) => nearObj(i) * 2 + (G.isClose(i) ? 2 : 0);
         const o = { score, jitter };
-        if (defending && side === en && !T.isAir) o.entrench = Math.min(2, Math.floor(sc.difficulty * 2 + rnd()));
+        if (defending && side === en && !T.isAir) o.entrench = sc.hard ? 2 + Math.floor(rnd() * 2) : Math.min(2, Math.floor(sc.difficulty * 2 + rnd()));
         place(tid, side, zone, o);
       }
     };
@@ -361,7 +373,7 @@
     placeSide(en, E, enZone, attack);
     // hidden minefields at the crossings on the defender's side
     if (attack) {
-      const want = 1 + Math.floor(sc.camp.index / 2);
+      const want = 1 + Math.floor(sc.camp.index / 2) + (sc.hard ? 2 : 0);
       const spots = [];
       for (let i = 0; i < N; i++) {
         const h = S.hex[i];
