@@ -156,7 +156,7 @@
       background(c, 0);
       const prog = C.progress();
       D.text(c, "CHOOSE YOUR ARMY", W / 2, 90, 34, "#ffd36a", "center", 900, D.LOGO);
-      D.text(c, "Each army fights its own campaign of eight battles – harder enemies on ever larger maps.", W / 2, 132, 18, "#e8edf2", "center", 600);
+      D.text(c, "Each army fights its own campaign of ten battles – harder enemies on ever larger maps.", W / 2, 132, 18, "#e8edf2", "center", 600);
       (this.items || []).forEach((b, k) => {
         if (!b.army) { D.button(c, b, k === this.focus); return; }
         const n = MG.NATIONS[b.army], p = prog.camp[b.army], f = k === this.focus;
@@ -168,17 +168,17 @@
         const im = D.sprite(HERO[b.army]);
         if (im) { c.save(); c.fillStyle = D.rgba(n.col, 0.35); c.beginPath(); c.ellipse(b.x + b.w / 2, b.y + 170, 100, 44, 0, 0, U.TAU); c.fill(); c.drawImage(im, b.x + b.w / 2 - 95, b.y + 80, 190, 190); c.restore(); }
         D.text(c, "vs " + MG.NATIONS[C.ENEMY[b.army]].name, b.x + b.w / 2, b.y + 280, 16, "#c7d3df", "center", 600);
-        const done = Math.min(8, p.next);
-        D.text(c, done >= 8 ? "CAMPAIGN WON ★" : done ? "Battle " + (done + 1) + " of 8 next" : "Not started", b.x + b.w / 2, b.y + 306, 17, done >= 8 ? "#9fe08a" : "#ffd36a", "center", 700);
+        const done = Math.min(C.COUNT, p.next);
+        D.text(c, done >= C.COUNT ? "CAMPAIGN WON ★" : done ? "Battle " + (done + 1) + " of " + C.COUNT + " next" : "Not started", b.x + b.w / 2, b.y + 306, 17, done >= C.COUNT ? "#9fe08a" : "#ffd36a", "center", 700);
       });
     },
   };
 
   States.campaign = {
-    enter(arg) { this.army = (arg && arg.army) || this.army || "DE"; const p = C.progress().camp[this.army]; this.focus = Math.min(7, p.next); },
+    enter(arg) { this.army = (arg && arg.army) || this.army || "DE"; const p = C.progress().camp[this.army]; this.focus = Math.min(C.COUNT - 1, p.next); },
     input() {
       const p = C.progress().camp[this.army];
-      const items = C.BATTLES[this.army].map(([t], k) => ({ k, x: 150 + (k % 2) * 500, y: 160 + Math.floor(k / 2) * 92, w: 480, h: 80, label: "", disabled: k > p.next, on: () => MG.Main.setState("briefing", { scen: C.scenario(this.army, k) }) }));
+      const items = C.BATTLES[this.army].map(([t], k) => ({ k, x: 150 + (k % 2) * 500, y: 150 + Math.floor(k / 2) * 86, w: 480, h: 76, label: "", disabled: k > p.next, on: () => MG.Main.setState("briefing", { scen: C.scenario(this.army, k) }) }));
       items.push({ label: "Back", x: W / 2 - 130, y: H - 80, w: 260, h: 46, on: () => MG.Main.setState("armies") });
       if (I.hit("back")) { MG.Main.setState("armies"); return; }
       menu(this, items);
@@ -197,7 +197,7 @@
         c.fillStyle = won ? "#9fe08a" : open ? n.col : "#3a4048"; c.fillRect(b.x, b.y, 6, b.h);
         if (f && open) { c.strokeStyle = "#ffd36a"; c.lineWidth = 2; c.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2); }
         D.text(c, b.k + 1 + ". " + t, b.x + 22, b.y + 26, 22, open ? "#ffffff" : "#68717b", "left", 700);
-        D.text(c, (mode === "attack" ? "Attack" : "Defence") + " · " + sizes[b.k][0] + " × " + sizes[b.k][1] + " hexes · difficulty " + "●".repeat(1 + Math.floor(b.k / 2)) + "○".repeat(3 - Math.floor(b.k / 2)), b.x + 22, b.y + 56, 15, open ? "#9fc6e8" : "#5a636c", "left", 600);
+        D.text(c, (mode === "attack" ? "Attack" : "Defence") + " · " + sizes[b.k][0] + " × " + sizes[b.k][1] + " hexes · difficulty " + "●".repeat(C.points(b.k)) + "○".repeat(5 - C.points(b.k)), b.x + 22, b.y + 56, 15, open ? "#9fc6e8" : "#5a636c", "left", 600);
         D.text(c, won ? "WON ✓" : open ? "NEXT ▶" : "LOCKED", b.x + b.w - 16, b.y + 26, 16, won ? "#9fe08a" : open ? "#ffd36a" : "#5a636c", "right", 700);
       });
     },
