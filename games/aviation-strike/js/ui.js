@@ -93,6 +93,7 @@
       items.push({ label: "Voices: " + (A.voices ? "on" : "off"), on: () => A.toggleVoices() });
       const v3 = AS.Store.get("view", "3d") === "3d", ok3 = AS.R3 && AS.R3.supported();
       items.push({ label: "View: " + (v3 ? (ok3 ? "3D" : "3D (no WebGL 2 – 2D is used)") : "2D (top-down)"), on: () => AS.Store.set("view", v3 ? "2d" : "3d") });
+      if (v3 && ok3) items.push({ label: AS.R3.gfxLabel(), on: () => AS.R3.cycleGfx() });
       items.push({ label: "Fullscreen (F)", on: () => AS.Main.toggleFullscreen() });
       items.forEach((b, k) => Object.assign(b, { x: bx, y: 222 + k * 42, w: 350, h: 35, size: 17 }));
       menu(this, items);

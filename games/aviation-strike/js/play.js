@@ -190,8 +190,8 @@
       if (P.scen === AS.TUTORIAL && AS.baseTerrain) {
         P.terrain = document.createElement("canvas"); P.terrain.width = AS.baseTerrain.width; P.terrain.height = AS.baseTerrain.height;
         P.terrain.getContext("2d").drawImage(AS.baseTerrain, 0, 0);
-        D.photoMap = !!AS.Assets && !!AS.Assets.mapPhoto("tutorial");
-      } else { P.terrain = photo ? D.photoTerrain(S.map, photo) : D.renderTerrain(S.map); D.photoMap = false; } // the campaign photos have no bridges: they are drawn
+        D.photoMap = !!AS.Assets && !!AS.Assets.mapPhoto("tutorial"); P.terrainPhoto = D.photoMap;
+      } else { P.terrain = photo ? D.photoTerrain(S.map, photo) : D.renderTerrain(S.map); D.photoMap = false; P.terrainPhoto = !!photo; } // the campaign photos have no bridges: they are drawn
       P.mini = D.thumb(P.terrain, 210, 140);
       P.goMaps = {}; P.tiles = new Map();
       P.fogCv = document.createElement("canvas"); P.fogCv.width = S.fogW; P.fogCv.height = S.fogH;
@@ -499,9 +499,10 @@
       { label: (A.muted ? "Sound: off" : "Sound: on") + " (M)", on: () => A.toggleMute() },
       { label: "Voices: " + (A.voices ? "on" : "off"), on: () => A.toggleVoices() },
       { label: P.is3d ? "View: 3D (switch to 2D)" : AS.R3 && AS.R3.supported() ? "View: 2D (switch to 3D)" : "View: 2D (no WebGL 2)", on: () => P.setView(P.is3d ? "2d" : "3d", true) },
+      { label: AS.R3 ? AS.R3.gfxLabel() : "Graphics", disabled: !P.is3d, on: () => AS.R3.cycleGfx() },
       { label: "Main menu", on: () => AS.Main.setState("title") },
     ];
-    its.forEach((b, i) => Object.assign(b, { x, y: H / 2 - 156 + i * 46, w: 260, h: 38 }));
+    its.forEach((b, i) => Object.assign(b, { x, y: H / 2 - 156 + i * 42, w: 260, h: 36 }));
     return its;
   }
   function drawMenu(c) {
