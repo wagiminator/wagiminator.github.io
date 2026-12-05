@@ -2052,6 +2052,10 @@
 
   const bad = (v) => v === null || v === 0 || v === 0xFFFFFFFF;
 
+  // DBGMCU_IDCODE DEV_ID of PY32F0 devices (the PY32F07x has its own IDCODE):
+  // 0x000: PY32F002A/F003/F030 and early PY32F002B, 0x064: production PY32F002B
+  const PY32_DEV_IDS = [0x000, 0x064];
+
   async function py32Chip(t, idcode) {
     if (idcode === null) return null;
     if (idcode === 0x06188061) {
@@ -2060,14 +2064,17 @@
       const flash = ((v & 7) + 1) << 14;                      // 16 KB units (max. 128 KB)
       return new Chip("PY32F07x", new PY32Flash(t, "f07x"), 0x08000000, flash, 0x20000000, 0x2000, { bootpin: "option", nrst: true });
     }
-    if ((idcode & 0xFFF) !== 0 || idcode === 0 || idcode === 0xFFFFFFFF) return null;
-    const v = await t.tryRead32(0x1FFF0FFC);
-    let tm = await t.tryRead32(0x1FFF0F1C);
-    if (!bad(v) && !bad(tm)) {
-      const flash = ((v & 7) + 1) << 13, ram = (((v >>> 4) & 3) + 1) << 11;
-      return new Chip("PY32F002A/F003/F030", new PY32Flash(t, "f0xx"), 0x08000000, flash, 0x20000000, ram, { bootpin: "option", nrst: true });
+    const devid = idcode & 0xFFF;
+    if (!PY32_DEV_IDS.includes(devid) || idcode === 0 || idcode === 0xFFFFFFFF) return null;
+    if (devid === 0x000) {                                   // PY32F002A/F003/F030 (DEV_ID 0)
+      const v = await t.tryRead32(0x1FFF0FFC);
+      const tm = await t.tryRead32(0x1FFF0F1C);
+      if (!bad(v) && !bad(tm)) {
+        const flash = ((v & 7) + 1) << 13, ram = (((v >>> 4) & 3) + 1) << 11;
+        return new Chip("PY32F002A/F003/F030", new PY32Flash(t, "f0xx"), 0x08000000, flash, 0x20000000, ram, { bootpin: "option", nrst: true });
+      }
     }
-    tm = await t.tryRead32(0x1FFF011C);
+    const tm = await t.tryRead32(0x1FFF011C);                // PY32F002B (DEV_ID 0 or 0x064)
     if (!bad(tm)) return new Chip("PY32F002B", new PY32Flash(t, "f002b"), 0x08000000, 0x6000, 0x20000000, 0xC00, { bootpin: null, nrst: true, lock: false });
     return null;
   }
