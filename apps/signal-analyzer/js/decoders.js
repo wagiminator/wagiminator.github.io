@@ -501,29 +501,71 @@
     if (b === 0x0D) return "⏎";
     return "·";
   }
+  function hex4(v) { return "$" + ("0000" + v.toString(16).toUpperCase()).slice(-4); }
+  // what a run of data bytes is, from the last commands under ATN
+  function iecRunLabel(c) {
+    var dc = c.dev + "," + c.ch;
+    if (c.prim === "L" && c.sec === "O") return c.ch === 15 ? "Command" : "File name " + dc;
+    if (c.prim === "L" && c.sec === "D") return c.ch === 15 ? "Command" : "Write " + dc;
+    if (c.prim === "T" && c.sec === "D") return c.ch === 15 ? "Status" : "Read " + dc;
+    return "Data";
+  }
+  // DOS commands with binary arguments: M-W, M-R, M-E
+  function iecMemCmd(b) {
+    if (b.length < 5 || b[0] !== 0x4D || b[1] !== 0x2D) return null;
+    var op = String.fromCharCode(b[2]), adr = hex4(b[3] | b[4] << 8);
+    if (op === "W" && b.length >= 6) return "M-W " + adr + ", " + b[5] + " byte" + (b[5] === 1 ? "" : "s");
+    if (op === "R") return "M-R " + adr + (b.length >= 6 ? ", " + b[5] + " byte" + (b[5] === 1 ? "" : "s") : "");
+    if (op === "E") return "M-E " + adr;
+    return null;
+  }
   def({
-    id: "iec", name: "C64 serial bus (IEC)", short: "IEC", info: "The serial bus between a C64 and its 1541 floppy drive: ATN, CLK and DATA. Standard KERNAL protocol, no fast loaders.",
+    id: "iec", name: "C64 serial bus (IEC)", short: "IEC", info: "The serial bus between a C64 and its floppy drives: ATN, CLK and DATA. Standard KERNAL protocol with file names, DOS commands and status (channel 15), LOAD addresses and missing devices; no fast loaders.",
     ch: [{ id: "atn", name: "ATN" }, { id: "clk", name: "CLK" }, { id: "data", name: "DATA" }],
     opts: [],
     rows: ["Bytes", "Commands and data"],
     run: function (sig, ch) {
       var rows = [[], []], log = [], list = [], us = sig.rate / 1e6;
       if (sig.rate < 1e5) log.push("The sample rate is low for the serial bus; use 200 kS/s or more.");
-      var ev = merge([sig.edges(ch.atn), sig.edges(ch.clk), sig.edges(ch.data)]);
+      var eAtn = sig.edges(ch.atn), eClk = sig.edges(ch.clk), eData = sig.edges(ch.data);
+      var ev = merge([eAtn, eClk, eData]);
       var state = "wait", bits = 0, val = 0, bStart = 0, dataReady = false, eoi = false, atn = sig.at(ch.atn, 0) === 0, lastRise = 0;
-      var run = null, cmdStart = 0;
+      var run = null, ctx = { prim: null, dev: 0, sec: null, ch: 0 }, noDev = 0, noAck = 0;
+      var win = Math.round(1000 * us);                  // 1 ms: time a device has to answer
+      function nextEdge(e, s) { var i = SA.lowerBound(e, s + 1); return i < e.length ? e[i] : sig.n; }
+      function error(s, t, sh) { var a = ann(s, s + win, t, sh, 2); rows[1].push(a); list.push(a); }
       function flush() {
         if (!run) return;
-        var t = run.t.length > 100 ? run.t.slice(0, 98) + " …" : run.t;
-        var a = ann(run.s, run.e, "Data “" + t + "” (" + run.n + " byte" + (run.n > 1 ? "s" : "") + ")", run.t, 3);
-        rows[1].push(a); list.push(a);
+        var b = run.b, t = "", i, txt;
+        for (i = 0; i < b.length; i++) t += petsciiChar(b[i]);
+        var cut = t.length > 100 ? t.slice(0, 98) + " …" : t, n = b.length + " byte" + (b.length > 1 ? "s" : "");
+        var mem = run.label === "Command" ? iecMemCmd(b) : null;
+        if (mem) txt = "Command " + mem;
+        else if (/^Read \d+,0$/.test(run.label) && b.length >= 2) txt = "Load " + run.label.slice(5) + " to " + hex4(b[0] | b[1] << 8) + " (" + n + "): “" + cut + "”";
+        else txt = run.label + " “" + cut + "” (" + n + ")";
+        var a = ann(run.s, run.e, txt, mem || cut, 3); rows[1].push(a); list.push(a);
         run = null;
+      }
+      // the listener has to pull DATA within 1 ms after the talker released it at the end of a byte
+      function checkAck(s) {
+        var f = nextEdge(eClk, s);                       // talker pulls CLK after the last bit
+        if (f >= sig.n || sig.at(ch.clk, f) !== 0) return;
+        var r = sig.at(ch.data, f) === 1 ? f : nextEdge(eData, f);   // DATA released by the talker
+        if (r >= sig.n || r - f > win) return;
+        var a = nextEdge(eData, r);                      // pulled again by the listener
+        if (a - r > win && (a < sig.n || sig.n - r > win)) { error(r, "Byte not acknowledged (no listener)", "no ack"); noAck++; }
       }
       for (var i = 0; i < ev.length; i += 2) {
         var s = ev[i], w = ev[i + 1];
         if (w === 0) {                                     // ATN
           atn = sig.at(ch.atn, s) === 0;
-          if (atn) { flush(); cmdStart = s; }
+          if (atn) {
+            flush();
+            if (sig.at(ch.data, s) === 1) {                // every device has to pull DATA within 1 ms
+              var d = nextEdge(eData, s);
+              if (d - s > win && (d < sig.n || sig.n - s > win)) { error(s, "No device answered ATN (device not present)", "no device"); noDev++; }
+            }
+          }
           state = "wait"; bits = 0;
           continue;
         }
@@ -539,12 +581,16 @@
                   var c = iecCommand(val);
                   rows[0].push(ann(bStart, end, hex(val) + " " + c, c, 1));
                   var a = ann(bStart, end, c, c, 1); rows[1].push(a); list.push(a);
+                  if (val === 0x3F || val === 0x5F) { ctx.prim = null; ctx.sec = null; }
+                  else if (val >= 0x20 && val < 0x5F) { ctx.prim = val < 0x40 ? "L" : "T"; ctx.dev = val & 0x1F; ctx.sec = null; }
+                  else if ((val & 0xF0) === 0x60 || (val & 0xF0) >= 0xE0) { ctx.sec = (val & 0xF0) === 0x60 ? "D" : (val & 0xF0) === 0xE0 ? "C" : "O"; ctx.ch = val & 0x0F; }
                 } else {
                   rows[0].push(ann(bStart, end, hex(val) + " " + petsciiChar(val) + (eoi ? " EOI" : ""), shortVal(val, "hex"), eoi ? 3 : 0));
-                  if (!run) run = { s: bStart, e: end, t: "", n: 0 };
-                  run.t += petsciiChar(val); run.e = end; run.n++;
+                  if (!run) run = { s: bStart, e: end, b: [], label: iecRunLabel(ctx) };
+                  run.b.push(val); run.e = end;
                   if (eoi) flush();
                 }
+                checkAck(s);
                 state = "wait"; bits = 0;
               }
             }
@@ -560,7 +606,8 @@
       }
       flush();
       if (!rows[0].length) log.push("No bytes found. Check that ATN, CLK and DATA are assigned correctly.");
-      void cmdStart;
+      if (noDev) log.push(noDev + " time" + (noDev > 1 ? "s" : "") + " no device answered ATN: is the device switched on and is the device number right?");
+      if (noAck) log.push(noAck + " byte" + (noAck > 1 ? "s were" : " was") + " not acknowledged by a listener.");
       return { rows: rows, list: list, log: log };
     }
   });

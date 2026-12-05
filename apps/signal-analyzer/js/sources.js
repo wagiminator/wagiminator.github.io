@@ -94,7 +94,7 @@
 
   // ================================================================ Raspberry Pi Pico (sigrok-pico) and CH32X033
   function Pico() {
-    this.port = null; this.rx = []; this.rxLen = 0; this.waiter = null; this.info = null; this.parser = null; this.ch32 = false;
+    this.port = null; this.rx = []; this.rxLen = 0; this.waiter = null; this.info = null; this.parser = null; this.ch32 = false; this.names = null;
   }
   Pico.prototype.name = "Raspberry Pi Pico or CH32X033 board";
   // the CH32X033 logic analyzer firmware uses the shared VID/PID of V-USB for CDC-ACM
@@ -119,7 +119,15 @@
     }
     if (!info) { await this.disconnect(); throw new Error(this.ch32 ? "This serial port does not answer like a CH32X033 board with the logic analyzer firmware." : "This serial port does not answer like a Pico with the sigrok-pico firmware."); }
     this.info = info;
-    if (this.ch32) return "CH32X033 logic analyzer: " + info.digital + " channels (PA0–PA" + (info.digital - 1) + ")";
+    this.names = null;
+    if (this.ch32) {
+      // firmware with named channels (e.g. a logger for the C64 serial bus) answers "n" with the names
+      this.flush(); await this.write("n\n");
+      var nr = (await this.readFor(250)).trim(), nl = nr.split(",");
+      if (/^[A-Za-z0-9_+\-]+(,[A-Za-z0-9_+\-]+)*$/.test(nr) && nl.length === info.digital) this.names = nl;
+      if (this.names) return "CH32X033 board: " + info.digital + " channels (" + this.names.join(", ") + ")";
+      return "CH32X033 logic analyzer: " + info.digital + " channels (PA0–PA" + (info.digital - 1) + ")";
+    }
     return "Pico with sigrok-pico firmware: " + info.digital + " digital, " + info.analog + " analog channels";
   };
   Pico.prototype.loop = async function () {
@@ -174,7 +182,7 @@
   Pico.prototype.maxSamples = function () { return 10e6; };
   Pico.prototype.channels = function () {
     var i = this.info || { digital: 21, analog: 3 }, d = [], a = [];
-    for (var k = 0; k < i.digital; k++) d.push({ id: "D" + k, name: this.ch32 ? "PA" + k : "GP" + (k + 2), bit: k });
+    for (var k = 0; k < i.digital; k++) d.push({ id: "D" + k, name: this.names ? this.names[k] : this.ch32 ? "PA" + k : "GP" + (k + 2), bit: k });
     for (k = 0; k < i.analog; k++) a.push({ id: "A" + k, name: "ADC" + k, unit: "V" });
     return { digital: d, analog: a };
   };
@@ -273,7 +281,7 @@
     if (aborted) warn = "The " + (this.ch32 ? "board" : "Pico") + " stopped early: it could not " + (this.ch32 ? "take or send the samples" : "send the data") + " fast enough. Use a lower sample rate, fewer channels or no trigger" + (this.ch32 ? " (without trigger, up to 16384 samples are taken into its memory at full speed)." : ".");
     else if (m2 && +m2[1] !== bytes) warn = "Some data got lost on the way (" + m2[1] + " bytes sent, " + bytes + " received).";
     var chs = this.channels();
-    var res = rec.capture(cfg.rate, chs.digital.slice(0, nd), aList.map(function (k) { return chs.analog[k]; }), this.ch32 ? "CH32X033 logic analyzer" : "Raspberry Pi Pico");
+    var res = rec.capture(cfg.rate, chs.digital.slice(0, nd), aList.map(function (k) { return chs.analog[k]; }), this.ch32 ? (this.names ? "CH32X033 board" : "CH32X033 logic analyzer") : "Raspberry Pi Pico");
     return { capture: res, warn: warn, noTrigger: !rec.fired };
   };
   Pico.prototype.disconnect = async function () {
