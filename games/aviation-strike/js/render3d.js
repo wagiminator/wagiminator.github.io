@@ -127,7 +127,7 @@
     Object.assign(top.style, { position: "fixed", left: "0", top: "0", zIndex: "1" });
     document.body.insertBefore(canvas, top);
     try {
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: AS.Store.get("gfx", "auto") !== "low", powerPreference: "high-performance" });
     } catch (e) { renderer = null; R3.failed = true; return false; }
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -270,18 +270,18 @@
       fogTex: { value: fogTex }, fogSize: { value: new THREE.Vector2(S.fogW * 32, S.fogH * 32) },
       goTex: { value: goTex }, goOn: { value: 0 }, mapSize: { value: new THREE.Vector2(m.w, m.h) },
       detA: { value: detailA }, detB: { value: detailB }, terA: { value: groundTex[0] }, terB: { value: groundTex[1] },
-      cellSpan: { value: new THREE.Vector2(cw * C, ch * C) },
+      cellSpan: { value: new THREE.Vector2(cw * C, ch * C) }, detailOn: { value: GFX[gfxLevel].detail },
     };
     const mat = new THREE.MeshLambertMaterial({ map: terrainTex });
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, tUni);
       sh.vertexShader = "varying vec3 vW3;\n" + sh.vertexShader.replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\n vW3 = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-      sh.fragmentShader = "varying vec3 vW3;\nuniform sampler2D fogTex, goTex, detA, detB, terA, terB;\nuniform vec2 fogSize, mapSize, cellSpan;\nuniform float goOn;\n" +
+      sh.fragmentShader = "varying vec3 vW3;\nuniform sampler2D fogTex, goTex, detA, detB, terA, terB;\nuniform vec2 fogSize, mapSize, cellSpan;\nuniform float goOn, detailOn;\n" +
         sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
           // detail by the kind of ground, fading out with the distance; the kind of field (plough, wheat, crop)
           // follows the colour of the photo
           float dk = clamp(1.0 - (length(vW3 - cameraPosition) - 90.0) / 330.0, 0.0, 1.0);
-          if (dk > 0.0) {
+          if (dk > 0.0 && detailOn > 0.5) {
             vec2 tu = vW3.xz / 17.0, tu2 = vW3.xz / 53.0 + 0.37;
             vec4 dA = (texture2D(detA, tu) * 0.7 + texture2D(detA, tu2) * 0.3) - 0.5;
             vec4 dB = (texture2D(detB, tu) * 0.7 + texture2D(detB, tu2) * 0.3) - 0.5;
@@ -336,6 +336,51 @@
      ===================================================================================== */
   let trees = [], treeHide = null, houses = null;
   const HIDE_N = 32;
+  /* Graphics quality (menu "Graphics"): "auto" measures the frame rate and steps down while the frames are slow
+     (weak graphics cards) and up again while they are fast; the level found is kept for the next battle.
+     dpr: largest pixel ratio (below 1 the picture is drawn smaller and scaled up), shadow: size of the shadow map,
+     lod: distance (m) beyond which trees and bushes are drawn simple, detail: detail textures of the ground. */
+  const GFX = {
+    high: { dpr: 1.5, shadow: 2048, treeShadow: true, bushShadow: true, lod: 600, detail: 1 },
+    medium: { dpr: 1, shadow: 2048, treeShadow: true, bushShadow: false, lod: 320, detail: 1 },
+    low: { dpr: 0.7, shadow: 1024, treeShadow: false, bushShadow: false, lod: 150, detail: 0 },
+  };
+  const GFX_ORDER = ["high", "medium", "low"];
+  let gfxLevel = "high", gfxAuto = null;
+  R3.gfxSetting = () => { const s = AS.Store.get("gfx", "auto"); return GFX[s] ? s : "auto"; };
+  R3.gfxLevel = () => gfxLevel;
+  R3.info = () => renderer && { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+  R3.setGfx = function (s) { AS.Store.set("gfx", s); if (scene) gfxStart(); };
+  R3.gfxLabel = () => { const s = R3.gfxSetting(); return "Graphics: " + (s === "auto" ? "auto" + (scene ? " (" + gfxLevel + ")" : "") : s); };
+  R3.cycleGfx = () => { const L = ["auto", "high", "medium", "low"]; R3.setGfx(L[(L.indexOf(R3.gfxSetting()) + 1) % L.length]); };
+  function gfxStart() {
+    const s = R3.gfxSetting(), kept = AS.Store.get("gfxAuto", "high");
+    gfxLevel = s !== "auto" ? s : GFX[kept] ? kept : "high";
+    gfxAuto = s === "auto" ? { t: -3, n: 0, sum: 0, down: false } : null;
+    applyGfx();
+  }
+  function applyGfx() {
+    const q = GFX[gfxLevel];
+    if (sun && sun.shadow.mapSize.x !== q.shadow) { sun.shadow.mapSize.set(q.shadow, q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+    if (tUni) tUni.detailOn.value = q.detail;
+  }
+  // auto: windows of 4 s (after 3 s for loading); below 40 frames/s one level down, above 57 one level up (not again
+  // after a step down in this battle, so it does not swing)
+  function gfxMeasure(dt) {
+    const a = gfxAuto;
+    if (!a || !(dt > 0)) return;
+    a.t += dt;
+    if (a.t <= 0) return;
+    a.n++; a.sum += dt;
+    if (a.t < 4) return;
+    const fps = a.n / a.sum, i = GFX_ORDER.indexOf(gfxLevel);
+    let to = i;
+    if (fps < 40 && i < GFX_ORDER.length - 1) { to = i + 1; a.down = true; } else if (fps > 57 && i > 0 && !a.down) to = i - 1;
+    a.t = 0; a.n = 0; a.sum = 0;
+    if (to === i) return;
+    gfxLevel = GFX_ORDER[to]; AS.Store.set("gfxAuto", gfxLevel); applyGfx();
+    a.t = -1.5;
+  }
   /* Foliage and bark: two small textures drawn by code, laid over crowns, bushes and trunks by triplanar projection
      in object space (so the low-poly shapes get no seams); the position of each tree shifts the pattern, so
      neighbours do not look alike. Crown or trunk is told by the vertex colour (crowns are light, trunks brown). */
@@ -365,18 +410,22 @@
   }
   function treeMaterial(hideTrees = true) {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), tx = foliageTextures();
-    if (hideTrees) treeHide = { hide: { value: Array.from({ length: HIDE_N }, () => new THREE.Vector3(-1e5, -1e5, 0)) } };
+    if (hideTrees) treeHide = { hide: { value: Array.from({ length: HIDE_N }, () => new THREE.Vector3(-1e5, -1e5, 0)) }, hideN: { value: 0 } };
     const hide = hideTrees ? treeHide : null;
     mat.customProgramCacheKey = () => (hideTrees ? "foliage-hide" : "foliage"); // the same onBeforeCompile source would share one program
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.leafTex = { value: tx.leaf }; sh.uniforms.barkTex = { value: tx.bark };
       if (hide) Object.assign(sh.uniforms, hide);
-      sh.vertexShader = "varying vec2 vIO;\nvarying vec3 vObjP;\nvarying vec3 vObjN;\nvarying float vLeaf;\nvarying vec2 vOff;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
-        vIO = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz;
+      // see-through: decided once per tree (its position is the same for all its vertices), not per pixel
+      sh.vertexShader = "varying float vHide;\nvarying vec3 vObjP;\nvarying vec3 vObjN;\nvarying float vLeaf;\nvarying vec2 vOff;\n" + (hide ? `uniform vec3 hide[${HIDE_N}];\nuniform int hideN;\n` : "") +
+        sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+        vHide = 0.0;` + (hide ? `
+        vec2 io = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz;
+        for (int i = 0; i < ${HIDE_N}; i++) { if (i >= hideN) break; if (distance(io, hide[i].xy) < hide[i].z) { vHide = 1.0; break; } }` : "") + `
         vObjP = position; vObjN = normal; vLeaf = color.g > 0.5 ? 1.0 : 0.0; vOff = vec2(instanceMatrix[3].x, instanceMatrix[3].z) * 0.37;`);
-      sh.fragmentShader = `varying vec2 vIO;\nvarying vec3 vObjP;\nvarying vec3 vObjN;\nvarying float vLeaf;\nvarying vec2 vOff;\nuniform sampler2D leafTex;\nuniform sampler2D barkTex;\n` + (hide ? `uniform vec3 hide[${HIDE_N}];\n` : "") +
+      sh.fragmentShader = `varying float vHide;\nvarying vec3 vObjP;\nvarying vec3 vObjN;\nvarying float vLeaf;\nvarying vec2 vOff;\nuniform sampler2D leafTex;\nuniform sampler2D barkTex;\n` +
         sh.fragmentShader.replace("void main() {", hide ? `void main() {
-        for (int i = 0; i < ${HIDE_N}; i++) { if (distance(vIO, hide[i].xy) < hide[i].z) { if (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y) * 2.0, 4.0) > 0.5) discard; } }` : "void main() {")
+        if (vHide > 0.5 && mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y) * 2.0, 4.0) > 0.5) discard;` : "void main() {")
         .replace("#include <color_fragment>", `#include <color_fragment>
         {
           vec3 w = pow(abs(normalize(vObjN)), vec3(4.0)); w /= (w.x + w.y + w.z);
@@ -399,10 +448,61 @@
     return g;
   }
   /* ---------- hedgerows ----------
-     Bushes on the borders between the parcels of fields and meadows, where the photo maps have their strips of
-     bushes. The border is found exactly with the parcel function of map.js (bisection between two cell centres), so
-     the bushes follow a smooth line, not the 8 m grid. Now and then a tree stands in the hedge. */
-  function hedgePoints() {
+     On a photo map the bushes go where the photo shows its strips of bushes: pixels clearly darker than their
+     surroundings (31 m) and green, smoothed, sampled every 4 m (only on fields and meadows, not on roads or houses);
+     a tree where the strip is wide. Without a photo (painted terrain) they go on the borders between the parcels of
+     fields and meadows, found exactly with the parcel function of map.js (bisection between two cell centres), as the
+     painted terrain draws them. */
+  function boxBlur(src, W, H, r) { // separable box filter with clamped edges
+    const tmp = new Float32Array(W * H), out = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) {
+      const o = y * W; let s = 0, n = 0;
+      for (let x = 0; x <= Math.min(r, W - 1); x++) { s += src[o + x]; n++; }
+      for (let x = 0; x < W; x++) {
+        tmp[o + x] = s / n;
+        const add = x + r + 1, sub = x - r;
+        if (add < W) { s += src[o + add]; n++; }
+        if (sub >= 0) { s -= src[o + sub]; n--; }
+      }
+    }
+    for (let x = 0; x < W; x++) {
+      let s = 0, n = 0;
+      for (let y = 0; y <= Math.min(r, H - 1); y++) { s += tmp[y * W + x]; n++; }
+      for (let y = 0; y < H; y++) {
+        out[y * W + x] = s / n;
+        const add = y + r + 1, sub = y - r;
+        if (add < H) { s += tmp[add * W + x]; n++; }
+        if (sub >= 0) { s -= tmp[sub * W + x]; n--; }
+      }
+    }
+    return out;
+  }
+  function photoHedgePoints(src) {
+    const m = W3.m, K = M.K, C = M.CELL, rnd = U.rng(m.desc.seed + 13), W = Math.round(m.w), H = Math.round(m.h);
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H; // one pixel per metre
+    const c = cv.getContext("2d", { willReadFrequently: true }); c.drawImage(src, 0, 0, W, H);
+    const d = c.getImageData(0, 0, W, H).data, L = new Float32Array(W * H);
+    for (let i = 0; i < W * H; i++) L[i] = (0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2]) / 255;
+    const Lm = boxBlur(L, W, H, 15), m0 = new Float32Array(W * H);
+    for (let i = 0; i < W * H; i++) { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]; m0[i] = Lm[i] - L[i] > 0.06 && g > r * 0.98 && g > b * 1.05 ? 1 : 0; }
+    const m1 = boxBlur(m0, W, H, 2);
+    const I = new Float32Array((W + 1) * (H + 1)); // integral image of the smoothed mask
+    for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += m1[y * W + x] > 0.45 ? 1 : 0; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + row; } }
+    const dens = (x, y, r) => { const x0 = U.clamp(x - r, 0, W), x1 = U.clamp(x + r + 1, 0, W), y0 = U.clamp(y - r, 0, H), y1 = U.clamp(y + r + 1, 0, H);
+      return (I[y1 * (W + 1) + x1] - I[y0 * (W + 1) + x1] - I[y1 * (W + 1) + x0] + I[y0 * (W + 1) + x0]) / Math.max(1, (x1 - x0) * (y1 - y0)); };
+    const ok = (x, y) => { const i = Math.floor(x / C), j = Math.floor(y / C); if (i < 0 || j < 0 || i >= m.cw || j >= m.ch) return false;
+      const k = j * m.cw + i; return (m.ter[k] === K.FIELD || m.ter[k] === K.MEADOW) && !m.road[k] && !m.bridge[k] && m.house[k] < 0; };
+    const bushes = [], trees = [];
+    for (let y = 2; y < H; y += 4) for (let x = 2; x < W; x += 4) {
+      if (dens(x, y, 1) <= 0.45 || rnd() < 0.1) continue;
+      const px = x + (rnd() - 0.5) * 2, py = y + (rnd() - 0.5) * 2;
+      if (!ok(px, py)) continue;
+      (dens(x, y, 3) > 0.75 && rnd() < 0.12 ? trees : bushes).push([px, py, rnd(), rnd(), rnd()]);
+    }
+    return { bushes, trees };
+  }
+  function hedgePoints(P) {
+    if (P && P.terrainPhoto && !R3.tainted) { try { return photoHedgePoints(P.terrain); } catch (e) { /* fall back to the parcels */ } }
     const m = W3.m, K = M.K, C = M.CELL, cw = m.cw, nz2 = U.noise2(m.desc.seed + 7), rnd = U.rng(m.desc.seed + 13);
     const key = (x, y) => Math.floor((x + nz2(x / 300, y / 300) * 90) / 150) * 4096 + Math.floor((y + nz2(y / 300 + 9, x / 300) * 70) / 95);
     const open = (k) => (m.ter[k] === K.FIELD || m.ter[k] === K.MEADOW) && !m.road[k] && !m.bridge[k] && m.house[k] < 0;
@@ -426,47 +526,74 @@
     }
     return { bushes, trees };
   }
+  /* Instanced trees and bushes are cut into tiles of the map: three.js leaves out the tiles outside the view and
+     outside the shadow box (one instanced mesh for the whole map is always drawn in full). Each tile has a detailed
+     and a simple version; the simple one is drawn beyond the distance of the graphics quality. */
+  const TILE3 = 256;
+  let lodTiles = [];
+  function instTiles(kind, geoHi, geoLo, mat, pts, place) {
+    const groups = new Map();
+    for (const p of pts) { const k = Math.floor(p[0] / TILE3) * 1024 + Math.floor(p[1] / TILE3); let g = groups.get(k); if (!g) groups.set(k, (g = [])); g.push(p); }
+    const mt = new THREE.Matrix4(), col = new THREE.Color();
+    for (const list of groups.values()) {
+      const t = { kind, ims: [], x: 0, y: 0, z: 0 };
+      for (const geo of [geoHi, geoLo]) {
+        const im = new THREE.InstancedMesh(geo, mat, list.length);
+        list.forEach((p, i) => { place(p, mt, col); im.setMatrixAt(i, mt); im.setColorAt(i, col); });
+        im.computeBoundingSphere(); im.receiveShadow = true;
+        scene.add(im); trees.push(im); t.ims.push(im);
+      }
+      const bs = t.ims[0].boundingSphere; t.x = bs.center.x; t.y = bs.center.z; t.z = bs.center.y; t.r = bs.radius;
+      lodTiles.push(t);
+    }
+  }
+  // each frame: detailed or simple version, shadows after the graphics quality
+  function updateLod() {
+    const q = GFX[gfxLevel], cp = camera.position;
+    for (const t of lodTiles) {
+      const near = Math.hypot(t.x - cp.x, t.y - cp.z, t.z - cp.y) - t.r < q.lod, sh = t.kind === "tree" ? q.treeShadow : q.bushShadow;
+      t.ims[0].visible = near; t.ims[1].visible = !near; t.ims[0].castShadow = t.ims[1].castShadow = sh;
+    }
+  }
   function buildHedges(mat, pts) {
     if (!pts.length) return;
-    // a bush: three squashed low-poly balls, darker at the bottom
+    // a bush: three squashed low-poly balls, darker at the bottom (simple version: one ball)
     const ball = (r, x, y, z) => { const g = new THREE.IcosahedronGeometry(r, 0).translate(x, y, z), p = g.attributes.position, col = new Float32Array(p.count * 3);
       for (let i = 0; i < p.count; i++) { const v = 0.62 + 0.38 * U.clamp((p.getY(i) - 0.1) / 1.6, 0, 1); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = v; }
       g.setAttribute("color", new THREE.BufferAttribute(col, 3)); return g; };
-    const geo = merge([ball(1.0, 0, 0.75, 0), ball(0.8, 0.75, 0.6, 0.25), ball(0.75, -0.7, 0.55, -0.2)]);
-    const im = new THREE.InstancedMesh(geo, mat, pts.length), mt = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-    pts.forEach(([x, y, a, b, c], i) => {
+    const geo = merge([ball(1.0, 0, 0.75, 0), ball(0.8, 0.75, 0.6, 0.25), ball(0.75, -0.7, 0.55, -0.2)]), geoLo = merge([ball(1.15, 0, 0.7, 0).scale(1.2, 1, 1)]);
+    const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    instTiles("bush", geo, geoLo, mat, pts, ([x, y, a, b, c], mt, col) => {
       const s = 1.1 + a * 1.2; q.setFromAxisAngle(up, b * 6.283);
-      mt.compose(new THREE.Vector3(x, meshH(x, y) - 0.25, y), q, new THREE.Vector3(s * (0.9 + c * 0.4), s * (0.75 + b * 0.5), s)); im.setMatrixAt(i, mt);
-      im.setColorAt(i, col.setRGB(0.24 + c * 0.1, 0.34 + a * 0.12, 0.16 + b * 0.06));
+      mt.compose(v.set(x, meshH(x, y) - 0.25, y), q, sc.set(s * (0.9 + c * 0.4), s * (0.75 + b * 0.5), s));
+      col.setRGB(0.24 + c * 0.1, 0.34 + a * 0.12, 0.16 + b * 0.06);
     });
-    im.castShadow = true; im.receiveShadow = true;
-    scene.add(im); trees.push(im);
   }
-  function buildForest() {
+  function buildForest(P) {
     const m = W3.m, K = M.K, C = M.CELL, rnd = U.rng(m.desc.seed + 5);
     const trunk = [0.42, 0.33, 0.24];
     const conifer = merge([colorGeo(new THREE.CylinderGeometry(0.25, 0.35, 4, 5).translate(0, 2, 0), trunk), colorGeo(new THREE.ConeGeometry(2.6, 8, 7).translate(0, 7.5, 0), [1, 1, 1]), colorGeo(new THREE.ConeGeometry(2.0, 6, 7).translate(0, 11.5, 0), [1, 1, 1])]);
     const broad = merge([colorGeo(new THREE.CylinderGeometry(0.3, 0.45, 6, 5).translate(0, 3, 0), trunk), colorGeo(new THREE.IcosahedronGeometry(3.6, 1).scale(1, 0.85, 1).translate(0, 9, 0), [1, 1, 1]), colorGeo(new THREE.IcosahedronGeometry(2.6, 1).translate(1.4, 11, 0.6), [1, 1, 1])]);
+    // the simple versions for the distance: about a quarter of the triangles
+    const coniferLo = merge([colorGeo(new THREE.CylinderGeometry(0.25, 0.35, 4, 3).translate(0, 2, 0), trunk), colorGeo(new THREE.ConeGeometry(2.6, 8, 5).translate(0, 7.5, 0), [1, 1, 1]), colorGeo(new THREE.ConeGeometry(2.0, 6, 5).translate(0, 11.5, 0), [1, 1, 1])]);
+    const broadLo = merge([colorGeo(new THREE.CylinderGeometry(0.3, 0.45, 6, 3).translate(0, 3, 0), trunk), colorGeo(new THREE.IcosahedronGeometry(3.9, 0).scale(1, 0.85, 1).translate(0, 9, 0), [1, 1, 1]), colorGeo(new THREE.IcosahedronGeometry(2.8, 0).translate(1.4, 11, 0.6), [1, 1, 1])]);
     const pts = [[], []];
     for (let j = 0; j < m.ch; j++) for (let i = 0; i < m.cw; i++) {
       const k = j * m.cw + i;
       if (m.ter[k] !== K.FOREST) continue;
       for (let t = 0; t < 2; t++) pts[rnd() < 0.55 ? 0 : 1].push([(i + rnd()) * C, (j + rnd()) * C, rnd(), rnd(), rnd()]);
     }
-    const hedge = hedgePoints();
+    const t0 = performance.now(), hedge = hedgePoints(P);
+    R3.stats = { hedgeMs: Math.round(performance.now() - t0), bushes: hedge.bushes.length, hedgeTrees: hedge.trees.length, trees: pts[0].length + pts[1].length };
     pts[1].push(...hedge.trees);
-    const mat = treeMaterial(), mt = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-    [conifer, broad].forEach((geo, g) => {
+    const mat = treeMaterial(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    [[conifer, coniferLo], [broad, broadLo]].forEach(([geo, geoLo], g) => {
       if (!pts[g].length) return;
-      const im = new THREE.InstancedMesh(geo, mat, pts[g].length);
-      pts[g].forEach(([x, y, a, b, c], i) => {
+      instTiles("tree", geo, geoLo, mat, pts[g], ([x, y, a, b, c], mt, col) => {
         const s = 0.85 + a * 0.45; q.setFromAxisAngle(up, b * 6.283);
-        mt.compose(new THREE.Vector3(x, hS(x, y) - 0.4, y), q, new THREE.Vector3(s, s * (0.9 + c * 0.25), s)); im.setMatrixAt(i, mt);
+        mt.compose(v.set(x, hS(x, y) - 0.4, y), q, sc.set(s, s * (0.9 + c * 0.25), s));
         if (g === 0) col.setRGB(0.20 + c * 0.06, 0.30 + a * 0.08, 0.17 + b * 0.04); else col.setRGB(0.27 + c * 0.1, 0.38 + a * 0.1, 0.18 + b * 0.05);
-        im.setColorAt(i, col);
       });
-      im.castShadow = true; im.receiveShadow = true;
-      scene.add(im); trees.push(im);
     });
     buildHedges(treeMaterial(false), hedge.bushes); // low bushes stay solid
   }
@@ -863,10 +990,8 @@
     if (t.make) { // the model has no usable tail rotor (removed when it was prepared): blades made by code
       const T = new THREE.Group(), bm = lam(0x1f211d), zc = (t.side || 1) * (t.z0 + t.z1) / 2 - t.hub[2];
       T.name = "tailRotor"; T.position.set(t.hub[0], t.hub[1], t.hub[2]);
-      for (let b = 0; b < t.make; b++) {
-        const bl = new THREE.Mesh(new THREE.BoxGeometry(t.r, 0.26, 0.05).translate(t.r / 2, 0, 0), bm);
-        bl.position.z = zc; bl.rotation.z = (b * Math.PI * 2) / t.make; bl.castShadow = true; T.add(bl);
-      }
+      const bg = []; for (let b = 0; b < t.make; b++) bg.push(new THREE.BoxGeometry(t.r, 0.26, 0.05).translate(t.r / 2, 0, 0).rotateZ((b * Math.PI * 2) / t.make).translate(0, 0, zc));
+      const bl = new THREE.Mesh(THREE.mergeGeometries(bg, false), bm); bl.castShadow = true; T.add(bl);
       const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, Math.abs(zc) + 0.1, 8).rotateX(Math.PI / 2), bm);
       hub.position.z = zc / 2; T.add(hub);
       const disc = new THREE.Mesh(new THREE.CircleGeometry(t.r * 0.97, 24), new THREE.MeshBasicMaterial({ color: 0x22241f, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }));
@@ -904,7 +1029,8 @@
     g.userData.hubs = [];
     for (const yy of levels) {
       const hub = new THREE.Group(); hub.position.y = yy;
-      for (let b = 0; b < nb; b++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(R, 0.06, 0.34).translate(R / 2, 0, 0), bladeMat); bl.rotation.y = (b * Math.PI * 2) / nb; bl.castShadow = true; hub.add(bl); }
+      const bg = []; for (let b = 0; b < nb; b++) bg.push(new THREE.BoxGeometry(R, 0.06, 0.34).translate(R / 2, 0, 0).rotateY((b * Math.PI * 2) / nb));
+      const bl = new THREE.Mesh(THREE.mergeGeometries(bg, false), bladeMat); bl.castShadow = true; hub.add(bl); // all blades one mesh (fewer draw calls)
       const disc = new THREE.Mesh(new THREE.CircleGeometry(R, 40).rotateX(-Math.PI / 2), discMat); disc.userData.disc = true; hub.add(disc);
       g.add(hub); g.userData.hubs.push(hub);
     }
@@ -1241,7 +1367,8 @@
     sun = new THREE.DirectionalLight(0xfff1dc, 2.3);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.00008; sun.shadow.normalBias = 0.04;
     scene.add(sun); scene.add(sun.target);
-    buildTerrain(P); buildBridges(); buildForest(); buildHouses(); buildMen(); buildPlates();
+    lodTiles = []; tUni = null; gfxStart();
+    buildTerrain(P); buildBridges(); buildForest(P); buildHouses(); buildMen(); buildPlates();
     smoke = particleLayer(false); fire = particleLayer(true);
     lines = lineLayer(2.2, 0.85, true); tracers = lineLayer(1.6, 1, true);
     vis.clear(); wrecks3.length = 0;
@@ -1257,7 +1384,7 @@
     if (!scene) return;
     scene.traverse((o) => { if (o.geometry && o.geometry.dispose) o.geometry.dispose(); });
     if (terrainTex) terrainTex.dispose();
-    scene = null; terrain = null; trees = []; houses = null; men = null; for (const k in menM) delete menM[k]; plates = null; lines = null; tracers = null;
+    scene = null; terrain = null; trees = []; lodTiles = []; houses = null; men = null; for (const k in menM) delete menM[k]; plates = null; lines = null; tracers = null;
     vis.clear(); wrecks3.length = 0;
     R3.on = false; R3.show(false);
   };
@@ -1420,7 +1547,7 @@
     const S = W3.S, m = W3.m, time = S.time;
     const dt = Math.min(0.1, dtReal || 1 / 60);
     // viewport: the logical screen inside the window (as the 2D canvas)
-    const view = AS.Main.view, dpr = Math.min(window.devicePixelRatio || 1, R3.maxDpr || 1.5);
+    const view = AS.Main.view, dpr = Math.min(window.devicePixelRatio || 1, R3.maxDpr || GFX[gfxLevel].dpr);
     const cw = window.innerWidth, ch = window.innerHeight;
     if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
     const sz = renderer.getSize(vv);
@@ -1428,6 +1555,8 @@
     const left = view.ox / view.dpr, topPx = view.oy / view.dpr, wPx = (U.W * view.scale) / view.dpr, hPx = (U.H * view.scale) / view.dpr;
     renderer.setViewport(left, ch - topPx - hPx, wPx, hPx); renderer.setScissor(left, ch - topPx - hPx, wPx, hPx);
     placeCamera(P);
+    gfxMeasure(dtReal);
+    updateLod();
     // terrain picture with new craters (at most every 2 s, the upload is large)
     texT += dt;
     if (texDirty && texT > 2) { terrainTex.needsUpdate = true; texDirty = false; texT = 0; }
@@ -1509,6 +1638,7 @@
       let i = 0;
       if (cur && cur.hit) { arr[i++].set(cur.x, cur.y, 22); }
       for (const hh of hide) { if (i >= HIDE_N) break; arr[i++].set(hh[0], hh[1], hh[2]); }
+      treeHide.hideN.value = i;
       for (; i < HIDE_N; i++) arr[i].set(-1e5, -1e5, 0);
     }
 
