@@ -36,6 +36,43 @@
     a400m: { remote: CDN + "449fef4d-310d-4acb-b09e-10cffa4989e7.glb" },
     lrauv: { remote: CDN + "48f9be98-01f4-47be-bfe8-daeda6da94f4.glb" },
     luna: { remote: CDN + "dcca375e-acf7-487d-95cd-eb3aff2a3a0e.glb" },
+    // the campaigns of Russia, the USA and China (tail.make: tail rotor blades made by code, where the generated ones
+    // turned across the flight direction or were canted)
+    // Russia
+    btr82a: { remote: CDN + "afc87b12-35a8-4e15-9b6d-9cc823ecb733.glb" },
+    tigr: { remote: CDN + "2c0e9540-d657-47b6-a34d-03e8395da090.glb" },
+    tornados: { remote: CDN + "7633fdf9-232f-4509-a40d-31bada6cc0e6.glb" },
+    mi8: { remote: CDN + "263c7d55-67bb-4762-a141-d6bb2071e0a0.glb", double: true, tail: { hub: [-8.42, 6.45, 0], r: 1.75, side: -1, z0: 0.25, z1: 0.45, make: 3 } },
+    orlan: { remote: CDN + "21b17610-8c3d-4c50-9a04-afdeb404a682.glb" },
+    il76: { remote: CDN + "f55f00be-2cf6-4f3d-9534-653b26f198eb.glb" },
+    // USA
+    m1e3: { remote: CDN + "d04862c8-9d29-43fa-9e6e-76bf6d99fe68.glb" },
+    m1a2: { remote: CDN + "96e83adc-ee3f-4ac5-8e01-998ddaa11413.glb" },
+    m2a4: { remote: CDN + "2e99e69f-7763-4542-9f08-bb2412f46bbe.glb" },
+    stryker: { remote: CDN + "20ce9d76-aba0-49d0-b398-6143ad6af54d.glb" },
+    jltv: { remote: CDN + "b7b9e26e-a52d-45e7-88f4-048b11be9085.glb" },
+    m109a7: { remote: CDN + "3b022674-f67d-43b4-a8ae-d1665d48d78b.glb" },
+    himars: { remote: CDN + "5a2c93f1-596f-4451-8aca-a6d5ee1eca44.glb" },
+    mshorad: { remote: CDN + "6453753d-6619-4268-bb75-02086c60d93b.glb" },
+    nasams: { remote: CDN + "6b5bb520-e955-41d8-84d0-e7b42b2b87e9.glb" },
+    ah64e: { remote: CDN + "0002ca4e-1faf-4c28-bb78-f3e27ad380b9.glb", tail: { hub: [-6.08, 4.73, -0.5], r: 1.45, side: -1, z0: 0.3, z1: 0.8 } },
+    uh60m: { remote: CDN + "6aeeab47-bbf0-4163-b0da-397beb42c50f.glb", double: true, tail: { hub: [-6.13, 6.82, 0], r: 1.55, side: 1, z0: 0.25, z1: 0.5, make: 4 } },
+    mq1c: { remote: CDN + "2ae1d1e7-058d-4723-a9ea-1ed1e9f8f1f0.glb" },
+    c17: { remote: CDN + "7f15eab1-e1c6-4b09-bf80-23f357b9f602.glb" },
+    // China
+    ztz100: { remote: CDN + "5f4a4995-30a4-458b-ab2b-e0cadbc0e514.glb" },
+    ztz99a: { remote: CDN + "e7ff77ab-4727-45b3-965f-3236d8c91404.glb" },
+    zbd04a: { remote: CDN + "d7625a8c-c18b-45db-940f-a095e1b885ec.glb" },
+    zbl08: { remote: CDN + "3b93d642-81c6-45a4-b0c4-e1089b360f0a.glb" },
+    csk: { remote: CDN + "750b8022-30b9-4b4d-b9a7-ac934129eaa3.glb" },
+    pcl181: { remote: CDN + "f55bea23-5440-415d-8f5d-09166181986d.glb" },
+    phl16: { remote: CDN + "da9f1bcc-901d-4bbf-8c29-1bfdfb22dc34.glb" },
+    pgl625: { remote: CDN + "3d3c38dc-439a-44f6-9d3c-eb85b3eb5c04.glb" },
+    hq17a: { remote: CDN + "9ef4b091-1c22-4d38-a6af-9a77f2e3776c.glb" },
+    z10: { remote: CDN + "4920fc0b-1ec6-4c72-8f97-fa282cc44413.glb", double: true, tail: { hub: [-5.92, 4.45, 0], r: 1.35, side: 1, z0: 0.2, z1: 0.45, make: 4 } },
+    z20: { remote: CDN + "da504850-8ee9-4ef0-b98b-ce5bf1a2c3d4.glb", double: true, tail: { hub: [-6.2, 5.48, 0], r: 1.6, side: 1, z0: 0.25, z1: 0.5, make: 4 } },
+    ch4: { remote: CDN + "3e4b2b0e-3717-4db4-8776-118e3ca24ad7.glb" },
+    y20: { remote: CDN + "1c9245d0-b6c5-4795-9bc0-bfff078768e3.glb" },
     farp: { remote: CDN + "55ef96df-62c6-45da-a322-3e2e5f4dafeb.glb" }, // the fuel truck of the FARP
     // the soldiers of each army: meshes "run", "kneel" and "prone", forward +x, real size
     inf_DE: { remote: CDN + "ec1ff2ba-4b54-42c0-9f60-e24afe60d209.glb" },
@@ -130,19 +167,45 @@
   /* =====================================================================================
      Small textures made by code
      ===================================================================================== */
+  // fallback for the detail textures (and when the pictures cannot be used, e.g. from file://): tileable value noise
+  // around the middle grey, in all four channels
   function noiseTexture() {
-    const N = 256, cv = document.createElement("canvas"); cv.width = cv.height = N;
-    const c = cv.getContext("2d"), img = c.createImageData(N, N), nz = U.noise2(77), nz2 = U.noise2(91);
+    const N = 256, d = new Uint8Array(N * N * 4), nz = U.noise2(77), nz2 = U.noise2(91);
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      // tileable: sum over wrapped coordinates
-      const f = (px, py, s, n) => n((px % N) / s, (py % N) / s);
-      const v = 0.5 * f(x, y, 8, nz) + 0.3 * f(x, y, 3, nz2) + 0.2 * Math.random();
-      const o = (y * N + x) * 4; img.data[o] = img.data[o + 1] = img.data[o + 2] = v * 255; img.data[o + 3] = 255;
+      const f = (s, n) => n(x / s, y / s);
+      const v = U.clamp(0.5 + (0.5 * f(8, nz) + 0.3 * f(3, nz2) + 0.2 * Math.random() - 0.5) * 0.9, 0, 1);
+      const o = (y * N + x) * 4; d[o] = d[o + 1] = d[o + 2] = d[o + 3] = v * 255;
     }
-    c.putImageData(img, 0, 0);
-    const t = new THREE.CanvasTexture(cv);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace;
+    const t = new THREE.DataTexture(d, N, N); t.needsUpdate = true;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
     return t;
+  }
+  // detail of the ground up close: the fine structure (high pass, around the middle grey) of tileable photos of each
+  // kind of ground, packed into two pictures: A = meadow, plough, wheat, crop; B = marsh, water, gravel, forest floor
+  let detailA = null, detailB = null;
+  function detailTextures() {
+    if (detailA) return;
+    detailA = noiseTexture(); detailB = detailA;
+    if (location.protocol === "file:") return; // a picture from the disk cannot be used by WebGL
+    const load = (f, set) => new THREE.TextureLoader().load("assets/tex3d/" + f, (t) => {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.premultiplyAlpha = false;
+      t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); set(t);
+    });
+    load("detail_a.webp", (t) => { detailA = t; if (tUni) tUni.detA.value = t; });
+    load("detail_b.webp", (t) => { detailB = t; if (tUni) tUni.detB.value = t; });
+  }
+  // the kind of ground per 8 m cell as weights for the detail (blended by the linear filter): A = meadow, field,
+  // forest, gravel (yards, roads, houses); B = water, marsh, rows across (every other parcel of fields)
+  function groundTextures(m) {
+    const K = M.K, n = m.cw * m.ch, a = new Uint8Array(n * 4), b = new Uint8Array(n * 4);
+    for (let k = 0; k < n; k++) {
+      const t = m.ter[k], hard = t === K.YARD || m.road[k] || m.bridge[k] || m.house[k] >= 0;
+      const c = hard ? 3 : t === K.FIELD ? 1 : t === K.FOREST ? 2 : t === K.WATER ? 4 : t === K.MARSH ? 5 : 0;
+      if (c < 4) a[k * 4 + c] = 255; else b[k * 4 + c - 4] = 255;
+      if (c === 1 && m.parcel[k] & 1) b[k * 4 + 2] = 255;
+    }
+    const mk = (d) => { const t = new THREE.DataTexture(d, m.cw, m.ch); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+    return [mk(a), mk(b)];
   }
   function padTexture() {
     const cv = document.createElement("canvas"); cv.width = cv.height = 128;
@@ -164,7 +227,7 @@
   /* =====================================================================================
      The terrain
      ===================================================================================== */
-  let terrain = null, terrainTex = null, fogTex = null, fogData = null, goTex = null, goMob = null, detailTex = null, tUni = null;
+  let terrain = null, terrainTex = null, fogTex = null, fogData = null, goTex = null, goMob = null, groundTex = null, tUni = null;
   function canUseCanvas(cv) {
     try { cv.getContext("2d").getImageData(0, 0, 1, 1); return true; } catch (e) { return false; }
   }
@@ -198,23 +261,38 @@
     fogData = new Uint8Array(S.fogW * S.fogH);
     fogTex = new THREE.DataTexture(fogData, S.fogW, S.fogH, THREE.RedFormat, THREE.UnsignedByteType);
     fogTex.magFilter = fogTex.minFilter = THREE.LinearFilter; fogTex.needsUpdate = true;
-    detailTex = detailTex || noiseTexture();
+    detailTextures();
+    if (groundTex) for (const t of groundTex) t.dispose();
+    groundTex = groundTextures(m);
     const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blank.needsUpdate = true;
     goTex = blank; goMob = null;
     tUni = {
       fogTex: { value: fogTex }, fogSize: { value: new THREE.Vector2(S.fogW * 32, S.fogH * 32) },
       goTex: { value: goTex }, goOn: { value: 0 }, mapSize: { value: new THREE.Vector2(m.w, m.h) },
-      detailTex: { value: detailTex },
+      detA: { value: detailA }, detB: { value: detailB }, terA: { value: groundTex[0] }, terB: { value: groundTex[1] },
+      cellSpan: { value: new THREE.Vector2(cw * C, ch * C) },
     };
     const mat = new THREE.MeshLambertMaterial({ map: terrainTex });
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, tUni);
       sh.vertexShader = "varying vec3 vW3;\n" + sh.vertexShader.replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\n vW3 = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-      sh.fragmentShader = "varying vec3 vW3;\nuniform sampler2D fogTex, goTex, detailTex;\nuniform vec2 fogSize, mapSize;\nuniform float goOn;\n" +
+      sh.fragmentShader = "varying vec3 vW3;\nuniform sampler2D fogTex, goTex, detA, detB, terA, terB;\nuniform vec2 fogSize, mapSize, cellSpan;\nuniform float goOn;\n" +
         sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
-          float dk = clamp(1.0 - length(vW3 - cameraPosition) / 420.0, 0.0, 1.0);
-          float dn = texture2D(detailTex, vW3.xz / 5.0).r * 0.6 + texture2D(detailTex, vW3.xz / 19.0).r * 0.4;
-          diffuseColor.rgb *= mix(1.0, 0.8 + dn * 0.4, dk);
+          // detail by the kind of ground, fading out with the distance; the kind of field (plough, wheat, crop)
+          // follows the colour of the photo
+          float dk = clamp(1.0 - (length(vW3 - cameraPosition) - 90.0) / 330.0, 0.0, 1.0);
+          if (dk > 0.0) {
+            vec2 tu = vW3.xz / 17.0, tu2 = vW3.xz / 53.0 + 0.37;
+            vec4 dA = (texture2D(detA, tu) * 0.7 + texture2D(detA, tu2) * 0.3) - 0.5;
+            vec4 dB = (texture2D(detB, tu) * 0.7 + texture2D(detB, tu2) * 0.3) - 0.5;
+            vec4 wA = texture2D(terA, vW3.xz / cellSpan), wB = texture2D(terB, vW3.xz / cellSpan);
+            if (wB.b > 0.01) dA = mix(dA, (texture2D(detA, tu.yx) * 0.7 + texture2D(detA, tu2.yx) * 0.3) - 0.5, wB.b);
+            vec3 pc = diffuseColor.rgb;
+            float green = smoothstep(0.0, 0.03, pc.g - pc.r), wheat = (1.0 - green) * smoothstep(0.45, 0.65, (pc.g - pc.b) / max(pc.r, 0.01));
+            float dF = mix(mix(dA.g, dA.b, wheat), dA.a * 0.7, green);
+            float d = wA.r * dA.r + wA.g * dF + wA.b * dB.a + wA.a * dB.b + wB.r * dB.g * 0.6 + wB.g * dB.r;
+            diffuseColor.rgb *= 1.0 + d * 1.1 * dk;
+          }
           if (goOn > 0.5) { vec4 gg = texture2D(goTex, vW3.xz / mapSize); diffuseColor.rgb = mix(diffuseColor.rgb, gg.rgb, gg.a * 0.85); }
           float fv = texture2D(fogTex, vW3.xz / fogSize).r;
           diffuseColor.rgb *= mix(0.52, 1.0, fv);`);
@@ -782,6 +860,20 @@
   // a tail rotor that turns: the triangles of the hull in a short cylinder around the hub (radius t.r, across the fin
   // from t.z0 to t.z1 on side t.side) go into a mesh of their own whose pivot is the hub; it turns about the z axis
   function splitTail(sc, t, e) {
+    if (t.make) { // the model has no usable tail rotor (removed when it was prepared): blades made by code
+      const T = new THREE.Group(), bm = lam(0x1f211d), zc = (t.side || 1) * (t.z0 + t.z1) / 2 - t.hub[2];
+      T.name = "tailRotor"; T.position.set(t.hub[0], t.hub[1], t.hub[2]);
+      for (let b = 0; b < t.make; b++) {
+        const bl = new THREE.Mesh(new THREE.BoxGeometry(t.r, 0.26, 0.05).translate(t.r / 2, 0, 0), bm);
+        bl.position.z = zc; bl.rotation.z = (b * Math.PI * 2) / t.make; bl.castShadow = true; T.add(bl);
+      }
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, Math.abs(zc) + 0.1, 8).rotateX(Math.PI / 2), bm);
+      hub.position.z = zc / 2; T.add(hub);
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(t.r * 0.97, 24), new THREE.MeshBasicMaterial({ color: 0x22241f, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }));
+      disc.position.z = zc; disc.userData.disc = true; disc.visible = false; T.add(disc);
+      sc.add(T); e.tail = true;
+      return;
+    }
     let hull = null; sc.traverse((o) => { if (!hull && o.isMesh && o.name === "hull") hull = o; });
     if (!hull) return;
     sc.updateMatrixWorld(true);
