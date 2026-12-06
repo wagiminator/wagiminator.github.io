@@ -144,7 +144,7 @@ Reads cassettes from a Commodore Datasette into TAP files and writes TAP files b
 - Tape contents: files saved with the standard C64 ROM loader are decoded (name, type, addresses, size) and both copies are checked.
 - Optimize (a subset of what [TAPClean](https://sourceforge.net/projects/tapclean/) does): remove glitches, join pauses, set ROM loader pulses to their ideal lengths, repair damaged ROM loader blocks from the other copy, and move the pulses of other loaders onto the centers of clearly separated length groups. Turbo loaders are not decoded individually.
 - The Tapuino has no USB connection to a computer; TAP files prepared here can be copied to its SD card.
-- Firmware update of the TapeBuddy64 (v1.2 with motor soft start, or v1.1), TapeDump64 and DumpMaster64 with the mode switch set to UPDI, as `flash-firmware.py` does it (flash, verify, fuses); own BIN or HEX files can be flashed too.
+- Firmware update of the TapeBuddy64, TapeDump64 and DumpMaster64 with the mode switch set to UPDI, as `flash-firmware.py` does it (flash, verify, fuses); own BIN or HEX files can be flashed too.
 
 Code: `/assets/js/tap.js` is the TAP library (no dependencies, also runs in Node.js), `tapeadapter.js` is a port of the adapters' Python tape scripts, `app.js` is the user interface. The firmware update is in `/assets/js/c64-adapter-flash.js` (with `apps/serialupdi/updi.js`).
 
