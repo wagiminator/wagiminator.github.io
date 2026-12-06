@@ -17,7 +17,6 @@ FILES = [
     ("DiskBuddy64",  "C64_DiskBuddy64/software/pc/libs/firmware.bin"),
     ("DiskMaster64", "C64_DiskMaster64/software/pc/libs/diskmaster64.bin"),
     ("DumpMaster64", "C64_DumpMaster64/software/pc/libs/firmware.bin"),
-    ("TapeBuddy64",  "C64_TapeBuddy64/software/pc/libs/firmware_v1.2.bin"),
     ("TapeBuddy64",  "C64_TapeBuddy64/software/pc/libs/firmware.bin"),
     ("TapeDump64",   "C64_TapeDump64/software/tapedump64.hex"),
 ]
