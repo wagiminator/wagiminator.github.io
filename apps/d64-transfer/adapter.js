@@ -27,6 +27,7 @@
     GETIDENT: 0x69, GETVERSION: 0x76, READTRACK: 0x72, WRITETRACK: 0x77,
     FORMATDISK: 0x66, READMEM: 0x6d, IEC_CMD: 0x63, GETSTATUS: 0x74,
     WRITEFAST: 0x0c, RESET: 0x0f, SETDEVICE: 0x12,
+    BOOTLOADER: 0x62,            // DiskMaster64 only: restart in the CH552 bootloader
   };
   const ADDR = {
     FASTUPLOAD: 0x0400,          // load and start address of the fast uploader
@@ -137,6 +138,10 @@
       await this.send(CMD.GETVERSION);
       return this.link.readLine(this.timeout);
     }
+
+    // DiskMaster64: restart in the USB bootloader for a firmware update
+    // (CMD_BOOTLOADER in flash-firmware.py); the serial port goes away
+    async bootloader() { await this.send(CMD.BOOTLOADER); }
 
     /* --- drive --- */
 
@@ -256,13 +261,15 @@
         tracks, bump ? 1 : 0, clear ? 1 : 0, verify ? 1 : 0, 0x3a, ...name, 0x2c, ...id]);
     }
 
-    // Read one sector (fastread must be uploaded); up to 3 tries
+    // Read one sector (fastread must be uploaded); up to 3 tries. As in
+    // adapter.py, DiskBuddy64 gives up when no block arrives, the other
+    // adapters also try again after a reported read error.
     async readBlock(track, sector) {
       for (let i = 0; i < 3; i++) {
         if (!(await this.startRead(track, [sector]))) return null;
         const b = await this.getBlock(4000);
-        if (b === null) return null;
-        if (b !== "error") return b;
+        if (b === null && this.chunked) return null;
+        if (b !== null && b !== "error") return b;
       }
       return null;
     }

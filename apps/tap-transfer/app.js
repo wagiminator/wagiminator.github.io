@@ -41,6 +41,7 @@
     optimized: null,     // { store, blocks, classes, report }
     show: "original",
   };
+  let firmware = null;   // firmware update panel (C64_FLASH.attach)
   const shown = () => (state.show === "optimized" && state.optimized ? state.optimized : state.tape);
 
   /* ---------- Log, prompt ---------- */
@@ -558,6 +559,7 @@
     $("write-intro").textContent = !state.tape ? "Open or read a TAP file first."
       : state.adapter && !state.adapter.canWrite ? "The TapeDump64 can only read tapes. Connect a TapeBuddy64 or DumpMaster64 to write."
       : `Writes “${state.tape.name}” (${mmss(state.tape.store.seconds(state.tape.store.n))}) to the tape.`;
+    if (firmware) firmware.update();
   }
 
   const matches = (port) => {
@@ -572,6 +574,7 @@
       const { adapter, ident, version } = await TAPE.connect(port, $("adapter-kind").value);
       state.port = port; state.adapter = adapter; state.kind = adapter.kind; state.version = version;
       log(ident === adapter.kind ? `Found ${adapter.kind}, firmware ${version}.` : `Using the adapter as ${adapter.kind} (it answered “${ident || "nothing"}”).`);
+      if (firmware) firmware.select(adapter.kind);
       return true;
     } catch (err) {
       if (!quiet) {
@@ -588,14 +591,15 @@
     }
   }
 
+  async function disconnect(message) {
+    if (state.adapter) { try { await state.adapter.link.close(); } catch (e) { /* ignore */ } }
+    state.adapter = null; state.port = null;
+    log(message || "Adapter disconnected.");
+    updateControls();
+  }
+
   $("btn-connect").addEventListener("click", async () => {
-    if (state.adapter) {
-      try { await state.adapter.link.close(); } catch (e) { /* ignore */ }
-      state.adapter = null; state.port = null;
-      log("Adapter disconnected.");
-      updateControls();
-      return;
-    }
+    if (state.adapter) { await disconnect(); return; }
     let port;
     try { port = await navigator.serial.requestPort({ filters: TAPE.USB_FILTERS }); }
     catch (e) { prompt("No adapter chosen", "Plug in the adapter and choose it in the list your browser shows.", "error"); return; }
@@ -767,6 +771,17 @@
   });
 
   window.addEventListener("beforeunload", (ev) => { if (state.busy) { ev.preventDefault(); ev.returnValue = ""; } });
+
+  /* ---------- Firmware update (flash-firmware.py) ---------- */
+
+  firmware = C64_FLASH.attach({
+    kinds: TAPE.ADAPTERS,
+    log,
+    isBusy: () => state.busy,
+    setBusy: (on) => { state.busy = on; updateControls(); },
+    current: () => state.adapter ? { kind: state.kind, port: state.port, adapter: state.adapter } : null,
+    release: () => disconnect("Adapter disconnected for the firmware update."),
+  });
 
   updateControls();
   scope.request();
