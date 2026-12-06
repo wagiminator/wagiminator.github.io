@@ -166,6 +166,23 @@
         <button type="button" class="btn btn-wide" id="btn-detect" disabled>Find drives</button>
       </section>
 
+      <section class="panel firmware" aria-labelledby="fw-title">
+        <h2 id="fw-title">Firmware update</h2>
+        <div class="field">
+          <label for="fw-adapter">Adapter</label>
+          <select id="fw-adapter"></select>
+        </div>
+        <div class="field">
+          <label for="fw-version">Firmware</label>
+          <select id="fw-version"></select>
+          <input type="file" id="fw-file" accept=".bin,.hex,.ihx" aria-label="Firmware file" hidden>
+          <p class="field-note" id="fw-file-info" hidden></p>
+        </div>
+        <button type="button" class="btn btn-wide" id="fw-btn" disabled>Flash firmware</button>
+        <div class="fw-bar" id="fw-bar" hidden><div></div></div>
+        <p class="field-note" id="fw-hint"></p>
+      </section>
+
       <section class="panel log-panel" aria-labelledby="log-title">
         <h2 id="log-title">Log</h2>
         <ol class="log" id="log"></ol>
@@ -174,11 +191,17 @@
   </main>
 
   <footer class="site-footer">
-    C64 Disk Transfer by <a href="https://github.com/wagiminator">wagiminator</a>, based on the Python tools of the adapters in the <a href="https://github.com/wagiminator/C64-Collection">C64 Collection</a>.
+    C64 Disk Transfer by <a href="https://github.com/wagiminator">wagiminator</a>, based on the Python tools of the adapters in the <a href="https://github.com/wagiminator/C64-Collection">C64 Collection</a>. Firmware updates use the <a href="../serialupdi/">AVR Serial UPDI Programmer</a> and the <a href="../chprog/">WCH USB Programmer</a>.
   </footer>
 
   <script src="../../assets/js/d64edit.js"></script>
   <script src="../../assets/js/serial-link.js"></script>
+  <script src="../../assets/js/firmware.js"></script>
+  <script src="../serialupdi/updi.js"></script>
+  <script src="../chprog/tables.js"></script>
+  <script src="../chprog/chprog.js"></script>
+  <script src="../../assets/js/c64-adapter-firmware.js"></script>
+  <script src="../../assets/js/c64-adapter-flash.js"></script>
   <script src="drivecode.js"></script>
   <script src="adapter.js"></script>
   <script src="app.js"></script>

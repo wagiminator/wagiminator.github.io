@@ -201,3 +201,10 @@ body.dragging .drop { border-color: var(--c64-light); background: #f3f1fd; }
   .side .panel.log-panel { order: 1; }
   #scope { height: 240px; }
 }
+
+/* ---------- Firmware update ---------- */
+
+.firmware input[type="file"] { display: block; width: 100%; margin-top: 0.5rem; font: inherit; font-size: 0.875rem; }
+.firmware .field-note.warn { color: var(--danger); }
+.fw-bar { margin-top: 0.75rem; height: 12px; border-radius: 6px; background: #eceef3; overflow: hidden; }
+.fw-bar div { height: 100%; width: 0; background: var(--ok); transition: width 0.1s linear; }

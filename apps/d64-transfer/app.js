@@ -13,6 +13,7 @@
     image: null, imageName: "",        // last image read from a disk
     writeImage: null, writeName: "",   // image chosen for writing
   };
+  let firmware = null;                 // firmware update panel (C64_FLASH.attach)
 
   /* ---------- Log and status ---------- */
 
@@ -44,6 +45,7 @@
     conn.classList.toggle("connected", !!state.adapter && !state.busy);
     conn.classList.toggle("busy", state.busy);
     $("conn-text").textContent = state.adapter ? `${state.kind} (firmware ${state.version || "?"})` : "Not connected";
+    if (firmware) firmware.update();
   }
 
   /* ---------- Connecting ---------- */
@@ -63,6 +65,7 @@
       state.kind = adapter.kind;
       state.version = version;
       log(ident === adapter.kind ? `Found ${adapter.kind}, firmware ${version}.` : `Using the adapter as ${adapter.kind} (it answered “${ident || "nothing"}”).`);
+      if (firmware) firmware.select(adapter.kind);
       await findDrives();
       return true;
     } catch (err) {
@@ -80,12 +83,12 @@
     return `Could not connect: ${err && err.message ? err.message : err}`;
   }
 
-  async function disconnect() {
+  async function disconnect(message) {
     if (state.adapter) { try { await state.adapter.link.close(); } catch (e) { /* ignore */ } }
     state.adapter = null;
     state.port = null;
     $("drive-info").textContent = "No drive checked yet.";
-    log("Adapter disconnected.");
+    log(message || "Adapter disconnected.");
     updateControls();
   }
 
@@ -109,7 +112,12 @@
       updateControls();
       return;
     }
-    navigator.serial.addEventListener("connect", (ev) => { if (!state.adapter && matches(ev.target)) connectPort(ev.target, true); });
+    navigator.serial.addEventListener("connect", async (ev) => {
+      if (!matches(ev.target)) return;
+      // A DiskMaster64 comes back after a firmware update while the update still finishes
+      for (let i = 0; i < 50 && state.busy; i++) await new Promise((r) => setTimeout(r, 200));
+      if (!state.adapter && !state.busy) connectPort(ev.target, true);
+    });
     navigator.serial.addEventListener("disconnect", (ev) => {
       if (state.port && ev.target === state.port) {
         state.adapter = null; state.port = null; state.busy = false;
@@ -591,6 +599,17 @@
   });
 
   window.addEventListener("beforeunload", (ev) => { if (state.busy) { ev.preventDefault(); ev.returnValue = ""; } });
+
+  /* ---------- Firmware update (flash-firmware.py) ---------- */
+
+  firmware = C64_FLASH.attach({
+    kinds: IEC.ADAPTERS,
+    log,
+    isBusy: () => state.busy,
+    setBusy: (on) => { state.busy = on; updateControls(); },
+    current: () => state.adapter ? { kind: state.kind, port: state.port, adapter: state.adapter } : null,
+    release: () => disconnect("Adapter disconnected for the firmware update."),
+  });
 
   updateControls();
   autoConnect();

@@ -14,9 +14,11 @@ assets/js/d64edit.js    Shared D64 disk library (editor and transfer app)
 assets/js/serial-link.js  Shared Web Serial connection with timeouts (transfer apps)
 assets/js/tap.js        Shared TAP tape library (read, write, decode, optimize)
 assets/js/firmware.js   Shared BIN/HEX firmware file handling (programmer apps)
+assets/js/c64-adapter-flash.js     Firmware update of the C64 adapters (disk and tape transfer apps)
+assets/js/c64-adapter-firmware.js  Firmware files of the C64 adapters (written by _tools/c64-adapter-firmware.py)
 assets/share/           Preview images (1200x630) for link previews and search results
-_tools/                 seo.py (search engine tags, sitemap), share-images.js (preview images);
-                        not published
+_tools/                 seo.py (search engine tags, sitemap), share-images.js (preview images),
+                        c64-adapter-firmware.py (C64 adapter firmware from the C64 Collection); not published
 apps/
   _template/            Starting point for a new app (not published)
   d64-viewer/           C64 Disk Viewer
@@ -128,9 +130,10 @@ Reads, writes and formats real floppy disks in a 1541 or 1541-II drive through a
 - The browser asks once which USB device to use (filtered to the adapters' USB ids). After that the app reconnects by itself, identifies the adapter by asking for its name and looks for drives 8 to 11, including the drive model.
 - Read disk (optionally only sectors used in the BAM, error info for unreadable sectors), write disk (optionally with read-back verify), format disk (bump, demagnetize, verify) and read the directory. A sector map shows the progress; long operations can be stopped after the current track.
 - A disk that was read can be downloaded or opened directly in the Disk Editor or Disk Viewer.
+- Firmware update, as the adapters' `flash-firmware.py` does it: DiskBuddy64 and DumpMaster64 with the mode switch set to UPDI (their CH340 works as SerialUPDI programmer; flash, verify, fuses), DiskMaster64 through the CH552 USB bootloader (WebUSB; a connected DiskMaster64 is restarted in the bootloader by the command `b`). The current firmware of each adapter is built in; own BIN or HEX files can be flashed too.
 - Not supported: the xu1541, which uses the OpenCBM USB protocol instead of a serial port.
 
-Code: `adapter.js` is a port of the adapters' Python library (`software/pc/libs/adapter.py`) including both block transfer variants, `drivecode.js` contains the 6502 fast loaders that are uploaded into the drive, `app.js` is the user interface.
+Code: `adapter.js` is a port of the adapters' Python library (`software/pc/libs/adapter.py`) including both block transfer variants, `drivecode.js` contains the 6502 fast loaders that are uploaded into the drive, `app.js` is the user interface. The firmware update is in `/assets/js/c64-adapter-flash.js` and uses the programmers of the AVR Serial UPDI Programmer (`apps/serialupdi/updi.js`) and the WCH USB Programmer (`apps/chprog/`).
 
 ### C64 Tape Transfer
 
@@ -141,8 +144,9 @@ Reads cassettes from a Commodore Datasette into TAP files and writes TAP files b
 - Tape contents: files saved with the standard C64 ROM loader are decoded (name, type, addresses, size) and both copies are checked.
 - Optimize (a subset of what [TAPClean](https://sourceforge.net/projects/tapclean/) does): remove glitches, join pauses, set ROM loader pulses to their ideal lengths, repair damaged ROM loader blocks from the other copy, and move the pulses of other loaders onto the centers of clearly separated length groups. Turbo loaders are not decoded individually.
 - The Tapuino has no USB connection to a computer; TAP files prepared here can be copied to its SD card.
+- Firmware update of the TapeBuddy64 (v1.2 with motor soft start, or v1.1), TapeDump64 and DumpMaster64 with the mode switch set to UPDI, as `flash-firmware.py` does it (flash, verify, fuses); own BIN or HEX files can be flashed too.
 
-Code: `/assets/js/tap.js` is the TAP library (no dependencies, also runs in Node.js), `tapeadapter.js` is a port of the adapters' Python tape scripts, `app.js` is the user interface.
+Code: `/assets/js/tap.js` is the TAP library (no dependencies, also runs in Node.js), `tapeadapter.js` is a port of the adapters' Python tape scripts, `app.js` is the user interface. The firmware update is in `/assets/js/c64-adapter-flash.js` (with `apps/serialupdi/updi.js`).
 
 ### C64 Cartridge Builder
 
