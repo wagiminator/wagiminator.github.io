@@ -564,7 +564,7 @@ Code: `js/world.js` (stages, ship classes, weapons, satellites, enemies, bosses)
 - Eight fighters with two special moves each: Tora (karate, Japan), Valka (Norse brawler, Norway), Ginga (capoeira, Brazil), Batu (wrestler, Mongolia), Mirae (pop idol and taekwondo, Korea), Frida (ice princess, Sweden), Serafina (Venetian femme fatale, Italy) and Xenth (alien, origin unknown).
 - Light and heavy punches and kicks, high, low and overhead attacks, blocking, throws, cancels into specials, hit stop, combo counter with damage scaling, knockdowns and dizzy.
 - Eight stages with parallax layers, a cheering crowd, a raster-scrolled perspective floor and weather, each with its own soundtrack.
-- Arcade mode against all other fighters and a final shadow of your own fighter, with score, bonuses, continues and highscore; versus mode for two players; CPU opponent with three difficulty levels.
+- Arcade mode against all other fighters and a final shadow of your own fighter, with score, bonuses and continues; versus mode for two players; CPU opponent with three difficulty levels.
 - Announcer and fighter voices, punch, kick and impact sounds.
 - Keyboard for two players, gamepad and touch controls, fullscreen mode (F), optional scanlines.
 
