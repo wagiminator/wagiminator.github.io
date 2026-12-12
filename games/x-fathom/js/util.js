@@ -11,6 +11,8 @@ window.XA = window.XA || {};
   U.lerp = (a, b, t) => a + (b - a) * t;
   U.rand = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
   U.randi = (a, b) => Math.floor(U.rand(a, b + 1));
+  // A chance per simulation step, scaled so that it is the same per second at every frame rate
+  U.chance = (p) => Math.random() < p * (XA.stepK || 1);
   U.pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   U.dist2 = (ax, ay, bx, by) => { const dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; };
   U.angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));

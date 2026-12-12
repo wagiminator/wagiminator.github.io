@@ -70,7 +70,7 @@
           if (e.st > 0.25 && !e.shot) { e.shot = true; if (cs(e)) { fan(bolt, e.x - 20, e.y, aim(e), 3, 0.24, 430); A.sfx("eshot2"); } }
           if (e.st > 0.7) { e.state = 2; e.face = -1; e.vx = 0; }
         } else { e.vx = Math.max(-600 * sp(), e.vx - 1400 * dt); e.x += e.vx * dt; }
-        if (Math.random() < 0.5) Fx.glow(e.x - e.face * 30, e.y, 3, 9, "255,90,40", 0.5);
+        if (U.chance(0.5)) Fx.glow(e.x - e.face * 30, e.y, 3, 9, "255,90,40", 0.5);
       },
       draw(ctx, e, white) { flipDraw(ctx, e, white, "raptor"); engine(ctx, e.x - e.face * 31, e.y, "255,90,40", 10); },
     },
@@ -121,7 +121,7 @@
           else if (m === 1) { for (let i = 0; i < 5; i++) q(i * 0.08, () => { if (!e.dead) { bolt(e.x - 68, e.y - 11, aim(e), 480); bolt(e.x - 68, e.y + 11, aim(e), 480); A.sfx("eshot"); } }); }
           else { spawn("seeker", { x: e.x + 40, y: e.y - 30, vx: -60, vy: -260, noStat: true }); spawn("seeker", { x: e.x + 40, y: e.y + 30, vx: -60, vy: 260, noStat: true }); A.sfx("torpedo"); }
         }
-        if (Math.random() < 0.4) Fx.glow(e.x + 70, e.y + U.rand(-10, 10), 4, 12, "255,140,60", 0.4);
+        if (U.chance(0.4)) Fx.glow(e.x + 70, e.y + U.rand(-10, 10), 4, 12, "255,140,60", 0.4);
       },
     },
     // homing spike mine; bursts into a ring if it is not shot down in time
@@ -392,7 +392,7 @@
       if (!b.entered) { b.x += (b.cx - b.x) * Math.min(1, dt * 1.0); b.y = vClamp(b, H / 2, 110); if (b.x < b.cx + 8) { b.entered = true; A.sfx("roar"); } return; }
       b.x = b.cx + Math.sin(b.t * 0.3) * 40;
       b.y += (vClamp(b, H / 2 + Math.sin(b.t * 0.5) * 90, 110) - b.y) * Math.min(1, dt * 2);
-      if (Math.random() < 0.5) Fx.bubbles(b.x + 250, b.y + U.rand(-30, 30), 1, 8);
+      if (U.chance(0.5)) Fx.bubbles(b.x + 250, b.y + U.rand(-30, 30), 1, 8);
       if (b.dying) return;
       const P2 = b.hp < b.maxHp * 0.5;
       if (!cycle(b, dt, P2 ? [0, 1, 3, 2, 1, 3] : [0, 1, 2, 1], P2)) return;
