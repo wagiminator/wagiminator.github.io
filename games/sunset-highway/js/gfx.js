@@ -1,4 +1,4 @@
-/* SUNSET HIGHWAY: retro sprites (drawn by code at low resolution), landscapes and sky */
+/* SUNSET HIGHWAY: retro sprites (pixel-art bitmaps, drawn fall-backs), landscapes and sky */
 "use strict";
 
 (function (XA) {
@@ -306,13 +306,42 @@
     g.lineTo(1280, 140); g.fill();
   }
 
+  // bitmap from the asset loader as a canvas of its own (kept at its pixel size)
+  function fromImage(im) { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").drawImage(im, 0, 0); return c; }
+  Gfx.has = (k) => !!(Gfx.bmp && Gfx.bmp[k]);
   Gfx.init = function () {
     for (const k in SPR) { Gfx.spr[k] = SPR[k].make(); Gfx.spr[k].def = SPR[k]; }
     Gfx.SPR = SPR;
+    // bitmaps replace the drawn sprites; cars get three frames (straight, a little and more of the left flank)
+    const As = XA.Assets;
+    Gfx.bmp = {}; Gfx.frames = {}; Gfx.pic = {};
+    if (As) {
+      for (const k in As.SPR) { const im = As.img[k]; if (im) Gfx.bmp[k] = fromImage(im); }
+      for (const k in SPR) {
+        if (Gfx.bmp[k]) { Gfx.spr[k] = Gfx.bmp[k]; Gfx.spr[k].def = SPR[k]; }
+        if (Gfx.bmp[k + "0"]) {
+          Gfx.frames[k] = [0, 1, 2].map((i) => Gfx.bmp[k + i]);
+          Gfx.spr[k] = Gfx.frames[k][0]; Gfx.spr[k].def = SPR[k];
+          for (const f of Gfx.frames[k]) f.def = SPR[k];
+        }
+      }
+      for (const k in As.BG) if (As.img[k]) Gfx.pic[k] = As.img[k];
+      Gfx.META = As.META || {};
+    }
     Gfx.bg = {};
     for (const k in T) {
       const th = T[k], r = U.rng(k.length * 977 + 13);
-      Gfx.bg[k] = { far: mk(1280, 140, (g) => BG[th.far](g, r)), near: mk(1280, 140, (g) => NEAR[th.near](g, r)) };
+      const pf = Gfx.pic["pan_" + th.far], pn = Gfx.pic["pan_" + th.near];
+      Gfx.bg[k] = { far: pf ? fromImage(pf) : mk(1280, 140, (g) => BG[th.far](g, r)), near: pn ? fromImage(pn) : mk(1280, 140, (g) => NEAR[th.near](g, r)) };
+      // evening and night versions are made once (a canvas filter on every frame would cost far too much)
+      for (const lay of ["far", "near"]) {
+        const src = Gfx.bg[k][lay], v = [src];
+        for (const f of ["brightness(0.8) sepia(0.25)", "brightness(0.45) saturate(0.8)"]) {
+          const c = document.createElement("canvas"); c.width = src.width; c.height = src.height;
+          const g = c.getContext("2d"); g.filter = f; g.drawImage(src, 0, 0); v.push(c);
+        }
+        Gfx.bg[k][lay + "T"] = v;
+      }
     }
     // glow sprite
     Gfx.glowSpr = mk(32, 32, (g) => { const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.3, "rgba(255,255,255,0.5)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); });
@@ -339,7 +368,8 @@
     if (th.stars || tod === 2) { g.fillStyle = "#ffffff"; for (const s of Gfx.stars) if (s.y < horizon - 10) { g.globalAlpha = alpha * (0.5 + 0.5 * Math.sin(t * 3 + s.x)); g.fillRect(s.x, s.y, s.s, s.s); } g.globalAlpha = alpha; }
     // sun / moon
     const sx = LW * 0.72 - (skyX * 0.05) % LW, sy = tod === 1 ? horizon - 34 : tod === 2 ? 50 : 46;
-    if (tod === 2) { g.fillStyle = "#f0f0d0"; circ(g, sx, sy, 12); g.fill(); g.fillStyle = top; circ(g, sx + 5, sy - 3, 10); g.fill(); }
+    if (tod === 2 && Gfx.has("moon")) g.drawImage(Gfx.bmp.moon, sx - 16, sy - 16, 32, 32);
+    else if (tod === 2) { g.fillStyle = "#f0f0d0"; circ(g, sx, sy, 12); g.fill(); g.fillStyle = top; circ(g, sx + 5, sy - 3, 10); g.fill(); }
     else {
       g.fillStyle = tod === 1 ? "#ffd060" : "#fff8c0"; circ(g, sx, sy, tod === 1 ? 32 : 16); g.fill();
       if (tod === 1) { g.fillStyle = Gfx.mix(bot, "#ff6a2a", 0.5); for (let i = 0; i < 5; i++) g.fillRect(sx - 34, sy + 6 + i * 6, 68, 2 + i * 0.5); }
@@ -350,16 +380,16 @@
         if (i / Gfx.clouds.length >= th.clouds) return;
         const x = ((c.x - skyX * 0.1 + t * 4) % 1280 + 1280) % 1280 - 100;
         if (x > LW + 60) return;
+        const cs = Gfx.bmp["cloud" + (i % 3)];
+        if (cs) { if (tod === 1) g.globalAlpha = alpha * 0.85; g.drawImage(cs, x - c.w / 2, c.y - c.w * cs.height / cs.width / 2, c.w, c.w * cs.height / cs.width); g.globalAlpha = alpha; return; }
         g.beginPath(); g.ellipse(x, c.y, c.w * 0.5, 7, 0, 0, TAU); g.ellipse(x - c.w * 0.2, c.y - 5, c.w * 0.25, 7, 0, 0, TAU); g.ellipse(x + c.w * 0.15, c.y - 6, c.w * 0.22, 8, 0, 0, TAU); g.fill();
       });
     }
     const B = Gfx.bg[key];
-    const fx = ((-skyX * 0.25) % 1280 + 1280) % 1280, nx = ((-skyX * 0.6) % 1280 + 1280) % 1280;
-    if (tod) g.filter = tod === 2 ? "brightness(0.45) saturate(0.8)" : "brightness(0.8) sepia(0.25)";
-    for (const [img, ox] of [[B.far, fx], [B.near, nx]]) {
-      g.drawImage(img, ox - 1280, horizon - 140 + 2); g.drawImage(img, ox, horizon - 140 + 2);
+    for (const [img, par] of [[B.farT[tod || 0], 0.25], [B.nearT[tod || 0], 0.6]]) {
+      const iw = img.width, y = horizon - img.height + 2;
+      for (let x = ((-skyX * par) % iw + iw) % iw - iw; x < LW; x += iw) g.drawImage(img, Math.floor(x), y);
     }
-    g.filter = "none";
     g.globalAlpha = 1;
   };
 })(window.XA);

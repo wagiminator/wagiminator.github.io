@@ -131,6 +131,12 @@
   }
   function makeGates() {
     const gate = (key, text, colA, colB) => {
+      // bitmap gate if there is one; the posts beside it are then only there for the collisions
+      if (Gfx.bmp && Gfx.bmp[key]) {
+        Gfx.spr[key] = Gfx.bmp[key]; Gfx.spr[key].def = { ww: 7800 };
+        if (!Gfx.spr.post.hidden) { const p = document.createElement("canvas"); p.width = 10; p.height = 70; p.def = Gfx.spr.post.def; p.hidden = true; Gfx.spr.post = p; }
+        return;
+      }
       // spans the whole road: the pillars stand just outside the rumble strips
       const GW = 440, c = document.createElement("canvas"); c.width = GW; c.height = 90;
       const g = c.getContext("2d");
@@ -177,7 +183,7 @@
   function onRoad(s, x) { for (const r of roadsOf(s)) if (Math.abs(x - r.c) < r.w + 0.02) return r; return null; }
 
   /* ---------- Speech bubbles and gags ---------- */
-  function say(text, who = 1, dur = 1.6) { R.bubble = { text, who, t: dur }; }
+  function say(text, who = 1, dur = 1.6, quiet) { R.bubble = { text, who, t: dur }; if (!quiet) A.line(text); }
   R.say = say;
 
   /* ---------- Update ---------- */
@@ -234,8 +240,8 @@
       if (!onr) {
         R.offT += dt;
         if (R.speed > MAXV * 0.3) R.speed -= MAXV * 0.6 * dt;
-        if (Math.random() < sp * 2) R.parts.push({ k: "dust", x: LW / 2 + U.rand(-60, 60), y: LH - 20, vx: U.rand(-40, 40), vy: U.rand(-60, -20), life: 0.6, col: Gfx.THEMES[pseg.theme].ground[0] });
-        if (R.offT > 0.6 && !R.bubble && Math.random() < 0.02) say(U.pick(["EYES ON THE ROAD!", "THIS IS NOT A ROAD!", "MY SHOES!"]), 1);
+        if (U.chance(sp * 2)) R.parts.push({ k: "dust", x: LW / 2 + U.rand(-60, 60), y: LH - 20, vx: U.rand(-40, 40), vy: U.rand(-60, -20), life: 0.6, col: Gfx.THEMES[pseg.theme].ground[0] });
+        if (R.offT > 0.6 && !R.bubble && U.chance(0.02)) say(U.pick(["EYES ON THE ROAD!", "THIS IS NOT A ROAD!", "MY SHOES!"]), 1);
       } else R.offT = 0;
       R.speed = U.clamp(R.speed, 0, MAXV);
       // steering and centrifugal force
@@ -308,7 +314,9 @@
         R.time += EXTEND[cp.row]; R.locked = false;
         R.msg = { text: "CHECKPOINT!", sub: `EXTENDED TIME +${EXTEND[cp.row]}`, t: 3 };
         A.sfx("checkpoint"); A.sfx("cheer"); setTimeout(() => A.sfx("extend"), 450);
-        say(U.pick(["WOO-HOO!", "WE MADE IT!", "TO " + R.curNode.name.toUpperCase() + "!"]), 1, 2);
+        A.line("checkpoint"); setTimeout(() => A.line("extended"), 950);
+        const cheer = U.pick(["WOO-HOO!", "WE MADE IT!", "TO " + R.curNode.name.toUpperCase() + "!"]);
+        say(cheer, 1, 2, true); setTimeout(() => { if (R.bubble && R.bubble.text === cheer) A.line(cheer); }, 2000);
       }
     }
     // goal
@@ -317,7 +325,7 @@
     // phases
     if (R.phase === "countdown") {
       const n = Math.ceil(3 - R.phaseT);
-      if (n !== R.lastCount && n > 0) { R.lastCount = n; A.sfx("beep"); }
+      if (n !== R.lastCount && n > 0) { R.lastCount = n; A.sfx("beep"); if (n === 3) A.line("ready"); }
       if (R.phaseT >= 3) { R.phase = "race"; R.phaseT = 0; A.sfx("beepHi"); say("LET'S GO!", 1, 1.4); }
     } else if (R.phase === "race") {
       R.time -= dt;
@@ -336,16 +344,16 @@
       const crest = npseg.p2.world.y - npseg.p1.world.y;
       if (R.lastSlope !== undefined && R.lastSlope > 15 && crest < -15 && sp > 0.7 && R.whee <= 0) { R.whee = 1.2; A.sfx("whee"); say("WHEEEE!", 1, 1.1); }
       R.lastSlope = crest;
-      if (sp > 0.97 && Math.random() < 0.002 && !R.bubble) say(U.pick(["FASTER!", "I LOVE THIS SONG!", "TOO FAST!", "LOOK, THE SEA!"].filter((s) => s !== "LOOK, THE SEA!" || npseg.theme === "beach" || npseg.theme === "coast")), 1);
-      if (Math.abs(pseg.curve) > 4 && sp > 0.8 && Math.random() < 0.004 && !R.bubble) say("HOLD ON!", 1);
+      if (sp > 0.97 && U.chance(0.002) && !R.bubble) say(U.pick(["FASTER!", "I LOVE THIS SONG!", "TOO FAST!", "LOOK, THE SEA!"].filter((s) => s !== "LOOK, THE SEA!" || npseg.theme === "beach" || npseg.theme === "coast")), 1);
+      if (Math.abs(pseg.curve) > 4 && sp > 0.8 && U.chance(0.004) && !R.bubble) say("HOLD ON!", 1);
     }
     // critters
     critters(dt, npseg);
     // particles
     for (let i = R.parts.length - 1; i >= 0; i--) { const p = R.parts[i]; p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.g) p.vy += p.g * dt; if (p.life <= 0) R.parts.splice(i, 1); }
-    if (accel && sp < 0.3 && racing && Math.random() < 0.5) R.parts.push({ k: "smoke", x: LW / 2 + U.pick([-34, 34]), y: LH - 18, vx: U.rand(-10, 10), vy: U.rand(-30, -10), life: 0.8 });
+    if (accel && sp < 0.3 && racing && U.chance(0.5)) R.parts.push({ k: "smoke", x: LW / 2 + U.pick([-34, 34]), y: LH - 18, vx: U.rand(-10, 10), vy: U.rand(-30, -10), life: 0.8 });
     const squeal = R.crash <= 0 && Math.abs(R.steer) > 0.6 && sp > 0.6 && Math.abs(pseg.curve) > 2 ? 1 : 0;
-    if (squeal && Math.random() < 0.6) R.parts.push({ k: "smoke", x: LW / 2 + U.pick([-50, 50]), y: LH - 12, vx: U.rand(-20, 20), vy: -10, life: 0.6 });
+    if (squeal && U.chance(0.6)) R.parts.push({ k: "smoke", x: LW / 2 + U.pick([-50, 50]), y: LH - 12, vx: U.rand(-20, 20), vy: -10, life: 0.6 });
     // engine sound
     const rpm = R.gear ? Math.max(0, (sp - 0.25) / 0.75) : sp / 0.66;
     A.engineSet(U.clamp(rpm, 0, 1.05), accel, squeal * 0.8, onRoad(pseg, R.x) ? 0 : Math.min(1, sp * 2), sp);
@@ -408,6 +416,8 @@
     if (hidden) g.restore();
   }
 
+  // the world width of a car belongs to its straight frame; the turned frames are wider by their picture
+  const fr0w = (key, img) => { const f = Gfx.frames[key]; return f ? f[0].width : img.width; };
   function drawSprite(g, img, scale, x, y, ww, alignX, clipY, flip) {
     const w = ww * SPRK * scale * LW / 2, h = w * img.height / img.width;
     const dx = x + w * alignX, dy = y - h;
@@ -430,6 +440,8 @@
     Gfx.drawSky(g, node.theme, node.tod, horizon, R.skyX, R.t, R.themeMix);
     // gulls
     for (const c of R.critters) if (c.k === "gull") {
+      const gs = Gfx.bmp[Math.sin(c.t * 10) > 0 ? "gullA" : "gullB"];
+      if (gs) { g.drawImage(gs, c.x - gs.width / 2, c.y - gs.height / 2); continue; }
       const f = Math.sin(c.t * 10) * 3;
       g.strokeStyle = node.tod === 2 ? "#ccc" : "#fff"; g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(c.x - 6, c.y - f); g.lineTo(c.x, c.y); g.lineTo(c.x + 6, c.y - f); g.stroke();
@@ -461,10 +473,17 @@
         const sc = U.lerp(s.p1.screen.scale, s.p2.screen.scale, pct);
         const sx = U.lerp(s.p1.screen.x, s.p2.screen.x, pct) + sc * c.x * RW * LW / 2;
         const sy = U.lerp(s.p1.screen.y, s.p2.screen.y, pct);
-        const img = Gfx.spr[c.key];
+        let img = Gfx.spr[c.key], flip = false;
+        const fr = Gfx.frames[c.key];
+        if (fr) {
+          // turn with the road and show the flank that faces the middle of the screen
+          const v = (sx - LW / 2) / (LW / 2) * 0.35 - U.lerp(s.curve, (R.segs[s.index + 6] || s).curve, 0.5) * 0.16;
+          const a = Math.abs(v), f = a < 0.22 ? 0 : a < 0.6 ? 1 : 2;
+          img = fr[f]; flip = f > 0 && v < 0;
+        }
         const fade = U.clamp((c.zEnd - c.z) / (SEG * 25), 0, 1); // fades out before the fork
         g.globalAlpha = fade;
-        const r = drawSprite(g, img, sc, sx, sy, img.def.ww, -0.5, s.clip);
+        const r = drawSprite(g, img, sc, sx, sy, img.def.ww * img.width / fr0w(c.key, img), -0.5, s.clip, flip);
         g.globalAlpha = 1;
         if (r && node.tod) R.glows.push([r.x + r.w * 0.15, r.y + r.h * 0.57, r.w * 0.2, "255,60,40"], [r.x + r.w * 0.85, r.y + r.h * 0.57, r.w * 0.2, "255,60,40"]);
       }
@@ -478,7 +497,13 @@
         if (an === "crowd") yy -= Math.abs(Math.sin(R.t * 8 + sp.offset)) * sc * 220 * LW / 2 * 0.02 * 10;
         const r = drawSprite(g, img, sc, sx, yy, img.def.ww, align, s.clip, sp.flip);
         if (!r) continue;
-        if (an === "mill") {
+        if (an === "mill" && Gfx.bmp.sails) {
+          const hx = r.x + r.w * 0.5, hy = r.y + r.h * 0.2, L = r.w * 1.05, sl = Gfx.bmp.sails;
+          g.save(); g.translate(hx, hy); g.rotate(R.t * 2); g.drawImage(sl, -L / 2, -L / 2 * sl.height / sl.width, L, L * sl.height / sl.width); g.restore();
+        } else if (an === "flag" && Gfx.bmp.flag) {
+          const fl = Gfx.bmp.flag, fw = r.w * 0.9;
+          g.save(); g.translate(r.x + r.w * 0.62, r.y + r.h * 0.05); g.rotate(Math.sin(R.t * 10) * 0.35 - 0.2); g.drawImage(fl, -fw * 0.1, -fw * fl.height / fl.width * 0.9, fw, fw * fl.height / fl.width); g.restore();
+        } else if (an === "mill") {
           const hx = r.x + r.w * 0.5, hy = r.y + r.h * 0.3, L = r.w * 0.55, a0 = R.t * 2;
           g.strokeStyle = "#f0e8d8"; g.lineWidth = Math.max(1, r.w / 18);
           for (let k = 0; k < 4; k++) { const a = a0 + k * Math.PI / 2; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx + Math.cos(a) * L, hy + Math.sin(a) * L); g.stroke(); }
@@ -493,6 +518,7 @@
       }
       for (const c of R.critters) if (c.k === "tumble" && findSeg(c.z) === s) {
         const sc = s.p1.screen.scale, sx = s.p1.screen.x + sc * c.x * RW * LW / 2, rr = sc * 260 * LW / 2;
+        if (Gfx.bmp.tumble) { g.save(); g.translate(sx, s.p1.screen.y - rr); g.rotate(c.t * 6); g.drawImage(Gfx.bmp.tumble, -rr, -rr, rr * 2, rr * 2); g.restore(); continue; }
         g.save(); g.translate(sx, s.p1.screen.y - rr); g.rotate(c.t * 6);
         g.strokeStyle = "#a07a3a"; g.lineWidth = Math.max(1, rr / 6);
         for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(0, 0, rr * (0.5 + k * 0.15), k, k + 4); g.stroke(); }
@@ -556,14 +582,25 @@
       if (k > 0.55 && Math.floor(R.t * 8) % 2) { g.fillStyle = "#ffe040"; for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const a = R.t * 6 + i * 2.1; g.fillRect(cx + s * 140 + Math.cos(a) * 12, cy - 54 + Math.sin(a) * 4, 3, 3); } }
       return;
     }
-    drawCar(g, cx, cy, R.steer, slope, false);
+    const cf = drawCar(g, cx, cy, R.steer, slope, false);
     // occupants
     const hair = Math.sin(R.t * 25) * sp;
     const wave = R.phase === "goal" || R.whee > 0;
-    drawPerson(g, cx - 18 + R.steer * 3, cy - 46, 0, R.slap > 0 ? "slapped" : sp > 0.95 && R.gear ? "fist" : "drive", hair);
     let pose = "sit";
     if (wave) pose = "cheer"; else if (R.slap > 0) pose = "slap"; else if (off && sp > 0.3) pose = "scared"; else if (R.critters.some((c) => c.k === "gull")) pose = "point";
-    drawPerson(g, cx + 18 + R.steer * 3, cy - 45, 1, pose, hair);
+    const dpose = R.slap > 0 ? "slapped" : sp > 0.95 && R.gear ? "fist" : "drive";
+    if (cf) {
+      // bitmap car: the two sit in the cockpit, hidden below the rear deck
+      g.save(); g.beginPath(); g.rect(0, 0, LW, cf.deck + 1); g.clip();
+      g.translate(cx, cf.deck); g.scale(cf.S, cf.S); g.translate(-cx, -cf.deck);
+      const dx = (cf.w / cf.S) * 0.17, sh = -R.steer * 7;
+      drawPerson(g, cx - dx + sh, cf.deck + 9, 0, dpose, hair, true);
+      drawPerson(g, cx + dx + sh, cf.deck + 9, 1, pose, hair, true);
+      g.restore();
+    } else {
+      drawPerson(g, cx - 18 + R.steer * 3, cy - 46, 0, dpose, hair);
+      drawPerson(g, cx + 18 + R.steer * 3, cy - 45, 1, pose, hair);
+    }
     // speech bubble
     if (R.bubble) {
       const b = R.bubble, bx = cx + (b.who ? 50 : -50), by = cy - 92;
@@ -574,7 +611,7 @@
     }
   }
 
-  function drawCar(g, cx, cy, steer, slope, spin, flipped) {
+  function drawCarV(g, cx, cy, steer, slope, spin, flipped) {
     const W = 150, sk = steer * 6;
     const braking = R.brake > 0 || R.phase === "timeup";
     g.save();
@@ -623,7 +660,7 @@
   }
 
   // who: 0 driver (dark quiff, sunglasses), 1 passenger (big magenta curls, yellow scarf)
-  function drawPerson(g, x, y, who, pose, anim) {
+  function drawPersonV(g, x, y, who, pose, anim) {
     g.save();
     const skin = "#f0c090";
     if (pose === "fly" || pose === "dazed") {
@@ -665,6 +702,56 @@
       g.fillStyle = "#ffe040"; g.fillRect(x - 8, y + 6, 16, 3);
       g.beginPath(); g.moveTo(x - 6, y + 8); g.quadraticCurveTo(x - 22, y + 6 + anim * 6, x - 30 - Math.abs(anim) * 6, y + 2 + anim * 8); g.lineTo(x - 28, y + 8 + anim * 6); g.quadraticCurveTo(x - 18, y + 12, x - 4, y + 10); g.fill();
     }
+  }
+  // The convertible as a bitmap: three frames for steering (mirrored for the other way), brake lights as a glow
+  const CARS = 0.84; // size of the convertible bitmap
+  function drawCar(g, cx, cy, steer, slope, spin, flipped) {
+    const fr = Gfx.bmp.player0 && [Gfx.bmp.player0, Gfx.bmp.player1, Gfx.bmp.player2];
+    if (!fr || !fr[1] || !fr[2]) { drawCarV(g, cx, cy, steer, slope, spin, flipped); return null; }
+    const a = Math.abs(steer), f = a < 0.25 ? 0 : a < 0.65 ? 1 : 2, img = fr[f], flip = f > 0 && steer > 0;
+    const S = CARS, w = img.width * S, h = img.height * S, top = cy - h - slope * 2;
+    g.fillStyle = "rgba(0,0,0,0.35)"; g.beginPath(); g.ellipse(cx, cy - 2, w * 0.55, 8, 0, 0, TAU); g.fill();
+    g.save(); g.translate(cx, top); if (flip) g.scale(-1, 1);
+    g.drawImage(img, -w / 2, 0, w, h);
+    g.restore();
+    const braking = R.brake > 0 || R.phase === "timeup";
+    if (braking) {
+      g.globalCompositeOperation = "lighter"; g.globalAlpha = R.curNode && R.curNode.tod ? 0.75 : 0.45;
+      for (const s of [-1, 1]) g.drawImage(tint("255,50,30"), cx + s * w * 0.3 - 18 + (flip ? -1 : 1) * f * 6, top + h * 0.5 - 14, 36, 28);
+      g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+    }
+    const deck = (Gfx.META && Gfx.META.deck ? Gfx.META.deck[f] * S : h * 0.3) + top;
+    return { deck, w, top, S };
+  }
+  // who: 0 driver, 1 passenger; bitmap poses where there is one
+  const POSE = [
+    { drive: "drv_drive", fist: "drv_fist", slapped: "drv_slapped", cheer: "drv_cheer", fly: "drv_fly", dazed: "drv_dazed" },
+    { sit: "pas_sit", cheer: "pas_cheer", slap: "pas_slap", point: "pas_point", scared: "pas_scared", fly: "pas_fly", dazed: "pas_dazed", wave: "pas_wave" },
+  ];
+  // full bodies for the little ending scenes (R.scene = number of the scene while it is drawn)
+  const SCENE = [
+    { drive: "drv_sit", sit: "drv_sit", point: "drv_point", cheer: "drv_cheer2", slapped: "drv_hit" },
+    { sit: "pas_sit2", drive: "pas_sit2", cheer: "pas_cheer2", point: "pas_throw" },
+  ];
+  function drawPerson(g, x, y, who, pose, anim, inCar) {
+    if (R.scene !== undefined && R.scene < 4) {
+      let k = SCENE[who][pose];
+      if (R.scene !== 0 && (k === "drv_sit" || k === "pas_sit2")) k = who ? "pas_wave" + "2" : "drv_point";
+      const im = k && Gfx.bmp[k];
+      if (im) { g.drawImage(im, x - im.width / 2, y + (/sit/.test(k) ? 30 : 38) - im.height); return; }
+    }
+    const key = POSE[who][pose] || (who ? "pas_sit" : "drv_drive"), img = Gfx.bmp[key];
+    if (!img) { drawPersonV(g, x, inCar ? y - 24 : y, who, pose, anim); return; }
+    const w = img.width, h = img.height;
+    if (pose === "fly" || pose === "dazed") {
+      g.save(); g.translate(x, y + 4); if (pose === "fly") g.rotate(anim * 20);
+      g.drawImage(img, -w / 2, -h / 2, w, h); g.restore();
+      return;
+    }
+    // the bottom edge of the bitmap is the waist; hair flutters a little in the wind
+    const by = inCar ? y : y + 16, sway = who ? anim * 1.2 : 0;
+    g.save(); g.translate(x, by); if (sway) g.transform(1, 0, -sway * 0.04, 1, 0, 0);
+    g.drawImage(img, -w / 2, -h, w, h); g.restore();
   }
   R.drawCar = drawCar; R.drawPerson = drawPerson;
 })(window.XA);
