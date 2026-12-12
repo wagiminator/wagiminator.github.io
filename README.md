@@ -58,9 +58,9 @@ apps/
   interactive-bom/      Interactive BOM (parts list and board picture for hand soldering)
   stencil/              Solder Paste Stencil (3D-printable stencil from the paste layer)
 games/
-  ironfall/             Ironfall (run-and-gun action platformer)
   x-abyss/              X-Abyss (underwater shoot'em-up)
   primordia/            Primordia (vertical shoot'em-up)
+  ironfall/             Ironfall (run-and-gun action platformer)
   sunset-highway/       Sunset Highway (arcade road racer)
   dreamhop/             DREAMHOP (jump-and-run)
   deep-diner/           Deep Diner (eat-and-grow game)
@@ -68,11 +68,11 @@ games/
   alien-armada/         Alien Armada (alien-invasion shooter)
   garden-siege/         Garden Siege (tower-defense garden game)
   feather-frenzy/       Feather Frenzy (grouse-shooting arcade game)
-  starlane-command/     Starlane Command (real-time fleet command game)
   mossling-march/       Mossling March (Lemmings-style puzzle game)
   mole-mayhem/          Mole Mayhem (turn-based artillery game)
   pearl-panic/          Pearl Panic (marble-shooting puzzle game)
   woolly-wallop/        Woolly Wallop (slingshot physics game)
+  starlane-command/     Starlane Command (real-time fleet command game)
   starhaul/             Starhaul (3D space trading and combat game)
   aviation-general/     Aviation General (turn-based hex strategy game with helicopters)
   aviation-strike/      Aviation Strike (real-time strategy game with helicopters)
@@ -544,19 +544,6 @@ Code: `app.js` (no dependencies).
 
 ## Games
 
-### Ironfall
-
-Run-and-gun action platformer as a homage to the C64/Amiga classic Turrican (Rainbow Arts, 1990). All graphics are drawn by code, music and sound effects are synthesized with the Web Audio API.
-
-- Five worlds with two large stages each (Alien Frontier, Crystal Caverns, Bio Hive, Steel Foundry, Machine Core) and five bosses: Iron Fist, Crystal Widow, Hive Mind, Titan Walker and the Overmind. Levels scroll in all directions, with climbing shafts, drops, liquids, spikes, crushers, moving platforms, checkpoints, a time limit, hidden ledges and secret tunnels.
-- Five main weapons with four power levels (Spread Shot, Laser, Rebound, Flamer, Homing), the rotating lightning beam, power lines and the gyroscope; floating blocks release power-ups, diamonds and extra lives. 20 enemy types.
-- Multi-layer parallax backgrounds, large particle explosions with shock waves and debris; tracker-style soundtrack with a track for every world and boss music.
-- Short voice announcements for extras, checkpoints, bosses and the end of a stage (Web Speech API, can be switched off).
-- Keyboard, mouse (360° aiming) and gamepad controls, fullscreen mode (F).
-- Top 10 highscore list stored in the browser; entering a name is optional.
-
-Code: `js/levels.js` (worlds, stages, level builder), `js/game.js` (player, weapons, physics, stage flow), `js/enemies.js` (enemy types), `js/bosses.js` (bosses), `js/themes.js` (parallax layers, tiles, liquids), `js/sprites.js` (suit, items, projectiles), `js/gfx.js` (drawing helpers, particles), `js/audio.js` (music, sound and voice), `js/ui.js` (screens, HUD), `js/main.js` (main loop); see `games/ironfall/README.md`.
-
 ### X-Abyss
 
 Underwater shoot'em-up as a homage to the Amiga classic X-Out (Rainbow Arts, 1990). All graphics are drawn by code, music and sound effects are synthesized with the Web Audio API.
@@ -581,6 +568,19 @@ Vertical shoot'em-up as a homage to the Amiga classic Xenon 2 (The Bitmap Brothe
 - Top 10 highscore list stored in the browser; entering a name is optional.
 
 Code: `js/world.js` (stages, ship, add-ons, enemies, obstacles, bosses), `js/deep.js` (later ages: stages, enemies and bosses), `js/gfx.js` (sprites, parallax layers, particles), `js/deepgfx.js` (later ages graphics), `js/audio.js` (music and sound), `js/ui.js` (screens, trading post, HUD), `js/main.js` (main loop); see `games/primordia/README.md`.
+
+### Ironfall
+
+Run-and-gun action platformer as a homage to the C64/Amiga classic Turrican (Rainbow Arts, 1990). All graphics are drawn by code, music and sound effects are synthesized with the Web Audio API.
+
+- Five worlds with two large stages each (Alien Frontier, Crystal Caverns, Bio Hive, Steel Foundry, Machine Core) and five bosses: Iron Fist, Crystal Widow, Hive Mind, Titan Walker and the Overmind. Levels scroll in all directions, with climbing shafts, drops, liquids, spikes, crushers, moving platforms, checkpoints, a time limit, hidden ledges and secret tunnels.
+- Five main weapons with four power levels (Spread Shot, Laser, Rebound, Flamer, Homing), the rotating lightning beam, power lines and the gyroscope; floating blocks release power-ups, diamonds and extra lives. 20 enemy types.
+- Multi-layer parallax backgrounds, large particle explosions with shock waves and debris; tracker-style soundtrack with a track for every world and boss music.
+- Short voice announcements for extras, checkpoints, bosses and the end of a stage (Web Speech API, can be switched off).
+- Keyboard, mouse (360° aiming) and gamepad controls, fullscreen mode (F).
+- Top 10 highscore list stored in the browser; entering a name is optional.
+
+Code: `js/levels.js` (worlds, stages, level builder), `js/game.js` (player, weapons, physics, stage flow), `js/enemies.js` (enemy types), `js/bosses.js` (bosses), `js/themes.js` (parallax layers, tiles, liquids), `js/sprites.js` (suit, items, projectiles), `js/gfx.js` (drawing helpers, particles), `js/audio.js` (music, sound and voice), `js/ui.js` (screens, HUD), `js/main.js` (main loop); see `games/ironfall/README.md`.
 
 ### Sunset Highway
 
@@ -672,19 +672,6 @@ Grouse-shooting arcade game as a homage to the PC classic Moorhuhn (Witan Entert
 
 Code: `js/scenes.js` (levels, layers, props), `js/birds.js` (grouse, animals and other sprites), `js/game.js` (round, shooting, scoring, HUD), `js/draw.js` (drawing and landscape helpers), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/db.js` (database of all systems), `js/main.js` (main loop); see `games/feather-frenzy/README.md`.
 
-### Starlane Command
-
-Real-time fleet command game as a homage to SPACECOM (Flow Combine / 11 bit studios, 2014). All graphics are drawn by code, music and sound effects are synthesized with the Web Audio API; names, missions and artwork are original.
-
-- Star systems linked by starlanes: shipyards build ships, mining colonies send supply convoys to the nearest shipyard, repair docks mend damaged ships, outposts are stepping stones; every system has a garrison.
-- Three fleet types, shown as triangles with a stripe for their role: battle fleets fight other fleets, siege fleets break shields and battle stations and can raze a system for good, invasion fleets defeat the garrison and capture the system.
-- Supply builds ships and buys shields and battle stations; enemy fleets seize convoys that pass through their system; orders are final, and fleets stop only where enemy ships or a station block the lane. Pause at any time, or play at 2× or 4× speed.
-- A campaign of eight operations (take a sector, deliver supply, first contact, hold a choke point, raze enemy mines, two fronts, a fortified gauntlet, a final battle against three powers) and skirmishes against one to three computer commanders on generated maps in three sizes and three difficulty levels.
-- Tracker-style soundtrack, sound effects and short voice reports (Web Speech API, can be switched off).
-- Mouse and touch (drag to send fleets), keyboard and gamepad controls, fullscreen mode (F); progress is saved in the browser.
-
-Code: `js/game.js` (simulation), `js/ai.js` (computer commanders), `js/maps.js` (operations and map generator), `js/play.js` (tactical map, command panel, orders), `js/draw.js` (display style and widgets), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/db.js` (database of all systems), `js/main.js` (main loop); see `games/starlane-command/README.md`.
-
 ### Mossling March
 
 Puzzle game as a homage to the classic Lemmings (DMA Design / Psygnosis, 1991). Little round moss sprites with a sprout on their heads march out of a hollow log and walk straight on; give them jobs so that enough of them reach the round door. All graphics are drawn by code, music and sound effects are synthesized with the Web Audio API; names, characters and levels are original.
@@ -738,6 +725,19 @@ Slingshot physics game as a homage to the slingshot games of the early smartphon
 - Mouse, touch, keyboard and gamepad controls, fullscreen mode (F).
 
 Code: `js/physics.js` (rigid-body engine), `js/levels.js` (materials, sheep and wolves, landscapes, levels), `js/game.js` (slingshot, flight, tricks, damage, scoring), `js/sprites.js` (flock, wolves, blocks, landscapes), `js/play.js` (level screen, camera, HUD, controls), `js/draw.js` (drawing helpers and widgets), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/db.js` (database of all systems), `js/main.js` (main loop); see `games/woolly-wallop/README.md`.
+
+### Starlane Command
+
+Real-time fleet command game as a homage to SPACECOM (Flow Combine / 11 bit studios, 2014). All graphics are drawn by code, music and sound effects are synthesized with the Web Audio API; names, missions and artwork are original.
+
+- Star systems linked by starlanes: shipyards build ships, mining colonies send supply convoys to the nearest shipyard, repair docks mend damaged ships, outposts are stepping stones; every system has a garrison.
+- Three fleet types, shown as triangles with a stripe for their role: battle fleets fight other fleets, siege fleets break shields and battle stations and can raze a system for good, invasion fleets defeat the garrison and capture the system.
+- Supply builds ships and buys shields and battle stations; enemy fleets seize convoys that pass through their system; orders are final, and fleets stop only where enemy ships or a station block the lane. Pause at any time, or play at 2× or 4× speed.
+- A campaign of eight operations (take a sector, deliver supply, first contact, hold a choke point, raze enemy mines, two fronts, a fortified gauntlet, a final battle against three powers) and skirmishes against one to three computer commanders on generated maps in three sizes and three difficulty levels.
+- Tracker-style soundtrack, sound effects and short voice reports (Web Speech API, can be switched off).
+- Mouse and touch (drag to send fleets), keyboard and gamepad controls, fullscreen mode (F); progress is saved in the browser.
+
+Code: `js/game.js` (simulation), `js/ai.js` (computer commanders), `js/maps.js` (operations and map generator), `js/play.js` (tactical map, command panel, orders), `js/draw.js` (display style and widgets), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/db.js` (database of all systems), `js/main.js` (main loop); see `games/starlane-command/README.md`.
 
 ### Starhaul
 
