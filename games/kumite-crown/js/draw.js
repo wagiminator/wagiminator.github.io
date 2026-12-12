@@ -11,16 +11,20 @@
     ctx.textAlign = align;
     ctx.textBaseline = "top";
     x = Math.round(x); y = Math.round(y);
+    // never run past the edge of the screen: a line that is too long is squeezed horizontally
+    const m = 6;
+    const room = align === "left" ? U.W - m - x : align === "right" ? x - m : 2 * Math.min(x - m, U.W - m - x);
+    const mw = Math.max(8, room);
     if (outline) {
       const o = Math.max(1, Math.round(size / 10));
       ctx.fillStyle = "#120a14";
-      for (let dx = -o; dx <= o; dx += o) for (let dy = -o; dy <= o + 1; dy += o) if (dx || dy) ctx.fillText(s, x + dx, y + dy);
+      for (let dx = -o; dx <= o; dx += o) for (let dy = -o; dy <= o + 1; dy += o) if (dx || dy) ctx.fillText(s, x + dx, y + dy, mw);
     } else {
       ctx.fillStyle = "rgba(10,6,16,0.85)";
-      ctx.fillText(s, x + 1, y + 1);
+      ctx.fillText(s, x + 1, y + 1, mw);
     }
     ctx.fillStyle = color;
-    ctx.fillText(s, x, y);
+    ctx.fillText(s, x, y, mw);
   };
   D.measure = function (ctx, s, size) { ctx.font = `${size}px ${FONT()}`; return ctx.measureText(s).width; };
 

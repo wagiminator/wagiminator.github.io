@@ -354,7 +354,7 @@
   };
 
   function drawMoves(ctx, d, y) {
-    D.panel(ctx, 70, y - 10, 500, 210);
+    D.panel(ctx, 64, y - 10, 512, 210);
     D.text(ctx, d.name + " - MOVE LIST", U.W / 2, y + 4, 11, "#ffd23f", "center", true);
     const rows = [
       [d.s1.name, "DOWN, DOWN-FWD, FWD + PUNCH   (or S1)"],
@@ -365,10 +365,10 @@
       ["CANCEL", "light attack that hits -> special"],
     ];
     rows.forEach((r, i) => {
-      D.text(ctx, r[0], 90, y + 32 + i * 22, 8, "#7fd8ff", "left");
-      D.text(ctx, r[1], 230, y + 32 + i * 22, 7, "#e8e0f0", "left");
+      D.text(ctx, r[0], 84, y + 32 + i * 22, 9, "#7fd8ff", "left");
+      D.text(ctx, r[1], 214, y + 33 + i * 22, 8, "#e8e0f0", "left");
     });
-    D.text(ctx, "PRESS ESC TO RESUME", U.W / 2, y + 176, 7, "#a898c0", "center");
+    D.text(ctx, "PRESS ESC TO RESUME", U.W / 2, y + 176, 8, "#a898c0", "center");
   }
 
   /* ---------- continue / game over ---------- */
@@ -502,27 +502,32 @@
           ["SPECIAL 2", "L", "NUM 3  (B)", "RB / RT"],
           ["PAUSE", "ESC / ENTER", "", "START"],
         ];
+        // the pixel font is 1 em wide per character: 13 characters at 10 px fit every column
+        const cols = [24, 156, 306, 440];
         rows.forEach((r, i) => {
-          const y = 46 + i * 24;
-          D.text(ctx, r[0], 40, y, 8, "#7fd8ff", "left");
-          D.text(ctx, r[1], 190, y, 8, i ? "#fff" : "#ffd23f", "left");
-          D.text(ctx, r[2], 340, y, 8, i ? "#fff" : "#ffd23f", "left");
-          D.text(ctx, r[3], 490, y, 8, i ? "#fff" : "#ffd23f", "left");
+          const y = 40 + i * 22;
+          D.text(ctx, r[0], cols[0], y, 10, "#7fd8ff", "left");
+          for (let k = 1; k < 4; k++) D.text(ctx, r[k], cols[k], y, 10, i ? "#fff" : "#ffd23f", "left");
         });
-        D.text(ctx, "TOUCH: STICK ON THE LEFT, BUTTONS ON THE RIGHT.  F = FULLSCREEN  M = SOUND", U.W / 2, 276, 7, "#a898c0", "center");
-        D.text(ctx, "HOLD BACK TO BLOCK, CROUCH-BLOCK LOW ATTACKS, STAND-BLOCK JUMP ATTACKS.", U.W / 2, 292, 7, "#e8e0f0", "center");
-        D.text(ctx, "IN ONE-PLAYER MODE THE ARROWS AND Z X C V ALSO CONTROL PLAYER 1.", U.W / 2, 308, 7, "#e8e0f0", "center");
+        const notes = [
+          ["HOLD BACK TO BLOCK. CROUCH TO BLOCK LOW ATTACKS,", "#e8e0f0"],
+          ["STAND TO BLOCK JUMP ATTACKS.", "#e8e0f0"],
+          ["ONE PLAYER: ARROWS AND Z X C V ALSO WORK.", "#e8e0f0"],
+          ["TOUCH: STICK LEFT, BUTTONS RIGHT.", "#b8acd0"],
+          ["F FULLSCREEN   M SOUND", "#b8acd0"],
+        ];
+        notes.forEach((n, i) => D.text(ctx, n[0], U.W / 2, 246 + i * 18 + (i >= 2 ? 6 : 0), 9, n[1], "center"));
       } else {
         KC.ROSTER.slice((this.page - 1) * 4, this.page * 4).forEach((d, i) => {
-          const y = 46 + i * 70;
+          const y = 40 + i * 72;
           const P = KC.DATA.portraits[d.id].bust;
-          ctx.drawImage(KC.Assets.img.portraits, P.x, P.y, P.w, Math.min(P.h, 96), 30, y, 56, 56 * Math.min(P.h, 96) / 96);
-          D.text(ctx, d.name + "  (" + d.country + ")", 100, y + 4, 10, "#ffd23f", "left", true);
-          D.text(ctx, "QCF+P  " + d.s1.name, 100, y + 24, 8, "#fff", "left");
-          D.text(ctx, "QCF+K  " + d.s2.name, 100, y + 38, 8, "#fff", "left");
-          D.text(ctx, d.desc, 330, y + 24, 7, "#a898c0", "left");
+          ctx.drawImage(KC.Assets.img.portraits, P.x, P.y, P.w, Math.min(P.h, 96), 18, y, 56, 56 * Math.min(P.h, 96) / 96);
+          D.text(ctx, d.name + "  (" + d.country + ")", 86, y, 12, "#ffd23f", "left", true);
+          D.text(ctx, "QCF+P  " + d.s1.name, 86, y + 19, 10, "#fff", "left");
+          D.text(ctx, "QCF+K  " + d.s2.name, 86, y + 33, 10, "#fff", "left");
+          D.text(ctx, d.desc, 86, y + 48, 9, "#c8bce0", "left");
         });
-        D.text(ctx, "QCF = DOWN, DOWN-FORWARD, FORWARD", U.W / 2, 334, 8, "#7fd8ff", "center");
+        D.text(ctx, "QCF = DOWN, DOWN-FORWARD, FORWARD", U.W / 2, 334, 10, "#7fd8ff", "center");
       }
     },
   };
