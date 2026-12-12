@@ -58,6 +58,7 @@ apps/
   interactive-bom/      Interactive BOM (parts list and board picture for hand soldering)
   stencil/              Solder Paste Stencil (3D-printable stencil from the paste layer)
 games/
+  kumite-crown/         Kumite Crown (2D arcade fighting game)
   x-abyss/              X-Abyss (underwater shoot'em-up)
   primordia/            Primordia (vertical shoot'em-up)
   ironfall/             Ironfall (run-and-gun action platformer)
@@ -543,6 +544,19 @@ Small calculators for building the boards, in four groups (tabs); every calculat
 Code: `app.js` (no dependencies).
 
 ## Games
+
+### Kumite Crown
+
+2D arcade fighting game as a homage to the 16-bit fighting games of the early 1990s such as Street Fighter II (Capcom, 1991). Unlike the other games it uses pixel-art sprites, stage pictures, music and voice recordings stored as files; the screen is 640x360 pixels and is scaled up without smoothing.
+
+- Eight fighters with two special moves each: Tora (karate, Japan), Valka (Norse brawler, Norway), Ginga (capoeira, Brazil), Batu (wrestler, Mongolia), Mirae (pop idol and taekwondo, Korea), Frida (ice princess, Sweden), Serafina (Venetian femme fatale, Italy) and Xenth (alien, origin unknown).
+- Light and heavy punches and kicks, high, low and overhead attacks, blocking, throws, cancels into specials, hit stop, combo counter with damage scaling, knockdowns and dizzy.
+- Eight stages with parallax layers, a cheering crowd, a raster-scrolled perspective floor and weather, each with its own soundtrack.
+- Arcade mode against all other fighters and a final shadow of your own fighter, with score, bonuses, continues and highscore; versus mode for two players; CPU opponent with three difficulty levels.
+- Announcer and fighter voices, punch, kick and impact sounds.
+- Keyboard for two players, gamepad and touch controls, fullscreen mode (F), optional scanlines.
+
+Code: `js/fighters.js` (fighters, moves, stages), `js/fighter.js` (state machine, motion commands, attacks, specials, throws), `js/fight.js` (rounds, hits, projectiles, effects, camera, HUD), `js/cpu.js` (CPU opponent), `js/stage.js` (parallax and raster floor), `js/audio.js` (images, music, effects and voices), `js/ui.js` (screens), `js/main.js` (main loop and scaling); see `games/kumite-crown/README.md`.
 
 ### X-Abyss
 
