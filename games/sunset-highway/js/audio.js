@@ -1,5 +1,5 @@
-/* SUNSET HIGHWAY: synthesized radio stations, engine sound and effects (Web Audio API).
-   All tunes are original compositions in the style of late-80s arcade racing music. */
+/* SUNSET HIGHWAY: sound. Sampled radio stations (assets/music), sampled engine, effects and voices (js/sfx.js);
+   the synthesized radio tunes, engine and effects remain as the "Synth" soundtrack option and as fallback. */
 "use strict";
 
 (function (XA) {
@@ -109,14 +109,16 @@
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     A.noiseBuf = nb;
     setInterval(tick, 25);
+    decodeAll();
     if (A.pendingSong) { const s = A.pendingSong; A.pendingSong = null; A.playSong(s); }
   };
 
-  A.setMusicVol = (v) => { A.musicVol = v; Store.set("musicVol", v); if (A.musicBus) A.musicBus.gain.value = v * 0.5; };
+  A.setMusicVol = (v) => { A.musicVol = v; Store.set("musicVol", v); if (A.musicBus) A.musicBus.gain.value = v * 0.5; Mus.vol(); };
   A.setSfxVol = (v) => { A.sfxVol = v; Store.set("sfxVol", v); if (A.sfxBus) A.sfxBus.gain.value = v; };
   A.toggleMute = () => {
     A.muted = !A.muted;
     if (A.master) A.master.gain.setTargetAtTime(A.muted ? 0 : 1, A.ctx.currentTime, 0.02);
+    Mus.vol();
     return A.muted;
   };
 
@@ -330,6 +332,8 @@
     if (A.songName === name) return;
     A.songName = name;
     if (!A.ctx) { A.pendingSong = name; return; }
+    if (A.sampled && Mus.TRACKS[name]) { A.song = null; Mus.play(name); return; }
+    Mus.stop();
     const def = SONGS[name];
     if (!def) { A.song = null; return; }
     if (!def._p) def._p = prepare(def);
@@ -338,7 +342,7 @@
     A.nextTime = A.ctx.currentTime + 0.1;
     A.delay.delayTime.value = (60 / def.bpm) * 0.75;
   };
-  A.stopMusic = function () { A.song = null; A.songName = null; A.pendingSong = null; };
+  A.stopMusic = function () { A.song = null; A.songName = null; A.pendingSong = null; Mus.stop(); };
 
   /* ---------- Sound effects ---------- */
   function osc(t, type, f0, f1, dur, vol, curve) {
@@ -414,10 +418,16 @@
       const wf = ctx.createBiquadFilter(); wf.type = "bandpass"; wf.frequency.value = 800; wf.Q.value = 0.5;
       const wg = ctx.createGain(); wg.gain.value = 0; n.connect(wf); wf.connect(wg); wg.connect(A.sfxBus);
       A.eng = { out, flt, o1, o2, o3, sqg, rbg, wg, n, nodes: [o1, o2, o3, n] };
+      // sampled engine and tyre squeal: loops whose speed follows the revs
+      if (A.sampled && A.buf.engine) {
+        const loop = (key, gain) => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = A.buf[key]; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(A.sfxBus); s.start(); A.eng.nodes.push(s); return [s, g]; };
+        [A.eng.es, A.eng.eg] = loop("engine");
+        if (A.buf.squeal) [A.eng.ss, A.eng.sg] = loop("squeal");
+      }
     } else if (!on && A.eng) {
       const e = A.eng; A.eng = null;
       const t = ctx.currentTime;
-      for (const g of [e.out, e.sqg, e.rbg, e.wg]) g.gain.setTargetAtTime(0, t, 0.05);
+      for (const g of [e.out, e.sqg, e.rbg, e.wg, e.eg, e.sg]) if (g) g.gain.setTargetAtTime(0, t, 0.05);
       setTimeout(() => { for (const o of e.nodes) try { o.stop(); } catch (err) { /* already stopped */ } }, 400);
     }
   };
@@ -430,6 +440,12 @@
     e.flt.frequency.setTargetAtTime(350 + rpm * 1400 + throttle * 600, t, 0.05);
     e.out.gain.setTargetAtTime(A.muted ? 0 : 0.07 + throttle * 0.07 + rpm * 0.04, t, 0.05);
     e.sqg.gain.setTargetAtTime(squeal * 0.12, t, 0.04);
+    if (e.es) {
+      e.out.gain.setTargetAtTime(0, t, 0.05);
+      e.es.playbackRate.setTargetAtTime(0.55 + rpm * 1.05, t, 0.04);
+      e.eg.gain.setTargetAtTime(A.muted ? 0 : 0.22 + throttle * 0.2 + rpm * 0.1, t, 0.05);
+      if (e.ss) { e.sqg.gain.setTargetAtTime(0, t, 0.04); e.sg.gain.setTargetAtTime(A.muted ? 0 : squeal * 0.45, t, 0.04); }
+    }
     e.rbg.gain.setTargetAtTime(rumble * 0.35, t, 0.04);
     e.wg.gain.setTargetAtTime(wind * 0.05, t, 0.1);
   };
@@ -439,6 +455,7 @@
     const t = A.ctx.currentTime, last = A.lastSfx[name] || 0;
     if (t - last < (GAP[name] || 0.025)) return;
     A.lastSfx[name] = t;
+    if (A.sampled && playSample(name)) return;
     const f = SFX[name];
     if (f) f(t + 0.005);
   };
@@ -446,6 +463,7 @@
   A.jingle = function (name) {
     if (!A.ctx) return;
     A.stopMusic();
+    if (A.sampled && Mus.TRACKS["j_" + name]) { Mus.play("j_" + name, true); return; }
     const t = A.ctx.currentTime + 0.05;
     const seq = {
       clear: [[67, 0.12], [72, 0.12], [76, 0.12], [79, 0.36], [77, 0.12], [79, 0.6]],
@@ -457,4 +475,114 @@
     let x = t;
     for (const [m, d] of seq) { voiceLead(x, m, d * 0.95, "square"); voiceLead(x, m - 12, d * 0.95, "soft"); x += d; }
   };
+  /* ---------- Sampled soundtrack: two audio elements per track that cross-fade at the loop point ---------- */
+  const XF = 1.6; // cross-fade seconds
+  const Mus = {
+    TRACKS: { coast: 1, avenue: 1, breeze: 1, finale: 1, j_goal: 1, j_gameover: 1 },
+    cur: null,
+    old: [],
+    gain() { return A.muted ? 0 : A.musicVol * 0.9; },
+    vol() { if (Mus.cur) for (const e of Mus.cur.els) e.volume = Math.min(1, Mus.gain() * (e._v || 0)); },
+    el(name) {
+      const e = new Audio("assets/music/" + name + ".mp3");
+      e.preload = "auto"; e._v = 0;
+      return e;
+    },
+    play(name, once) {
+      Mus.stop();
+      const els = once ? [Mus.el(name)] : [Mus.el(name), Mus.el(name)];
+      Mus.cur = { name, els, act: 0, once, xf: false };
+      const e = els[0];
+      e._v = 1; e.volume = Mus.gain();
+      const p = e.play(); if (p && p.catch) p.catch(() => { A.pendingSong = A.songName; });
+    },
+    stop() {
+      if (!Mus.cur) return;
+      for (const e of Mus.cur.els) if (!e.paused) Mus.old.push(e);
+      Mus.cur = null;
+    },
+    tick(dt) {
+      for (const e of Mus.old) { e._v = Math.max(0, (e._v || 0) - dt / 0.5); e.volume = Math.min(1, Mus.gain() * e._v); if (e._v <= 0) e.pause(); }
+      Mus.old = Mus.old.filter((e) => !e.paused);
+      const c = Mus.cur;
+      if (!c || c.once) return;
+      const a = c.els[c.act], b = c.els[1 - c.act];
+      if (!a.duration || isNaN(a.duration)) return;
+      if (!c.xf && a.currentTime > a.duration - XF) {
+        c.xf = true; b.currentTime = 0; b._v = 0; b.volume = 0;
+        const p = b.play(); if (p && p.catch) p.catch(() => {});
+      }
+      if (c.xf) {
+        b._v = Math.min(1, b._v + dt / XF); a._v = Math.max(0, 1 - b._v);
+        a.volume = Math.min(1, Mus.gain() * a._v); b.volume = Math.min(1, Mus.gain() * b._v);
+        if (b._v >= 1 || a.ended) { a.pause(); c.act = 1 - c.act; c.xf = false; }
+      }
+    },
+  };
+  let lastTick = performance.now();
+  setInterval(() => { const now = performance.now(); Mus.tick(Math.min(0.5, (now - lastTick) / 1000)); lastTick = now; }, 50);
+  A.Mus = Mus;
+  A.sampled = Store.get("sampled", true);
+  A.setSampled = (on) => {
+    A.sampled = on; Store.set("sampled", on);
+    const s = A.songName; A.songName = null; A.stopMusic(); if (s) A.playSong(s);
+  };
+  // the music elements must be unlocked by a user gesture: retry a song that was refused
+  window.addEventListener("pointerdown", () => { if (A.pendingSong && A.ctx) { const s = A.pendingSong; A.pendingSong = null; A.songName = null; A.playSong(s); } });
+  window.addEventListener("keydown", () => { if (A.pendingSong && A.ctx) { const s = A.pendingSong; A.pendingSong = null; A.songName = null; A.playSong(s); } });
+
+  /* ---------- Sampled sound effects and voices (base64 in js/sfx.js, decoded once) ---------- */
+  A.buf = {};
+  // effect: [sample, playback rate, gain]
+  const SMAP = {
+    crash: ["crash", 1, 0.75], bump: ["bump", 1, 0.6], slap: ["slap", 1, 0.55], cheer: ["cheer", 1, 0.5], gull: ["gull", 1, 0.35], moo: ["moo", 1, 0.5],
+    shift: ["shift", 1, 0.45], horn: ["horn", 1, 0.45], tune: ["tune", 1, 0.35], land: ["land", 1, 0.6], boing: ["boing", 1, 0.45],
+    checkpoint: ["checkpoint", 1, 0.55], extend: ["extend", 1, 0.5], goal: ["checkpoint", 0.9, 0.6],
+  };
+  function decodeAll() {
+    const D = XA.SFXDATA;
+    if (!D || !A.ctx) return;
+    for (const k in D) {
+      try {
+        const bin = atob(D[k]), u = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        const p = A.ctx.decodeAudioData(u.buffer, (b) => { A.buf[k] = b; }, () => {});
+        if (p && p.catch) p.catch(() => {});
+      } catch (e) { /* skip this sample */ }
+    }
+  }
+  function playBuf(key, rate, gain) {
+    const b = A.buf[key];
+    if (!b) return null;
+    const ctx = A.ctx, s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = b; s.playbackRate.value = rate * (1 + (Math.random() - 0.5) * 0.04);
+    g.gain.value = gain;
+    s.connect(g); g.connect(A.sfxBus);
+    s.start();
+    return s;
+  }
+  function playSample(name) {
+    const m = SMAP[name];
+    if (!m || !A.buf[m[0]]) return false;
+    playBuf(m[0], m[1], m[2]);
+    return true;
+  }
+  const VOICE = 1.6; // voices stand out above the engine and the effects
+  A.voiceOn = Store.get("voice", true);
+  A.setVoice = (on) => { A.voiceOn = on; Store.set("voice", on); };
+  A.voice = (key) => {
+    if (!A.ctx || !A.voiceOn || A.muted || !A.buf[key]) return false;
+    if (A.voiceSrc) try { A.voiceSrc.stop(); } catch (e) { /* done */ }
+    A.voiceSrc = playBuf(key, 1, VOICE);
+    return true;
+  };
+  // what the two in the car and the announcer say (speech bubbles and events)
+  const VKEY = {
+    "HEY!": "d_hey", "ROAD HOG!": "d_hog", "BEEP BEEP!": "d_beep",
+    "OUCH!": "p_ouch", "MY HAIR!": "p_hair", "NICE ONE...": "p_nice", "WHO PUT THAT THERE?": "p_who", "EYES ON THE ROAD!": "p_eyes", "THIS IS NOT A ROAD!": "p_notroad",
+    "MY SHOES!": "p_shoes", "WOO-HOO!": "p_woohoo", "WE MADE IT!": "p_made", "WE DID IT!!": "p_did", "LET'S GO!": "p_go", "OH NO...": "p_ohno", "WHEEEE!": "p_whee",
+    "FASTER!": "p_faster", "I LOVE THIS SONG!": "p_song", "TOO FAST!": "p_toofast", "LOOK, THE SEA!": "p_sea", "HOLD ON!": "p_hold", "WHOA!": "p_whoa", "AAAAH!": "p_aah",
+    checkpoint: "a_cp", extended: "a_ext", congrats: "a_congrats", gameover: "a_over", ready: "a_ready",
+  };
+  A.line = (text) => { const k = VKEY[text]; return !!(k && A.voice(k)); };
 })(window.XA);

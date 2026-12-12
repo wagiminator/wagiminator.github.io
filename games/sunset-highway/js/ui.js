@@ -32,8 +32,17 @@
   /* ---------- Attract backdrop: a calm drive along the coast ---------- */
   const attract = {
     t: 0, pos: 0,
-    draw(ctx, dt) {
+    draw(ctx, dt, dark = 0) {
       this.t += dt || 0;
+      const pic = Gfx.pic && Gfx.pic.title;
+      if (pic) {
+        // the title picture, slowly breathing, with a little heat shimmer of the sun
+        const z = 1.03 + 0.015 * Math.sin(this.t * 0.3);
+        bg.save(); bg.translate(LW / 2, LH / 2); bg.scale(z, z); bg.drawImage(pic, -LW / 2, -LH / 2, LW, LH); bg.restore();
+        if (dark) { bg.fillStyle = `rgba(10,0,20,${dark})`; bg.fillRect(0, 0, LW, LH); }
+        blit(ctx);
+        return;
+      }
       const g = bg, horizon = LH / 2 + 10;
       Gfx.drawSky(g, "coast", 1, horizon, this.t * 30, this.t);
       // simple endless road with a gentle curve
@@ -74,6 +83,12 @@
   }
 
   function drawLogo(ctx, t, y) {
+    const L = Gfx.bmp && Gfx.bmp.logo;
+    if (L) {
+      const w = 700 * (1 + 0.01 * Math.sin(t * 2)), h = w * L.height / L.width;
+      ctx.imageSmoothingEnabled = false; ctx.drawImage(L, W / 2 - w / 2, y + 40 - h / 2, w, h); ctx.imageSmoothingEnabled = true;
+      return;
+    }
     ctx.save();
     ctx.font = `64px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillStyle = "#3a0a4a"; ctx.fillText("SUNSET", W / 2 + 6, y + 6); ctx.fillText("HIGHWAY", W / 2 + 6, y + 86);
@@ -118,8 +133,9 @@
     input() { if (I.pressed.size || I.mouse.moved || I.pad.pressed.size || I.pad.dir.size) this.idle = 0; menuInput(this.menu); },
     update(dt) { this.t += dt; this.idle += dt; if (this.idle > 30) setState("highscores", { attract: true }); },
     draw(ctx) {
-      attract.draw(ctx, 1 / 60);
-      drawLogo(ctx, this.t, 150);
+      attract.draw(ctx, 1 / 60, 0.15);
+      { const gr = ctx.createLinearGradient(0, 380, 0, 640); gr.addColorStop(0, "rgba(20,0,30,0)"); gr.addColorStop(0.3, "rgba(20,0,30,0.55)"); gr.addColorStop(1, "rgba(20,0,30,0.55)"); ctx.fillStyle = gr; ctx.fillRect(W / 2 - 300, 380, 600, 260); }
+      drawLogo(ctx, this.t, 120);
       menuDraw(ctx, this.menu, this.t);
       txt(ctx, "An homage to the 1986 arcade classic Out Run. All graphics, music and code are original.", W / 2, H - 30, 18, "#ffd0f0", "center", BODY);
       txt(ctx, "CC-BY-SA 3.0 wagiminator.github.io", W - 14, H - 10, 13, "#ffd0f0", "right", BODY);
@@ -133,17 +149,20 @@
     menu: makeMenu([
       { label: () => "MUSIC " + pct(A.musicVol), adjust: (d, wrap) => { let v = Math.round((A.musicVol + d * 0.1) * 10) / 10; if (wrap && v > 1) v = 0; A.setMusicVol(U.clamp(v, 0, 1)); A.sfx("menuMove"); } },
       { label: () => "SOUND " + pct(A.sfxVol), adjust: (d, wrap) => { let v = Math.round((A.sfxVol + d * 0.1) * 10) / 10; if (wrap && v > 1) v = 0; A.setSfxVol(U.clamp(v, 0, 1)); A.sfx("beep"); } },
+      { label: () => "VOICES " + (A.voiceOn ? "ON" : "OFF"), adjust: () => { A.setVoice(!A.voiceOn); A.sfx("menuMove"); } },
       { label: () => "GEARBOX " + (XA.Main.autoGear ? "AUTO" : "MANUAL"), adjust: () => { XA.Main.autoGear = !XA.Main.autoGear; Store.set("autoGear", XA.Main.autoGear); A.sfx("shift"); } },
+      { label: () => "SOUNDTRACK " + (A.sampled ? "SAMPLED" : "SYNTH"), adjust: () => { A.setSampled(!A.sampled); A.sfx("menuMove"); } },
+      { label: () => "SCANLINES " + (XA.Main.scanlines ? "ON" : "OFF"), adjust: () => { XA.Main.scanlines = !XA.Main.scanlines; Store.set("scanlines", XA.Main.scanlines); A.sfx("menuMove"); } },
       { label: () => "FULLSCREEN " + (document.fullscreenElement ? "ON" : "OFF"), action: () => XA.Main.toggleFullscreen() },
       { label: "BACK", action: () => States.options.leave() },
-    ], W / 2, 250, 640),
+    ], W / 2, 196, 640, 42, 8),
     enter(back) { this.t = 0; this.back = back || "title"; this.menu.sel = 0; },
     leave() { if (this.back === "race") setState("race", { resume: true }); else setState(this.back); },
     input() { if (I.hit("back")) { A.sfx("menuBack"); this.leave(); return; } menuInput(this.menu); },
     update(dt) { this.t += dt; },
     draw(ctx) {
-      if (this.back === "race") { States.race.drawScene(ctx); ctx.fillStyle = "rgba(20,0,30,0.75)"; ctx.fillRect(0, 0, W, H); } else attract.draw(ctx, 1 / 60);
-      txt(ctx, "OPTIONS", W / 2, 160, 36, "#ffe060");
+      if (this.back === "race") { States.race.drawScene(ctx); ctx.fillStyle = "rgba(20,0,30,0.75)"; ctx.fillRect(0, 0, W, H); } else attract.draw(ctx, 1 / 60, 0.45);
+      txt(ctx, "OPTIONS", W / 2, 140, 36, "#ffe060");
       menuDraw(ctx, this.menu, this.t);
       txt(ctx, "◄ ► to change · F fullscreen · M mute", W / 2, H - 50, 22, "#ffd0f0", "center", BODY);
     },
@@ -156,7 +175,7 @@
     input() { if (I.hit("back") || I.hit("confirm") || I.mouse.clicked) { A.sfx("menuBack"); setState("title"); } },
     update(dt) { this.t += dt; },
     draw(ctx) {
-      attract.draw(ctx, 1 / 60);
+      attract.draw(ctx, 1 / 60, 0.45);
       txt(ctx, "CONTROLS", W / 2, 70, 34, "#ffe060");
       const cols = [
         ["KEYBOARD", [["Steer", "← → / A D"], ["Accelerate", "↑ / W / Space"], ["Brake", "↓ / S / K"], ["Gear low/high", "Shift / X / G"], ["Radio", "R"], ["Pause", "P / Esc"], ["Fullscreen · Mute", "F · M"]]],
@@ -184,7 +203,7 @@
     input() { if (this.t > 0.4 && (I.hit("back") || I.hit("confirm") || I.mouse.clicked || (this.attract && (I.pressed.size || I.pad.pressed.size)))) { A.sfx("menuBack"); setState("title"); } },
     update(dt) { this.t += dt; if (this.attract && this.t > 12) setState("title"); },
     draw(ctx) {
-      attract.draw(ctx, 1 / 60);
+      attract.draw(ctx, 1 / 60, 0.45);
       txt(ctx, "BEST DRIVERS", W / 2, 70, 34, "#ffe060");
       panel(ctx, W / 2 - 400, 110, 800, 540, 0.78);
       txt(ctx, "RANK", W / 2 - 340, 140, 14, "#80f0ff", "left"); txt(ctx, "NAME", W / 2 - 220, 140, 14, "#80f0ff", "left");
@@ -209,13 +228,15 @@
       const n = A.STATIONS.length;
       if (I.hit("left")) { this.sel = (this.sel + n - 1) % n; this.knob -= 1; this.play(); }
       if (I.hit("right")) { this.sel = (this.sel + 1) % n; this.knob += 1; this.play(); }
-      for (let i = 0; i < n; i++) if (I.mouse.clicked && inRect(I.mouse, 290 + i * 240, 300, 220, 120)) { if (this.sel === i) { this.go(); return; } this.knob += i - this.sel; this.sel = i; this.play(); return; }
+      for (let i = 0; i < n; i++) if (I.mouse.clicked && (Gfx.pic && Gfx.pic.radio ? inRect(I.mouse, 270 + i * 250, 96, 240, 110) : inRect(I.mouse, 290 + i * 240, 300, 220, 120))) { if (this.sel === i) { this.go(); return; } this.knob += i - this.sel; this.sel = i; this.play(); return; }
       if (I.hit("confirm") || I.hit("accel")) this.go();
       if (I.hit("back")) setState("title");
     },
     go() { A.sfx("menuOk"); XA.G.newRace(); setState("race", {}); },
     update(dt) { this.t += dt; },
     draw(ctx) {
+      const pic = Gfx.pic && Gfx.pic.radio;
+      if (pic) { this.drawDash(ctx, pic); return; }
       // dashboard view
       const g = bg;
       Gfx.drawSky(g, "beach", 0, LH / 2 + 10, this.t * 10, this.t);
@@ -245,6 +266,32 @@
       ctx.fillStyle = "#ffffff"; ctx.fillRect(kx + 240, ky + 36, 60, 42);
       txt(ctx, "◄ ► choose · Accelerate / Enter / click again to start", W / 2, H - 40, 22, "#ffd0f0", "center", BODY);
     },
+  };
+
+  // The radio in the dashboard picture: the stations above, the LCD of the radio shows the one that plays
+  States.radio.drawDash = function (ctx, pic) {
+    bg.drawImage(pic, 0, 0, LW, LH); blit(ctx);
+    const X = 548, Y = 540, WL = 328, HL = 52, sel = this.sel, [key, name] = A.STATIONS[sel];
+    ctx.save(); ctx.beginPath(); ctx.rect(X, Y, WL, HL); ctx.clip();
+    ctx.fillStyle = "rgba(10,40,10,0.6)"; ctx.fillRect(X, Y, WL, HL);
+    txt(ctx, `FM ${(88.5 + sel * 7.2).toFixed(1)}`, X + 10, Y + 16, 12, "#80ff90", "left", FONT, false);
+    txt(ctx, name.toUpperCase(), X + 10, Y + 38, 11, "#c8ffd0", "left", FONT, false);
+    for (let b = 0; b < 10; b++) { const h = 4 + Math.abs(Math.sin(this.t * 8 + b * 1.3)) * 30; ctx.fillStyle = "rgba(96,255,128,0.85)"; ctx.fillRect(X + WL - 118 + b * 11, Y + HL - 6 - h, 8, h); }
+    ctx.restore();
+    // station cards in the sky
+    panel(ctx, 250, 40, 780, 190, 0.82);
+    txt(ctx, "SELECT MUSIC", W / 2, 72, 18, "#ffe060");
+    A.STATIONS.forEach(([k, n], i) => {
+      const x = 270 + i * 250, s = i === sel;
+      ctx.fillStyle = s ? "rgba(30,90,40,0.95)" : "rgba(20,20,30,0.9)"; ctx.fillRect(x, 96, 240, 110);
+      ctx.strokeStyle = s ? "#60ff80" : "#4a4a5a"; ctx.lineWidth = 3; ctx.strokeRect(x, 96, 240, 110);
+      txt(ctx, `FM ${(88.5 + i * 7.2).toFixed(1)}`, x + 120, 128, 14, s ? "#80ff90" : "#7a8a7a", "center", FONT, false);
+      txt(ctx, n.toUpperCase(), x + 120, 170, 11, s ? "#ffffff" : "#9a9aaa", "center", FONT, false);
+    });
+    // the tuning knob turns with the choice
+    const kx = 704, ky = 648, a = this.knob * 0.8 + Math.sin(this.t * 2) * 0.05;
+    ctx.strokeStyle = "#202028"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(kx + Math.cos(a - Math.PI / 2) * 16, ky + Math.sin(a - Math.PI / 2) * 16); ctx.stroke();
+    txt(ctx, "◄ ► choose · Accelerate / Enter / click again to start", W / 2, 260, 20, "#ffffff", "center", BODY);
   };
 
   /* ---------- Race ---------- */
@@ -359,7 +406,7 @@
   }
   States.gameover = {
     t: 0,
-    enter() { this.t = 0; A.engineOn(false); A.jingle("gameover"); XA.Main.setCursor(true); },
+    enter() { this.t = 0; A.engineOn(false); A.jingle("gameover"); setTimeout(() => A.line("gameover"), 600); XA.Main.setCursor(true); },
     input() { if (this.t > 1.5 && (I.hit("confirm") || I.mouse.clicked || I.hit("back"))) afterGame(R.row + 1); },
     update(dt) { this.t += dt; if (this.t > 9) afterGame(R.row + 1); },
     draw(ctx) {
@@ -383,7 +430,7 @@
   States.goal = {
     t: 0, bonus: 0, counted: 0,
     enter() {
-      this.t = 0; A.engineOn(false); A.jingle("goal"); setTimeout(() => { if (XA.Main.state === "goal") A.playSong("finale"); }, 2500);
+      this.t = 0; A.engineOn(false); A.jingle("goal"); setTimeout(() => A.line("congrats"), 400); setTimeout(() => { if (XA.Main.state === "goal") A.playSong("finale"); }, 2500);
       this.col = R.col; this.node = R.NODES[4][R.col];
       this.bonus = R.cheated ? 0 : Math.floor(R.time) * 20000 + 100000; this.counted = 0;
       this.confetti = [];
@@ -420,7 +467,8 @@
   };
 
   // little cartoon finales, drawn in the low resolution buffer
-  function scene(g, k, t) {
+  function scene(g, k, t) { R.scene = k; scene0(g, k, t); R.scene = undefined; }
+  function scene0(g, k, t) {
     const P = R.drawPerson, cx = LW / 2, cy = LH - 30;
     const car = (x, y) => { g.save(); g.translate(x - cx, y - cy); R.drawCar(g, cx, cy, 0, 0, false); g.restore(); };
     if (k === 0) {
@@ -511,7 +559,7 @@
     },
     update(dt) { this.t += dt; },
     draw(ctx) {
-      attract.draw(ctx, 1 / 60);
+      attract.draw(ctx, 1 / 60, 0.45);
       ctx.fillStyle = "rgba(20,0,30,0.72)"; ctx.fillRect(0, 0, W, H);
       txt(ctx, "NEW HIGHSCORE", W / 2, 70, 36, "#ffe060");
       txt(ctx, `Rank ${this.rank + 1} with ${U.fmt(Math.floor(R.score))} points`, W / 2, 130, 28, "#ffffff", "center", BODY);

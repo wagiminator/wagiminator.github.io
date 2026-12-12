@@ -11,7 +11,7 @@
   const ctx = canvas.getContext("2d");
   const view = { scale: 1, ox: 0, oy: 0, dpr: 1 };
 
-  const Main = (XA.Main = { state: "boot", autoGear: Store.get("autoGear", true) });
+  const Main = (XA.Main = { state: "boot", autoGear: Store.get("autoGear", true), scanlines: Store.get("scanlines", true) });
   let cur = States.boot;
 
   function setState(name, arg) {
@@ -93,8 +93,22 @@
   }
 
   /* ---------- Loop ---------- */
-  const STEP = 1 / 60;
-  let last = performance.now(), acc = 0;
+  // The simulation runs in fixed steps of one display frame: 1/60 s on 60 Hz screens, 1/120 or 1/144 s on faster ones,
+  // so that every frame shows exactly one step and the motion stays even. XA.stepK = step / (1/60).
+  const BASE = 1 / 60;
+  let STEP = BASE, last = performance.now(), acc = 0;
+  XA.stepK = 1;
+  const dts = [];
+  function measureRate(dt) {
+    if (dt <= 0 || dt > 0.1) return;
+    dts.push(dt);
+    if (dts.length < 120) return;
+    const s = dts.slice().sort((a, b) => a - b), med = s[s.length >> 1];
+    dts.length = 0;
+    const hz = 1 / med;
+    const want = hz > 75 ? 1 / Math.min(240, Math.round(hz)) : BASE;
+    if (Math.abs(want - STEP) > 1e-5) { STEP = want; XA.stepK = STEP / BASE; }
+  }
 
   function render() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -104,6 +118,26 @@
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
     cur.draw(ctx);
+    ctx.restore();
+    if (Main.scanlines) drawScanlines();
+  }
+
+  /* ---------- Scanlines like on an arcade monitor: a thin dark line at the bottom of every pixel row of the 640 x 360 picture ---------- */
+  let scanPat = null, scanP = 0;
+  function drawScanlines() {
+    const p = Math.max(2, Math.round(2 * view.scale));
+    if (p !== scanP) {
+      scanP = p;
+      const c = document.createElement("canvas"); c.width = 4; c.height = p;
+      const g = c.getContext("2d"), d = Math.max(1, Math.floor(p / 3));
+      g.fillStyle = "rgba(0,0,0,0.22)"; g.fillRect(0, p - d, 4, d);
+      scanPat = ctx.createPattern(c, "repeat");
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.translate(Math.round(view.ox), Math.round(view.oy));
+    ctx.fillStyle = scanPat;
+    ctx.fillRect(0, 0, Math.round(W * view.scale), Math.round(H * view.scale));
     ctx.restore();
   }
 
@@ -118,10 +152,15 @@
     checkSecret();
     globalKeys();
     if (cur.input) cur.input(dt);
+    measureRate(dt);
     acc += dt;
+    // absorb the jitter of the frame timer: close to a whole number of steps counts as exactly that many
+    const k = Math.round(acc / STEP);
+    if (k >= 1 && Math.abs(acc - k * STEP) < STEP * 0.3) acc = k * STEP;
     let n = 0;
-    while (acc >= STEP && n < 6) { if (cur.update) cur.update(STEP); acc -= STEP; n++; }
-    if (n === 6) acc = 0;
+    const maxN = Math.ceil(0.1 / STEP);
+    while (acc >= STEP - 1e-9 && n < maxN) { if (cur.update) cur.update(STEP); acc -= STEP; n++; }
+    if (n === maxN) acc = 0;
     render();
     I.endFrame();
   }
@@ -133,9 +172,21 @@
   };
 
   function start() {
-    Gfx.init();
-    setState("boot");
-    requestAnimationFrame(frame);
+    const As = XA.Assets;
+    let loading = true;
+    // loading bar while the bitmaps arrive
+    const bar = () => {
+      if (!loading) return;
+      requestAnimationFrame(bar);
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
+      const f = As && As.total ? As.done / As.total : 0;
+      ctx.fillStyle = "#2a1030"; ctx.fillRect(W / 2 - 200, H / 2 - 6, 400, 12);
+      ctx.fillStyle = "#ff5ab0"; ctx.fillRect(W / 2 - 200, H / 2 - 6, 400 * f, 12);
+      ctx.font = "16px 'Press Start 2P', monospace"; ctx.textAlign = "center"; ctx.fillStyle = "#ffe0f0"; ctx.fillText("LOADING", W / 2, H / 2 - 30);
+    };
+    const go = () => { loading = false; Gfx.init(); setState("boot"); requestAnimationFrame(frame); };
+    if (As) { bar(); As.load().then(go, go); } else go();
   }
   if (document.fonts && document.fonts.load) {
     Promise.race([

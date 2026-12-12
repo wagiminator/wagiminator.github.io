@@ -63,8 +63,8 @@ games/
   kumite-crown/         Kumite Crown (2D arcade fighting game)
   x-abyss/              X-Abyss (underwater shoot'em-up; not listed on the start page any more)
   primordia/            Primordia (vertical shoot'em-up; not listed on the start page any more)
+  sunset-highway/       Sunset Highway (arcade road racer with pixel art)
   ironfall/             Ironfall (run-and-gun action platformer)
-  sunset-highway/       Sunset Highway (arcade road racer)
   dreamhop/             DREAMHOP (jump-and-run)
   deep-diner/           Deep Diner (eat-and-grow game)
   bubble-puff/          Bubble Puff (bubble-blowing platformer)
@@ -612,6 +612,19 @@ Vertical shoot'em-up as a homage to the Amiga classic Xenon 2 (The Bitmap Brothe
 
 Code: `js/world.js` (stages, ship, add-ons, enemies, obstacles, bosses), `js/deep.js` (later ages: stages, enemies and bosses), `js/gfx.js` (sprites, parallax layers, particles), `js/deepgfx.js` (later ages graphics), `js/audio.js` (music and sound), `js/ui.js` (screens, trading post, HUD), `js/main.js` (main loop); see `games/primordia/README.md`.
 
+### Sunset Highway
+
+Pseudo-3D arcade road racer as a homage to the 1986 arcade classic Out Run. The road is drawn by code; the convertible, the traffic, the roadside scenery, the landscape panoramas and the pictures are pixel art in the style of the mid-80s arcade racers, with a sampled radio soundtrack, sampled engine and effects and voices.
+
+- Five rows of stages with a fork at the end of each: keep left or right to choose the next landscape. 15 stages in ten landscapes at day, sunset or night, and five different goals with their own little ending.
+- Curves, hills, traffic, checkpoints with extended time, a time limit and a route map; the cars turn with the road and show their flanks, the convertible leans into the steering.
+- Two gears with automatic or manual gearbox; three sampled radio stations to choose from at the dashboard (the synthesized tunes remain as an option), an engine sound that follows the revs.
+- A driver and a passenger who comment on the drive (spoken and in speech bubbles) and get thrown out of the car in a crash; an announcer for start, checkpoints, goal and game over.
+- Options for music, sound, voices, soundtrack, gearbox and scanlines; keyboard, mouse and gamepad controls (analog steering and triggers), fullscreen mode (F).
+- Top 10 highscore list stored in the browser; entering a name is optional.
+
+Code: `js/race.js` (route, track, pseudo-3D renderer, physics, traffic, the car and its passengers), `js/gfx.js` (sprites, landscapes, sky), `js/assets.js` (bitmaps and loader), `js/audio.js` and `js/sfx.js` (radio, engine, effects and voices), `js/ui.js` (screens, HUD, route map, goal scenes), `js/main.js` (loading, main loop, scanlines); images in `assets/spr` and `assets/bg`, music in `assets/music`; see `games/sunset-highway/README.md`.
+
 ### Ironfall
 
 Run-and-gun action platformer as a homage to the C64/Amiga classic Turrican (Rainbow Arts, 1990). All graphics are drawn by code, music and sound effects are synthesized with the Web Audio API.
@@ -624,19 +637,6 @@ Run-and-gun action platformer as a homage to the C64/Amiga classic Turrican (Rai
 - Top 10 highscore list stored in the browser; entering a name is optional.
 
 Code: `js/levels.js` (worlds, stages, level builder), `js/game.js` (player, weapons, physics, stage flow), `js/enemies.js` (enemy types), `js/bosses.js` (bosses), `js/themes.js` (parallax layers, tiles, liquids), `js/sprites.js` (suit, items, projectiles), `js/gfx.js` (drawing helpers, particles), `js/audio.js` (music, sound and voice), `js/ui.js` (screens, HUD), `js/main.js` (main loop); see `games/ironfall/README.md`.
-
-### Sunset Highway
-
-Pseudo-3D arcade road racer as a homage to the 1986 arcade classic Out Run. All graphics are drawn by code, music and sound effects are synthesized with the Web Audio API.
-
-- Five rows of stages with a fork at the end of each: keep left or right to choose the next landscape. 15 stages in ten landscapes at day, sunset or night, and five different goals with their own little ending.
-- Curves, hills, traffic, checkpoints with extended time, a time limit and a route map.
-- Two gears with automatic or manual gearbox; three radio stations to choose from.
-- A driver and a passenger who comment on the drive and get thrown out of the car in a crash.
-- Keyboard, mouse and gamepad controls (analog steering and triggers), fullscreen mode (F).
-- Top 10 highscore list stored in the browser; entering a name is optional.
-
-Code: `js/race.js` (route, track, pseudo-3D renderer, physics, traffic), `js/gfx.js` (sprites, landscapes, sky), `js/audio.js` (radio, engine and sound effects), `js/ui.js` (screens, HUD, route map, goal scenes), `js/main.js` (main loop); see `games/sunset-highway/README.md`.
 
 ### DREAMHOP
 
