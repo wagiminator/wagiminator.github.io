@@ -707,8 +707,9 @@
         const c = document.createElement("canvas"); c.width = tex.width; c.height = H;
         const g = c.getContext("2d");
         for (let y = 0; y < H; y += tex.height) g.drawImage(tex, 0, y);
-        const gr = g.createLinearGradient(0, down ? 0 : H, 0, down ? H * 0.55 : H * 0.45);
-        gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(0.3, "rgba(0,0,0,0.25)"); gr.addColorStop(1, "rgba(0,0,0,0.62)");
+        // darker towards the screen edge; fixed to the screen, so that the rock never slides up or down
+        const gr = down ? g.createLinearGradient(0, H * 0.62, 0, H) : g.createLinearGradient(0, H * 0.38, 0, 0);
+        gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(0.35, "rgba(0,0,0,0.25)"); gr.addColorStop(1, "rgba(0,0,0,0.6)");
         g.fillStyle = gr; g.fillRect(0, 0, c.width, H);
         return ctx.createPattern(c, "repeat-x");
       };
@@ -727,8 +728,8 @@
       ctx.lineTo(W + 12, fl ? H + 10 : -10); ctx.closePath();
       if (th._pat) {
         // bitmap rock: the texture moves with the terrain; the darkening starts at the highest point of the edge
-        const pt = fl ? th._pat : th._patC, ty = fl ? Math.round(extreme) : Math.round(extreme) - H;
-        pt.setTransform && window.DOMMatrix && pt.setTransform(new DOMMatrix().translateSelf(-Math.round(camX % 256), ty));
+        const pt = fl ? th._pat : th._patC;
+        pt.setTransform && window.DOMMatrix && pt.setTransform(new DOMMatrix().translateSelf(-Math.round(camX % 256), 0));
         ctx.imageSmoothingEnabled = false; ctx.fillStyle = pt; ctx.fill(); ctx.imageSmoothingEnabled = true;
       } else {
         const gr = ctx.createLinearGradient(0, extreme, 0, fl ? H : 0);
@@ -863,6 +864,16 @@
     Fx.flash = Math.max(0, Fx.flash - dt * 1.6);
   };
 
+  const bubbles = [];
+  function bubble(r) {
+    if (bubbles[r]) return bubbles[r];
+    const c = document.createElement("canvas"); c.width = c.height = 2 * r + 2;
+    const g = c.getContext("2d");
+    g.strokeStyle = "rgba(220,250,255,0.9)"; g.lineWidth = 1;
+    g.beginPath(); g.arc(r + 1, r + 1, r, 0, TAU); g.stroke();
+    g.fillStyle = "rgba(255,255,255,0.6)"; g.fillRect(r + 1 - r * 0.4, r + 1 - r * 0.5, 1.2, 1.2);
+    return (bubbles[r] = c);
+  }
   Fx.draw = function (ctx) {
     const L = Fx.list;
     // normal blended particles
@@ -880,10 +891,10 @@
         ctx.fillStyle = `rgba(255,${120 + 100 * f | 0},40,${f})`; ctx.fillRect(-p.s * 0.6, -p.s * 0.3, p.s * 1.2, p.s * 0.6);
         ctx.restore();
       } else if (p.k === "bubble") {
+        // pre-drawn bubble per radius instead of a stroked path per bubble
         ctx.globalAlpha = Math.min(1, f * 2) * 0.7;
-        ctx.strokeStyle = "rgba(220,250,255,0.9)"; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.stroke();
-        ctx.fillStyle = "rgba(255,255,255,0.6)"; ctx.fillRect(p.x - p.r * 0.4, p.y - p.r * 0.5, 1.2, 1.2);
+        const r = Math.max(1, Math.min(8, Math.round(p.r))), b = bubble(r);
+        ctx.drawImage(b, p.x - r - 1, p.y - r - 1);
       } else if (p.k === "text") {
         ctx.globalAlpha = Math.min(1, f * 2);
         ctx.font = `700 ${p.size}px Orbitron, Arial, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";

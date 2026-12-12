@@ -190,7 +190,8 @@
     if (p.y < cy + 16) { p.y = cy + 16; p.vy = 120; terrainHit(p.x, cy); }
     obstaclePush(p);
     p.hist.unshift(p.x, p.y);
-    if (p.hist.length > 120) p.hist.length = 120;
+    const hmax = 2 * Math.round(60 / (XA.stepK || 1));
+    if (p.hist.length > hmax) p.hist.length = hmax;
     if (!p.entering && !p.exiting && G.phase !== "clear") firePlayer(dt);
   }
   /* ---------- Fixed obstacles (deep zone): indestructible, block shots and the ship ---------- */
@@ -390,7 +391,7 @@
         case 0: tx = third ? p.x + G.shipHalf() + 24 : p.x - 4; ty = third ? p.y : p.y + s * 50; break;
         case 1: tx = p.x + G.shipHalf() + 10 + (third ? 30 : 0); ty = third ? p.y : p.y + s * 28; break;
         case 2: { const a = G.t * 3.4 + (i * TAU) / n; tx = p.x + Math.cos(a) * 60; ty = p.y + Math.sin(a) * 60; dir = a; break; }
-        case 3: { const k = Math.min(p.hist.length - 2, (i + 1) * 28); tx = p.hist[k] !== undefined ? p.hist[k] : p.x; ty = p.hist[k + 1] !== undefined ? p.hist[k + 1] : p.y; break; }
+        case 3: { const k = Math.min(p.hist.length - 2, 2 * Math.round(((i + 1) * 14) / (XA.stepK || 1))); tx = p.hist[k] !== undefined ? p.hist[k] : p.x; ty = p.hist[k + 1] !== undefined ? p.hist[k + 1] : p.y; break; }
         case 4: tx = p.x - G.shipHalf() - 12 - (third ? 30 : 0); ty = third ? p.y : p.y + s * 32; dir = Math.PI; break;
         default: { const q = r.podPos[i] || { x: 0, y: 0 }; tx = p.x + q.x; ty = p.y + q.y; dir = q.x < -30 ? Math.PI : 0; break; }
       }
@@ -537,7 +538,7 @@
         if (e.fireT <= 0) { e.fireT = 1.8 / G.bmul(); if (canShoot(e)) { const a = aim(e); for (let k = -2; k <= 2; k++) eshot(e.x - 56, e.y + 4, a + k * 0.13, 240 * G.bmul()); A.sfx("eshot2"); } }
         e.torpT -= dt;
         if (e.torpT <= 0) { e.torpT = 3; if (canShoot(e)) spawn("torp", { x: e.x - 40, y: e.y + 16 }); }
-        if (Math.random() < 0.3) Fx.bubbles(e.x + 70, e.y, 1, 6);
+        if (U.chance(0.3)) Fx.bubbles(e.x + 70, e.y, 1, 6);
       },
     },
     torp: {
@@ -550,7 +551,7 @@
         e.vx = Math.cos(cur) * ns; e.vy = Math.sin(cur) * ns;
         e.x += e.vx * dt; e.y += e.vy * dt;
         e.ang = cur - Math.PI;
-        if (Math.random() < 0.7) Fx.bubbles(e.x - Math.cos(cur) * 16, e.y - Math.sin(cur) * 16, 1, 2);
+        if (U.chance(0.7)) Fx.bubbles(e.x - Math.cos(cur) * 16, e.y - Math.sin(cur) * 16, 1, 2);
         if (e.y > G.floorAt(e.x) || e.y < G.ceilAt(e.x)) killEnemy(e, false);
       },
     },
@@ -610,7 +611,7 @@
         e.x -= G.scroll * dt; e.y = G.floorAt(e.x);
         const c = (e.t + e.cycle) % 3.4, prev = e.state;
         e.state = c < 1.2 ? "idle" : c < 2.1 ? "warn" : "erupt";
-        if (e.state === "warn" && Math.random() < 0.5) Fx.glow(e.x + U.rand(-10, 10), e.y - 4, 6, 12, "255,120,40", 0.4, { vy: -60 });
+        if (e.state === "warn" && U.chance(0.5)) Fx.glow(e.x + U.rand(-10, 10), e.y - 4, 6, 12, "255,120,40", 0.4, { vy: -60 });
         if (e.state === "erupt") {
           if (prev !== "erupt" && e.x < W) A.sfx("erupt");
           for (let i = 0; i < 3; i++) Fx.glow(e.x + U.rand(-12, 12), e.y - 10, U.rand(10, 22), U.rand(26, 40), U.pick(["255,200,90", "255,130,40", "255,80,20"]), U.rand(0.4, 0.7), { vy: -U.rand(450, 650), vx: U.rand(-40, 40), drag: 1.2, hot: Math.random() < 0.3 });
@@ -934,7 +935,7 @@
         b.x += Math.cos(b.head) * spd * dt; b.y += Math.sin(b.head) * spd * dt;
         b.hist.unshift({ x: b.x, y: b.y });
         if (b.hist.length > b.segN * b.sp + 4) b.hist.length = b.segN * b.sp + 4;
-        if (Math.random() < 0.5) { const s = U.pick(b.segs()); Fx.glow(s.x + U.rand(-10, 10), s.y + U.rand(-10, 10), 4, 10, "255,140,40", 0.6, { vy: -40 }); }
+        if (U.chance(0.5)) { const s = U.pick(b.segs()); Fx.glow(s.x + U.rand(-10, 10), s.y + U.rand(-10, 10), 4, 10, "255,140,40", 0.6, { vy: -40 }); }
         if (b.t > 3) b.entered = true;
         if (b.dying || !b.entered) return;
         if (b.atk < 0) { b.cool -= dt; if (b.cool <= 0) { b.atk = b.step++ % (P2 ? 3 : 2); b.atkT = 0; b.n = 0; b.nt = 0; } return; }
@@ -1008,7 +1009,7 @@
             bm.a += U.clamp(U.angDiff(Math.atan2(G.player.y - c.y, G.player.x - c.x), bm.a), -0.5 * dt, 0.5 * dt);
             const p = G.player, dx = p.x - c.x, dy = p.y - c.y, along = dx * Math.cos(bm.a) + dy * Math.sin(bm.a), perp = Math.abs(-dx * Math.sin(bm.a) + dy * Math.cos(bm.a));
             if (along > 0 && perp < 20) G.hurt(30);
-            if (Math.random() < 0.6) { const d = U.rand(60, 1200); Fx.glow(c.x + Math.cos(bm.a) * d, c.y + Math.sin(bm.a) * d, 8, 20, "255,120,255", 0.3); }
+            if (U.chance(0.6)) { const d = U.rand(60, 1200); Fx.glow(c.x + Math.cos(bm.a) * d, c.y + Math.sin(bm.a) * d, 8, 20, "255,120,255", 0.3); }
           }
           if (b.atkT > (P2 ? 3.0 : 2.4)) { b.beam = null; endAtk(b, 1.2); }
         } else if (b.atk === 3) {
@@ -1387,7 +1388,7 @@
         const sp = Math.min(760, Math.hypot(b.vx, b.vy) + 900 * dt);
         b.vx = Math.cos(cur) * sp; b.vy = Math.sin(cur) * sp;
         b.x += b.vx * dt; b.y += b.vy * dt;
-        if (Math.random() < 0.7) Fx.add({ k: "smoke", x: b.x - b.vx * 0.02, y: b.y - b.vy * 0.02, vx: 0, vy: -10, size: 3, size2: 9, life: 0.5 });
+        if (U.chance(0.7)) Fx.add({ k: "smoke", x: b.x - b.vx * 0.02, y: b.y - b.vy * 0.02, vx: 0, vy: -10, size: 3, size2: 9, life: 0.5 });
       } else {
         if (b.g) b.vy += b.g * dt;
         b.x += b.vx * dt; b.y += b.vy * dt;
@@ -1558,7 +1559,7 @@
     Gfx.glowAt(ctx, "160,220,255", p.x + 30, p.y, 70, 0.08);
     ctx.globalCompositeOperation = "source-over";
     Gfx.draw(ctx, "ship", p.x, p.y, p.tilt, 1, p.hitFl > 0, alpha);
-    if (Math.random() < 0.4) Fx.bubbles(ex - 4, p.y, 1, 3);
+    if (U.chance(0.4)) Fx.bubbles(ex - 4, p.y, 1, 3);
     if (r.shield && (p.shield > 0 || p.shieldFl > 0)) {
       const a = 0.12 + p.shieldFl * 1.6;
       ctx.globalCompositeOperation = "lighter";

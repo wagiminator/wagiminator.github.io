@@ -24,7 +24,8 @@
   function resize() {
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cw = window.innerWidth, ch = window.innerHeight;
-    dpr = Math.min(dpr, 2560 / Math.max(1, cw));
+    // pixel art does not need more than 1920 device pixels across (3 per Amiga pixel); fewer pixels to fill keep the frame rate up
+    dpr = Math.min(dpr, 1920 / Math.max(1, cw));
     canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
     canvas.style.width = cw + "px"; canvas.style.height = ch + "px";
     view.dpr = dpr;
@@ -59,7 +60,8 @@
   function updateWakeLock(dt) {
     if (wakeRetry > 0) { wakeRetry -= dt; return; }
     if (!navigator.wakeLock || wakeBusy) return;
-    const want = Main.state === "play" && !States.play.paused && !document.hidden;
+    // while a game is running (playing, shop, satellite bay) – also between the stages, where only the gamepad may be used
+    const want = ((Main.state === "play" && !States.play.paused) || Main.state === "shop" || Main.state === "bay") && !document.hidden;
     if (want && !wakeLock) {
       wakeBusy = true;
       navigator.wakeLock.request("screen").then((l) => {
@@ -96,8 +98,22 @@
   }
 
   /* ---------- Loop ---------- */
-  const STEP = 1 / 60;
-  let last = performance.now(), acc = 0;
+  // The simulation runs in fixed steps of one display frame: 1/60 s on 60 Hz screens, 1/120 or 1/144 s on faster ones,
+  // so that every frame shows exactly one step and the motion stays even. XA.stepK = step / (1/60).
+  const BASE = 1 / 60;
+  let STEP = BASE, last = performance.now(), acc = 0;
+  XA.stepK = 1;
+  const dts = [];
+  function measureRate(dt) {
+    if (dt <= 0 || dt > 0.1) return;
+    dts.push(dt);
+    if (dts.length < 120) return;
+    const s = dts.slice().sort((a, b) => a - b), med = s[s.length >> 1];
+    dts.length = 0;
+    const hz = 1 / med;
+    const want = hz > 75 ? 1 / Math.min(240, Math.round(hz)) : BASE;
+    if (Math.abs(want - STEP) > 1e-5) { STEP = want; XA.stepK = STEP / BASE; }
+  }
 
   function render() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -112,7 +128,7 @@
       ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2);
     }
     ctx.save();
-    ctx.beginPath(); ctx.rect(-30, -30, W + 60, H + 60); ctx.clip();
+    if (sx || sy) { ctx.beginPath(); ctx.rect(-30, -30, W + 60, H + 60); ctx.clip(); }
     cur.draw(ctx);
     if (Fx.flash > 0.01) { ctx.fillStyle = `rgba(${Fx.flashRGB},${Math.min(1, Fx.flash)})`; ctx.fillRect(-30, -30, W + 60, H + 60); }
     ctx.restore();
@@ -153,10 +169,15 @@
     checkSecret();
     globalKeys();
     if (cur.input) cur.input(dt);
+    measureRate(dt);
     acc += dt;
+    // absorb the jitter of the frame timer: close to a whole number of steps counts as exactly that many
+    const k = Math.round(acc / STEP);
+    if (k >= 1 && Math.abs(acc - k * STEP) < STEP * 0.3) acc = k * STEP;
     let n = 0;
-    while (acc >= STEP && n < 6) { if (cur.update) cur.update(STEP); acc -= STEP; n++; }
-    if (n === 6) acc = 0;
+    const maxN = Math.ceil(0.1 / STEP);
+    while (acc >= STEP - 1e-9 && n < maxN) { if (cur.update) cur.update(STEP); acc -= STEP; n++; }
+    if (n === maxN) acc = 0;
     render();
     I.endFrame();
   }
