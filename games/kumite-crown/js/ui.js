@@ -91,8 +91,8 @@
         D.panel(ctx, U.W / 2 - 120, 226, 240, 92, 0.7);
         menu(ctx, TITLE_ITEMS, this.sel, U.W / 2, 238, 20, 11);
       }
-      D.text(ctx, "F FULLSCREEN   M SOUND", 8, U.H - 14, 7, "#a898c0", "left");
-      D.text(ctx, "CC-BY-SA 3.0 wagiminator.github.io", U.W - 8, U.H - 14, 7, "#c8c0d8", "right");
+      D.text(ctx, "F FULLSCREEN  M SOUND", 8, U.H - 18, 10, "#c8bce0", "left", true);
+      D.text(ctx, "CC-BY-SA 3.0 wagiminator.github.io", U.W - 8, U.H - 18, 10, "#e8e0f0", "right", true);
     },
   };
 
