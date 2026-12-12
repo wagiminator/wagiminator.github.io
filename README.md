@@ -59,9 +59,10 @@ apps/
   stencil/              Solder Paste Stencil (3D-printable stencil from the paste layer)
 games/
   x-fathom/             X-Fathom (underwater shoot'em-up with Amiga pixel art)
+  primordia-2/          Primordia 2 (vertical shoot'em-up with Amiga pixel art)
   kumite-crown/         Kumite Crown (2D arcade fighting game)
   x-abyss/              X-Abyss (underwater shoot'em-up; not listed on the start page any more)
-  primordia/            Primordia (vertical shoot'em-up)
+  primordia/            Primordia (vertical shoot'em-up; not listed on the start page any more)
   ironfall/             Ironfall (run-and-gun action platformer)
   sunset-highway/       Sunset Highway (arcade road racer)
   dreamhop/             DREAMHOP (jump-and-run)
@@ -557,6 +558,18 @@ Underwater shoot'em-up as a homage to the Amiga classic X-Out (Rainbow Arts, 199
 
 Code: `js/world.js` (stages, ship classes, weapons, satellites, enemies, bosses), `js/deep.js` (deep zone), `js/gfx.js` (sprites, parallax backgrounds, terrain, particles), `js/deepgfx.js` (deep zone themes and obstacles), `js/assets.js` (bitmaps and loader), `js/audio.js` and `js/sfx.js` (music, effects and voices), `js/ui.js` (screens, trading post, satellite bay, HUD), `js/main.js` (loading, main loop, scanlines); images in `assets/spr` and `assets/bg`, music in `assets/music`; see `games/x-fathom/README.md`.
 
+### Primordia 2
+
+Vertical shoot'em-up as a homage to the Amiga classic Xenon 2 Megablast (The Bitmap Brothers, 1989), the successor of Primordia. Amiga-style pixel art in a chrome-and-bone look (one sprite pixel = two screen pixels), a sampled breakbeat, hip-house and acid-house soundtrack, sampled sound effects and voice announcements.
+
+- Eight stages through the ages of evolution (Primeval Ocean, Fossil Depths, Spore Jungle, Bio Core, Ice Age, Ember Age, Machine Age, Star Seed), each in two halves with a trading post in between and a boss at the end; painted backgrounds with a parallax layer, textured rock walls, fixed obstacles in the later ages.
+- Eight bosses made of several parts: tentacles, snapping jaws, claw arms, tusks, turning gun turrets and a sliding reactor hatch.
+- Trading post with Krix, the trader, who speaks his lines: blaster with five levels, side and rear shots, cannon, laser, homing missiles, electro balls, drones, mines, zapper, rapid fire, speed and armour, health, smart bombs, overdrive and extra lives; add-ons can be sold back for half the price. The add-ons are mounted visibly on the ship.
+- HUD in the screens of a biomechanical cockpit console left and right of the playfield.
+- Options for music, sound, voice, sampled or synthesized soundtrack, scanlines and screen shake; keyboard, mouse and gamepad controls, fullscreen mode (F); top 10 highscore list stored in the browser.
+
+Code: `js/world.js` (stages, ship, add-ons, enemies, obstacles, bosses), `js/deep.js` (later ages), `js/gfx.js` (sprites, parallax backgrounds, walls, particles), `js/deepgfx.js` (later ages themes and obstacles), `js/assets.js` (bitmaps, loader and HUD screen positions), `js/audio.js` and `js/sfx.js` (music, effects and voices), `js/ui.js` (screens, trading post, HUD), `js/main.js` (loading, main loop, scanlines); images in `assets/spr` and `assets/bg`, music in `assets/music`; see `games/primordia-2/README.md`.
+
 ### Kumite Crown
 
 2D arcade fighting game as a homage to the 16-bit fighting games of the early 1990s such as Street Fighter II (Capcom, 1991). Unlike the other games it uses pixel-art sprites, stage pictures, music and voice recordings stored as files; the screen is 640x360 pixels and is scaled up without smoothing.
@@ -585,6 +598,8 @@ Underwater shoot'em-up as a homage to the Amiga classic X-Out (Rainbow Arts, 199
 Code: `js/world.js` (stages, weapons, enemies, obstacles, bosses), `js/deep.js` (deep zone stages, enemies and bosses), `js/gfx.js` (sprites, backgrounds, particles), `js/deepgfx.js` (deep zone graphics), `js/audio.js` (music and sound), `js/ui.js` (screens, shipyard, HUD), `js/main.js` (main loop); see `games/x-abyss/README.md`.
 
 ### Primordia
+
+Not listed on the start page any more since Primordia 2 took its place, but still playable at `games/primordia/`.
 
 Vertical shoot'em-up as a homage to the Amiga classic Xenon 2 (The Bitmap Brothers, 1989). All graphics are drawn by code, music and sound effects are synthesized with the Web Audio API.
 
