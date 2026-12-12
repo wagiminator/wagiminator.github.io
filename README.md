@@ -58,8 +58,9 @@ apps/
   interactive-bom/      Interactive BOM (parts list and board picture for hand soldering)
   stencil/              Solder Paste Stencil (3D-printable stencil from the paste layer)
 games/
+  x-fathom/             X-Fathom (underwater shoot'em-up with Amiga pixel art)
   kumite-crown/         Kumite Crown (2D arcade fighting game)
-  x-abyss/              X-Abyss (underwater shoot'em-up)
+  x-abyss/              X-Abyss (underwater shoot'em-up; not listed on the start page any more)
   primordia/            Primordia (vertical shoot'em-up)
   ironfall/             Ironfall (run-and-gun action platformer)
   sunset-highway/       Sunset Highway (arcade road racer)
@@ -545,6 +546,17 @@ Code: `app.js` (no dependencies).
 
 ## Games
 
+### X-Fathom
+
+Underwater shoot'em-up as a homage to the Amiga classic X-Out (Rainbow Arts, 1990), the successor of X-Abyss. Amiga-style pixel art (one sprite pixel = two screen pixels, few colours per sprite), a sampled soundtrack in the style of late-80s tracker music, sampled sound effects and voice announcements.
+
+- Eight stages with two parallax layers, rock textures and scenery each, and eight bosses whose eyes and cores follow your ship; the deep zone (stages 5–8) has faster enemies from every side and fixed obstacles.
+- Trading post with an alien trader between the stages: four ship classes (Sprat, Marlin, Manta, Orca) with different speed, armour, damage and room for one to three satellites, four main weapons with four power levels, missiles, depth charges, rear and side guns, shield, armour, turbo, nova bombs, repairs and extra ships.
+- Satellite bay: place the satellites freely around the ship with mouse, keyboard or gamepad; in flight the custom layout is one of six formations.
+- Options for music, sound, voice, sampled or synthesized soundtrack, scanlines and screen shake; keyboard, mouse and gamepad controls, fullscreen mode (F); top 10 highscore list stored in the browser.
+
+Code: `js/world.js` (stages, ship classes, weapons, satellites, enemies, bosses), `js/deep.js` (deep zone), `js/gfx.js` (sprites, parallax backgrounds, terrain, particles), `js/deepgfx.js` (deep zone themes and obstacles), `js/assets.js` (bitmaps and loader), `js/audio.js` and `js/sfx.js` (music, effects and voices), `js/ui.js` (screens, trading post, satellite bay, HUD), `js/main.js` (loading, main loop, scanlines); images in `assets/spr` and `assets/bg`, music in `assets/music`; see `games/x-fathom/README.md`.
+
 ### Kumite Crown
 
 2D arcade fighting game as a homage to the 16-bit fighting games of the early 1990s such as Street Fighter II (Capcom, 1991). Unlike the other games it uses pixel-art sprites, stage pictures, music and voice recordings stored as files; the screen is 640x360 pixels and is scaled up without smoothing.
@@ -559,6 +571,8 @@ Code: `app.js` (no dependencies).
 Code: `js/fighters.js` (fighters, moves, stages), `js/fighter.js` (state machine, motion commands, attacks, specials, throws), `js/fight.js` (rounds, hits, projectiles, effects, camera, HUD), `js/cpu.js` (CPU opponent), `js/stage.js` (parallax and raster floor), `js/audio.js` (images, music, effects and voices), `js/ui.js` (screens), `js/main.js` (main loop and scaling); see `games/kumite-crown/README.md`.
 
 ### X-Abyss
+
+Not listed on the start page any more since X-Fathom took its place, but still playable at `games/x-abyss/`.
 
 Underwater shoot'em-up as a homage to the Amiga classic X-Out (Rainbow Arts, 1990). All graphics are drawn by code, music and sound effects are synthesized with the Web Audio API.
 

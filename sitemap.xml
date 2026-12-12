@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://wagiminator.github.io/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <priority>1.0</priority>
   </url>
   <url>
@@ -32,12 +32,12 @@
   </url>
   <url>
     <loc>https://wagiminator.github.io/apps/cart-builder/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-20</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wagiminator.github.io/apps/chprog/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-26</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
@@ -47,7 +47,7 @@
   </url>
   <url>
     <loc>https://wagiminator.github.io/apps/d64-transfer/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
@@ -147,7 +147,7 @@
   </url>
   <url>
     <loc>https://wagiminator.github.io/apps/signal-analyzer/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
@@ -167,12 +167,12 @@
   </url>
   <url>
     <loc>https://wagiminator.github.io/apps/swdprog/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wagiminator.github.io/apps/tap-transfer/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
@@ -182,47 +182,47 @@
   </url>
   <url>
     <loc>https://wagiminator.github.io/games/alien-armada/</loc>
-    <lastmod>2026-11-19</lastmod>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://wagiminator.github.io/games/aviation-general/</loc>
-    <lastmod>2026-11-28</lastmod>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://wagiminator.github.io/games/aviation-strike/</loc>
     <lastmod>2026-11-29</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://wagiminator.github.io/games/aviation-general/</loc>
+    <lastmod>2026-12-01</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://wagiminator.github.io/games/aviation-strike/</loc>
+    <lastmod>2026-12-05</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://wagiminator.github.io/games/bubble-puff/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wagiminator.github.io/games/deep-diner/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wagiminator.github.io/games/dreamhop/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wagiminator.github.io/games/feather-frenzy/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wagiminator.github.io/games/garden-siege/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wagiminator.github.io/games/ironfall/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
@@ -232,47 +232,52 @@
   </url>
   <url>
     <loc>https://wagiminator.github.io/games/mole-mayhem/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wagiminator.github.io/games/mossling-march/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wagiminator.github.io/games/pearl-panic/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wagiminator.github.io/games/primordia/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wagiminator.github.io/games/starhaul/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wagiminator.github.io/games/starlane-command/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wagiminator.github.io/games/sunset-highway/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wagiminator.github.io/games/woolly-wallop/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://wagiminator.github.io/games/x-abyss/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-29</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://wagiminator.github.io/games/x-fathom/</loc>
+    <lastmod>2026-12-12</lastmod>
     <priority>0.8</priority>
   </url>
 </urlset>
