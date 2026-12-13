@@ -20,6 +20,7 @@
   /* ---------- drawing ---------- */
   const SKIN = "#a9bb8e", SKIN_SLOW = "#9cc8e8", SKIN_HYP = "#c9a2dc";
   function zombieBody(c, z, L) {
+    if (GS.Gfx && GS.Gfx.ok && GS.Gfx.zombieBody(c, z, L)) return;
     const ph = z.walk || 0, eat = z.state === "eat", sw = Math.sin(ph) * (z.moving ? 1 : 0.15);
     const skin = z.hypno ? SKIN_HYP : z.slowT > 0 || z.freezeT > 0 ? SKIN_SLOW : L.skin || SKIN;
     const coat = L.coat || "#6d5a3c", pants = L.pants || "#4a4a5a";

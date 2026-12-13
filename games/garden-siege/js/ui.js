@@ -105,12 +105,20 @@
     input() { if (I.mouse.clicked || I.pressed.size || I.pad.pressed.size) { A.init(); setState("title"); } },
     update(dt) { this.t += dt; },
     draw(c) {
+      const gx = GS.Gfx;
+      if (gx && gx.drawStart(c, this.t)) {
+        // painted start screen: loading bar or prompt at the bottom
+        if (gx.progress < 1) { D.rr(c, W / 2 - 160, 640, 320, 24, 12, "rgba(0,0,0,0.5)", null, 0); D.rr(c, W / 2 - 156, 644, 312 * gx.progress, 16, 8, "#8ee04a", null, 0); D.text(c, "Loading", W / 2, 690, 22, "#fff7c8"); }
+        else if (Math.sin(this.t * 4) > -0.3) D.text(c, I.touch ? "Tap to start" : "Click or press any key", W / 2, 668, 36, "#ffe14a", "center", { lw: 8, oc: "#1d3a0a" });
+        return;
+      }
       backdrop(c, 1 / 60, 0.3);
       c.save(); c.translate(W / 2, 250); c.rotate(Math.sin(deco.t * 1.2) * 0.02);
       D.text(c, "GARDEN SIEGE", 0, 0, 112, "#8ee04a", "center", { lw: 20, oc: "#1d3a0a" });
       c.restore();
       D.text(c, "Defend your house against the undead", W / 2, 335, 28, "#fff7c8");
-      if (Math.sin(this.t * 4) > -0.3) D.text(c, I.touch ? "Tap to start" : "Click or press any key", W / 2, 470, 34, "#ffe14a");
+      if (gx && gx.progress < 1) { D.rr(c, W / 2 - 160, 458, 320, 24, 12, "rgba(0,0,0,0.4)", null, 0); D.rr(c, W / 2 - 156, 462, 312 * gx.progress, 16, 8, "#8ee04a", null, 0); D.text(c, "Loading", W / 2, 510, 22, "#fff7c8"); }
+      else if (Math.sin(this.t * 4) > -0.3) D.text(c, I.touch ? "Tap to start" : "Click or press any key", W / 2, 470, 34, "#ffe14a");
     },
   };
 
@@ -547,6 +555,7 @@
         c.save(); c.beginPath(); c.rect(b.x + 2, b.y + 2, b.w - 4, b.h - 4); c.clip();
         if (!b.known) D.text(c, "?", b.x + b.w / 2, b.y + b.h / 2, 34, "#aaa");
         else if (this.tab === "plants") G.drawPlantIcon(c, b.id, b.x + b.w / 2, b.y + b.h - 8, P[b.id].wide ? 0.3 : 0.48);
+        else if (GS.Gfx.ok && GS.Gfx.fitZombie(c, b.id, b.x + 4, b.y + 4, b.w - 8, b.h - 8, false)) { /* fitted */ }
         else if (b.id === "zed") GS.Boss.drawZed(c, b.x + b.w / 2, b.y + b.h + 10, 0.42);
         else G.drawPlantIcon(c, b.id, b.x + b.w / 2, b.y + b.h + (Z[b.id].scale > 1 ? 40 : 20), 0.42 / (Z[b.id].scale || 1), true);
         c.restore();
@@ -568,8 +577,11 @@
         } else {
           const d = Z[b.id];
           D.rr(c, 790, 130, 360, 240, 16, "#7d8085", D.OUT, 3);
-          if (b.id === "zed") GS.Boss.drawZed(c, 970, 360, 1.2);
+          c.save(); c.beginPath(); c.rect(792, 132, 356, 236); c.clip();
+          if (GS.Gfx.ok && GS.Gfx.fitZombie(c, b.id, 806, 144, 328, 212, true)) { /* fitted */ }
+          else if (b.id === "zed") GS.Boss.drawZed(c, 970, 360, 1.2);
           else { c.save(); c.translate(970, 350); const s = 1.2 / (d.scale || 1) * (d.vehicle ? 0.9 : 1); c.scale(s, s); d.draw(c, G.dummyZombie(b.id, performance.now() / 1000)); c.restore(); }
+          c.restore();
           D.text(c, d.name, 970, 400, 34, "#5a3a17", "center", { outline: false });
           D.para(c, d.desc, 720, 425, 500, 21, "#3a2a10");
           D.text(c, `Toughness: ${d.tough || "Low"}`, 720, 630, 22, "#3a2a10", "left", { outline: false, font: D.FONT2, weight: 900 });
@@ -588,7 +600,7 @@
   const SLOT_PRICE = { 6: 750, 7: 3000, 8: 10000, 9: 25000 };
   States.shop = {
     btns: [], msg: "", sel: null,
-    enter() { A.playSong("shop"); this.msg = "Welcome, neighbor! Have a look around."; this.build(); focusFirst(this.btns); },
+    enter() { A.playSong("shop"); this.msg = "Welcome, neighbor! Have a look around."; this.talkT = 1.6; this.build(); focusFirst(this.btns); },
     build() {
       const items = [];
       const p = Save.progress(), have = Save.plants();
@@ -611,6 +623,7 @@
       A.sfx("coin");
       this.msg = "Pleasure doing business with you!";
       A.say("Thank you!", { pitch: 1.1 });
+      this.talkT = 1.2;
       this.build();
     },
     input() {
@@ -620,11 +633,16 @@
       this.sel = hb ? hb.it : null;
       if (I.hit("back")) { A.sfx("menuBack"); setState("title"); }
     },
-    update() {},
+    update(dt) { if (this.talkT > 0) this.talkT -= dt; },
     draw(c) {
       backdrop(c, 1 / 60, 0.55);
       // Gus, the neighbor
       const t = deco.t;
+      if (GS.Gfx.has("gus")) {
+        const talk = this.talkT > 0;
+        c.save(); c.translate(205, 690); c.scale(2.05, 2.05 * (1 + Math.sin(t * 2.2) * 0.008));
+        GS.Gfx.spr(c, talk && Math.sin(t * 9) > -0.6 ? "gus_talk" : "gus"); c.restore();
+      } else {
       c.save(); c.translate(200, 650);
       c.scale(2, 2);
       D.rr(c, -30, -130, 60, 80, 14, "#4a7ab8", D.OUT, 3);
@@ -635,6 +653,7 @@
       D.circle(c, -9, -158, 3, "#222", null, 0); D.circle(c, 9, -158, 3, "#222", null, 0);
       D.ellipse(c, 0, -178, 44, 8, "#e8c860", D.OUT, 2.5); D.rr(c, -22, -200, 44, 24, 8, "#e8c860", D.OUT, 2.5);
       c.restore();
+      }
       D.rr(c, 40, 140, 340, 120, 18, "#fffbe8", D.OUT, 3);
       D.poly(c, [180, 258, 220, 258, 196, 290], "#fffbe8", null, 0);
       D.para(c, this.sel ? this.sel.desc : this.msg, 60, 158, 300, 19, "#3a2a10");

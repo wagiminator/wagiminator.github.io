@@ -1,7 +1,7 @@
 # Garden Siege
 
 A tower-defense garden game for the browser, made as a homage to the PC classic *Plants vs. Zombies* (PopCap Games, 2009).
-All plants, zombies and backgrounds are drawn by code, all music and sound effects are synthesized with the Web Audio API – no external assets, no build step. Names and artwork are original.
+Plants, zombies, items and the five yards are high-resolution painted sprites; the zombies are cut-out figures on a skeleton (head with a moving jaw, torso, upper and lower arms, hands, thighs and shins, with knees and elbows driven by inverse kinematics), so they shuffle, chew, charge, dance and lose their heads and armor piece by piece, and they hold their doors, newspapers, flags, ladders, poles, pogo sticks and balloons in their hands. All music and sound effects are synthesized with the Web Audio API, and there is no build step. Names and artwork are original.
 
 ## Features
 
@@ -51,6 +51,10 @@ and open http://localhost:8000/ in Chrome, Edge or Firefox.
 ## Files
 
 - `index.html`, `style.css` – page with one canvas
+- `assets/spr/atlas0.webp`, `js/sprites.js` – sprite atlas and its frame table (position and size of every sprite in game units)
+- `assets/bg/` – painted start screen, backgrounds of the five areas and the pool water
+- `js/rig.js` – zombie skeleton: two-bone IK for arms and legs, gait, eating, special poses and items held in the hands
+- `js/gfx.js` – sprite loader, plant animation, items, shots, backgrounds and the boss; falls back to the vector drawing until the images are loaded
 - `js/util.js` – helpers, input (mouse, touch, keyboard, gamepad), storage
 - `js/audio.js` – music sequencer, instruments, sound effects and voice announcements
 - `js/draw.js` – drawing helpers, backgrounds of the five areas, fog, sun, coins, mowers, buttons

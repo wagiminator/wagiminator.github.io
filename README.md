@@ -64,12 +64,12 @@ games/
   x-abyss/              X-Abyss (underwater shoot'em-up; not listed on the start page any more)
   primordia/            Primordia (vertical shoot'em-up; not listed on the start page any more)
   sunset-highway/       Sunset Highway (arcade road racer with pixel art)
+  garden-siege/         Garden Siege (tower-defense garden game)
   ironfall/             Ironfall (run-and-gun action platformer)
   dreamhop/             DREAMHOP (jump-and-run)
   deep-diner/           Deep Diner (eat-and-grow game)
   bubble-puff/          Bubble Puff (bubble-blowing platformer)
   alien-armada/         Alien Armada (alien-invasion shooter)
-  garden-siege/         Garden Siege (tower-defense garden game)
   feather-frenzy/       Feather Frenzy (grouse-shooting arcade game)
   mossling-march/       Mossling March (Lemmings-style puzzle game)
   mole-mayhem/          Mole Mayhem (turn-based artillery game)
@@ -625,6 +625,18 @@ Pseudo-3D arcade road racer as a homage to the 1986 arcade classic Out Run. The 
 
 Code: `js/race.js` (route, track, pseudo-3D renderer, physics, traffic, the car and its passengers), `js/gfx.js` (sprites, landscapes, sky), `js/assets.js` (bitmaps and loader), `js/audio.js` and `js/sfx.js` (radio, engine, effects and voices), `js/ui.js` (screens, HUD, route map, goal scenes), `js/main.js` (loading, main loop, scanlines); images in `assets/spr` and `assets/bg`, music in `assets/music`; see `games/sunset-highway/README.md`.
 
+### Garden Siege
+
+Tower-defense garden game as a homage to the PC classic Plants vs. Zombies (PopCap Games, 2009). High-resolution painted sprites and backgrounds; the zombies are cut-out figures on a skeleton (moving jaw, knees and elbows by inverse kinematics) that shuffle, chew and hold their doors, newspapers, flags and ladders in their hands. Music and sound effects are synthesized with the Web Audio API; names and artwork are original.
+
+- Adventure with 50 levels in five areas (Front Yard, Night Yard, Backyard Pool, Foggy Pool, Rooftop), special levels, conveyor-belt levels and the final fight against Dr. Zed and his robot.
+- 48 plants (shooters, catapults, mushrooms that sleep by day, water and roof plants, instant-use plants and shop upgrades such as the Corn Cannon) and 29 zombie types, from the Walker to the Gargantuar with its Imp, with the rules of the original: sun, recharge, lawn mowers, huge waves, armour, screen doors, graves, ice trails, fog and the roof slope.
+- 18 mini-games, Vasebreaker and "I, Zombie" puzzles, Survival in every area (normal, hard, endless with a Top 10 list), an almanac and a shop for seed slots, upgrades, pool and roof cleaners.
+- Tracker-style soundtrack, sound effects and short voice announcements (Web Speech API, can be switched off).
+- Mouse and touch, keyboard and gamepad controls, fullscreen mode (F); progress is saved in the browser.
+
+Code: `js/plants.js` (plants), `js/zombies.js` (zombies and boss), `js/levels.js` (areas, levels, modes, waves, save game), `js/game.js` (board, rules, special modes), `js/draw.js` (vector drawing helpers), `js/gfx.js` (sprites, plant animation, backgrounds, boss), `js/rig.js` (zombie skeleton and poses), `js/sprites.js` and `assets/` (sprite atlas and backgrounds), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/db.js` (database of all systems), `js/main.js` (main loop); see `games/garden-siege/README.md`.
+
 ### Ironfall
 
 Run-and-gun action platformer as a homage to the C64/Amiga classic Turrican (Rainbow Arts, 1990). All graphics are drawn by code, music and sound effects are synthesized with the Web Audio API.
@@ -689,18 +701,6 @@ Retro alien-invasion shooter in the spirit of Space Invaders, with detailed pixe
 - Highscore list stored in the browser; entering a name is optional.
 
 See `games/alien-armada/README.md`.
-
-### Garden Siege
-
-Tower-defense garden game as a homage to the PC classic Plants vs. Zombies (PopCap Games, 2009). All graphics are drawn by code, music and sound effects are synthesized with the Web Audio API; names and artwork are original.
-
-- Adventure with 50 levels in five areas (Front Yard, Night Yard, Backyard Pool, Foggy Pool, Rooftop), special levels, conveyor-belt levels and the final fight against Dr. Zed and his robot.
-- 48 plants (shooters, catapults, mushrooms that sleep by day, water and roof plants, instant-use plants and shop upgrades such as the Corn Cannon) and 29 zombie types, from the Walker to the Gargantuar with its Imp, with the rules of the original: sun, recharge, lawn mowers, huge waves, armour, screen doors, graves, ice trails, fog and the roof slope.
-- 18 mini-games, Vasebreaker and "I, Zombie" puzzles, Survival in every area (normal, hard, endless with a Top 10 list), an almanac and a shop for seed slots, upgrades, pool and roof cleaners.
-- Tracker-style soundtrack, sound effects and short voice announcements (Web Speech API, can be switched off).
-- Mouse and touch, keyboard and gamepad controls, fullscreen mode (F); progress is saved in the browser.
-
-Code: `js/plants.js` (plants), `js/zombies.js` (zombies and boss), `js/levels.js` (areas, levels, modes, waves, save game), `js/game.js` (board, rules, special modes), `js/draw.js` (backgrounds and drawing helpers), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/db.js` (database of all systems), `js/main.js` (main loop); see `games/garden-siege/README.md`.
 
 ### Feather Frenzy
 

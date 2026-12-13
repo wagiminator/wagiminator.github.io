@@ -1294,7 +1294,7 @@
     if (o.selected) { c.translate(0, -6); }
     D.packetFrame(c, x, y, w, h, enabled);
     c.save(); c.beginPath(); c.rect(x + 4, y + 4, w - 8, h - 26); c.clip();
-    if (o.zombie) G.drawPlantIcon(c, id, x + w / 2, y + h - 16, 0.38, true);
+    if (o.zombie) { if (!(GS.Gfx && GS.Gfx.ok && GS.Gfx.fitZombie(c, id, x + 4, y + 4, w - 8, h - 26, false))) G.drawPlantIcon(c, id, x + w / 2, y + h - 16, 0.38, true); }
     else G.drawPlantIcon(c, id, x + w / 2, y + h - 26, P[id].wide ? 0.28 : 0.42);
     c.restore();
     if (o.cost !== false) D.text(c, String(o.cost ?? P[id].cost), x + w / 2, y + h - 11, 15, enabled ? "#2a2a1a" : "#5a5a4a", "center", { outline: false, font: D.FONT2, weight: 900 });
@@ -1336,7 +1336,8 @@
     c.restore();
     if (water && !z.submerged && !z.drowning && (z.def.swim || z.id === "floatie")) {
       c.save(); c.translate(z.x, z.y); c.globalAlpha = alpha;
-      D.ellipse(c, 0, -8, 34 * z.scale, 10 * z.scale, "#ffd23a", D.OUT, 2.5);
+      if (GS.Gfx && GS.Gfx.ok) { c.scale(z.scale, z.scale); GS.Gfx.spr(c, "it_ring"); }
+      else D.ellipse(c, 0, -8, 34 * z.scale, 10 * z.scale, "#ffd23a", D.OUT, 2.5);
       c.restore();
     } else if (water && z.submerged) {
       c.save(); c.translate(z.x - 8, z.y - 10); D.line(c, 0, 0, 0, -26, "#f0a020", 5); c.restore();
@@ -1358,6 +1359,7 @@
     c.restore();
   }
   function drawShot(c, b) {
+    if (GS.Gfx && GS.Gfx.shot(c, b, G.t)) return;
     const k = b.kind;
     if (k === "roll") {
       c.save(); c.translate(b.x, b.y - 36); c.rotate(b.rot);
@@ -1396,6 +1398,7 @@
       const gl = 0.5 + 0.5 * Math.sin(it.t * 4);
       D.circle(c, 0, 0, 70 + gl * 10, `rgba(255,250,200,${0.35 + gl * 0.2})`, null, 0);
       if (P[it.kind]) D.packet(c, it.kind, -40, -55, { w: 80, h: 110, cost: false });
+      else if (GS.Gfx && GS.Gfx.award(c, it.kind)) { /* sprite */ }
       else if (it.kind === "money") { D.ellipse(c, 0, 10, 36, 32, "#c8a050", D.OUT, 3); D.rr(c, -12, -32, 24, 16, 6, "#a88030", D.OUT, 3); D.text(c, "$", 0, 12, 34, "#6a4a10", "center", { outline: false }); }
       else if (it.kind === "note") { D.rr(c, -34, -42, 68, 84, 4, "#fffbe8", D.OUT, 3); for (let i = 0; i < 5; i++) D.line(c, -24, -26 + i * 13, 24, -26 + i * 13, "#9ab", 2); }
       else if (it.kind === "trophy") { D.poly(c, [-30, -40, 30, -40, 20, 0, -20, 0], "#ffd23a", D.OUT, 3); D.rr(c, -6, 0, 12, 22, 2, "#e8b020", D.OUT, 2.5); D.rr(c, -24, 22, 48, 14, 4, "#a87a10", D.OUT, 3); }
@@ -1412,6 +1415,8 @@
       else if (p.kind === "fire") { D.circle(c, p.x, p.y, p.r * a, a > 0.5 ? "#ffd23a" : "#ff7020", null, 0); }
       else if (p.kind === "cloud") { for (let i = 0; i < 7; i++) D.circle(c, p.x + Math.cos(i) * 70 * (1.6 - a), p.y - (1 - a) * 160 + Math.sin(i * 2) * 30, 60 * (1.4 - a * 0.4), "rgba(80,50,90,0.6)", null, 0); }
       else if (p.kind === "burst") { for (let i = 0; i < 6; i++) { const ang = (i / 6) * U.TAU; D.circle(c, p.x + Math.cos(ang) * 10 * (1.4 - a), p.y + Math.sin(ang) * 10 * (1.4 - a), 4 * a, p.col, null, 0); } }
+      else if (p.kind === "head" && GS.Gfx && GS.Gfx.ok) GS.Gfx.sprAt(c, "zh0", p.x, Math.min(p.y, p.y0 || (p.y0 = p.y + 90)), 0.9, (p.max - p.life) * 3, p.skin ? "hyp" : "");
+      else if (p.kind === "cone" && GS.Gfx && GS.Gfx.ok) GS.Gfx.sprAt(c, "it_cone", p.x, Math.min(p.y, p.y0 || (p.y0 = p.y + 120)) + 50, 0.8);
       else if (p.kind === "head") { c.save(); c.translate(p.x, Math.min(p.y, p.y0 || (p.y0 = p.y + 90))); D.ellipse(c, 0, 0, 18, 20, p.skin ? "#c9a2dc" : "#a9bb8e", D.OUT, 2.5); D.circle(c, -8, -2, 5, "#fff", D.OUT, 1.5); c.restore(); }
       else if (p.kind === "arm") { D.line(c, p.x, Math.min(p.y, p.y0 || (p.y0 = p.y + 70)), p.x - 16, Math.min(p.y, p.y0) + 8, "#a9bb8e", 7); }
       else if (p.kind === "item") GS.drawItem(c, p.item, p.x, Math.min(p.y, p.y0 || (p.y0 = p.y + 120)), 0.8);
