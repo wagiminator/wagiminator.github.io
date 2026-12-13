@@ -21,7 +21,7 @@ A cute bubble-blowing platform game in the spirit of *Bubble Bobble*. It runs co
 - **Hurry up:** dawdle too long and the monsters get angry, then a skull ghost appears.
 - **Comic style:** a chubby little dragon that walks, jumps, blinks and puffs its cheeks to blow bubbles, plus lots of animated monsters that turn red when they get angry.
 - **Voice lines:** little spoken comments such as "Round 3. Let's pop!", "Triple pop!", "Yummy!" or "Hurry up!". They can be switched off in the options.
-- **Music:** a different song for every world, plus a boss tune and a hurry-up tune.
+- **Music in C64 style:** an original, bouncy main theme played on a small three-voice synthesizer modelled on the C64 sound chip (pulse waves with pulse-width modulation, 50 Hz arpeggio chords, a filtered bass with the kick and snare on the same voice, delayed vibrato). It plays in every world like in the arcade original, faster when you have to hurry; the boss and ending tunes use the same voices.
 - **Highscore list** (Bubble Stars), stored locally in the browser. Entering a name is optional.
 - **Fullscreen:** press `F` or use the options menu.
 - **Controls:** keyboard, mouse and gamepad.
@@ -66,6 +66,7 @@ style.css        fullscreen canvas
 js/util.js       helpers, input, storage
 js/audio.js      Web Audio synthesizer and speech output
 js/sound.js      the songs and sound effects of this game
+js/sid.js        three-voice C64-style music player and the main theme
 js/levels.js     the 16 round layouts
 js/screens.js    title, options, controls, highscores, name entry
 js/game.js       gameplay, characters, worlds and drawing

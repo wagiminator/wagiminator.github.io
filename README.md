@@ -658,7 +658,7 @@ Cute bubble-blowing platform game in the spirit of Bubble Bobble. High-resolutio
 - Two-player co-op on one keyboard or with two gamepads: a green and a blue dragon, shared score, own lives.
 - Trap monsters in bubbles and pop them for chain reactions, fruit and EXTEND letters; ride on bubbles and fall through the floor to the top.
 - Power-ups, a hurry-up timer and a skull ghost for dawdlers.
-- Spoken comments (can be switched off), a song for every area.
+- Spoken comments (can be switched off); an original main theme in C64 style (three-voice chip synth with pulse-width modulation, arpeggio chords and filtered bass with drums).
 - Keyboard, mouse and gamepad controls, fullscreen mode (F).
 - Highscore list stored in the browser; entering a name is optional.
 
