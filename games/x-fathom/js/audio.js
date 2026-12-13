@@ -431,14 +431,14 @@
     eshot2: (t) => { osc(t, "square", 520, 260, 0.12, 0.03); },
     dart: (t) => noise(t, 0.35, "bandpass", 300, 1400, 2, 0.06),
     boom: (t) => {
-      noise(t, 0.45, "lowpass", 3500, 160, 1, 0.57, 0.4);
-      osc(t, "sine", 140, 38, 0.35, 0.64);
+      noise(t, 0.45, "lowpass", 3500, 160, 1, 0.45, 0.4);
+      osc(t, "sine", 140, 38, 0.35, 0.51);
     },
     boomBig: (t) => {
-      noise(t, 1.1, "lowpass", 2600, 90, 1.2, 0.78, 0.7);
-      noise(t + 0.05, 0.6, "highpass", 3000, 800, 0.5, 0.16);
-      osc(t, "sine", 110, 26, 0.9, 0.99);
-      osc(t + 0.08, "sine", 80, 30, 0.6, 0.5);
+      noise(t, 1.1, "lowpass", 2600, 90, 1.2, 0.62, 0.7);
+      noise(t + 0.05, 0.6, "highpass", 3000, 800, 0.5, 0.13);
+      osc(t, "sine", 110, 26, 0.9, 0.79);
+      osc(t + 0.08, "sine", 80, 30, 0.6, 0.4);
     },
     boomHuge: (t) => {
       noise(t, 2.6, "lowpass", 3000, 60, 1.4, 0.8, 1.0);
@@ -601,7 +601,7 @@
   const SMAP = {
     pulse: ["pulse", 1, 0.3], spread: ["pulse", 0.8, 0.3], wave: ["pulse", 0.62, 0.33], laser: ["laser", 1.1, 0.3], pod: ["pulse", 1.05, 0.15],
     missile: ["missile", 1, 0.55], torpedo: ["torpedo", 1, 0.55], eshot: ["eshot", 1, 0.28], eshot2: ["eshot2", 1, 0.35],
-    boom: ["boom", 1.25, 0.6], boomBig: ["boomBig", 1, 0.78], boomHuge: ["boomHuge", 1, 0.71], playerHit: ["playerHit", 1, 0.8],
+    boom: ["boom", 1.25, 0.48], boomBig: ["boomBig", 1, 0.62], boomHuge: ["boomHuge", 1, 0.56], playerHit: ["playerHit", 1, 0.8],
     nova: ["nova", 1, 0.65], alarm: ["alarm", 1, 0.7], roar: ["roar", 1, 0.9], beam: ["beam", 1, 0.6], erupt: ["boomBig", 0.6, 0.45],
   };
   function decodeAll() {
