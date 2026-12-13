@@ -89,6 +89,12 @@
     input() { if (this.t > 0.2 && (I.pressed.size || I.mouse.clicked || I.pad.pressed.size)) { A.init(); setState("title"); } },
     update(dt) { this.t += dt; },
     draw(ctx) {
+      if (XA.Gfx && XA.Gfx.drawStart(ctx, this.t)) {
+        // painted start screen
+        if (Math.floor(this.t * 2) % 2 === 0) txt(ctx, T().pressText || "PRESS ANY KEY · CLICK · OR PRESS A BUTTON", W / 2, 650, 30, T().accent);
+        bodyText(ctx, "F = fullscreen   ·   M = mute", W / 2, 698, 20, T().soft);
+        return;
+      }
       T().back(ctx, this.t, "boot");
       T().logo(ctx, this.t, 250);
       if (Math.floor(this.t * 2) % 2 === 0) txt(ctx, T().pressText || "PRESS ANY KEY · CLICK · OR PRESS A BUTTON", W / 2, 520, 30, T().accent);
@@ -153,12 +159,12 @@
       const cols = th.controls, cw = (W - 80) / cols.length;
       cols.forEach(([title, rows], k) => {
         const x = 40 + k * cw;
-        panel(ctx, x + 8, 110, cw - 16, 440);
+        panel(ctx, x + 8, 110, cw - 16, 400);
         txt(ctx, title, x + cw / 2, 145, 30, th.accent);
         rows.forEach(([a, b], i) => { bodyText(ctx, a, x + 28, 190 + i * 32, 20, th.keyCol || "#ffe070", "left"); bodyText(ctx, b, x + cw - 28, 190 + i * 32, 20, "#ffffff", "right"); });
       });
-      panel(ctx, 48, 566, W - 96, 96);
-      wrap(ctx, th.howto, 72, 594, W - 144, 26, 20, "#ffffff");
+      panel(ctx, 48, 526, W - 96, 136);
+      wrap(ctx, th.howto, 72, 556, W - 144, 26, 20, "#ffffff");
       bodyText(ctx, "Press any button", W / 2, 694, 20, th.soft);
     },
   };
