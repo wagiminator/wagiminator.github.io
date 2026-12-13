@@ -663,19 +663,6 @@ Cute bubble-blowing platform game in the spirit of Bubble Bobble. High-resolutio
 
 See `games/bubble-puff/README.md`.
 
-### Ironfall
-
-Run-and-gun action platformer as a homage to the C64/Amiga classic Turrican (Rainbow Arts, 1990). All graphics are drawn by code, music and sound effects are synthesized with the Web Audio API.
-
-- Five worlds with two large stages each (Alien Frontier, Crystal Caverns, Bio Hive, Steel Foundry, Machine Core) and five bosses: Iron Fist, Crystal Widow, Hive Mind, Titan Walker and the Overmind. Levels scroll in all directions, with climbing shafts, drops, liquids, spikes, crushers, moving platforms, checkpoints, a time limit, hidden ledges and secret tunnels.
-- Five main weapons with four power levels (Spread Shot, Laser, Rebound, Flamer, Homing), the rotating lightning beam, power lines and the gyroscope; floating blocks release power-ups, diamonds and extra lives. 20 enemy types.
-- Multi-layer parallax backgrounds, large particle explosions with shock waves and debris; tracker-style soundtrack with a track for every world and boss music.
-- Short voice announcements for extras, checkpoints, bosses and the end of a stage (Web Speech API, can be switched off).
-- Keyboard, mouse (360° aiming) and gamepad controls, fullscreen mode (F).
-- Top 10 highscore list stored in the browser; entering a name is optional.
-
-Code: `js/levels.js` (worlds, stages, level builder), `js/game.js` (player, weapons, physics, stage flow), `js/enemies.js` (enemy types), `js/bosses.js` (bosses), `js/themes.js` (parallax layers, tiles, liquids), `js/sprites.js` (suit, items, projectiles), `js/gfx.js` (drawing helpers, particles), `js/audio.js` (music, sound and voice), `js/ui.js` (screens, HUD), `js/main.js` (main loop); see `games/ironfall/README.md`.
-
 ### DREAMHOP
 
 Cute jump-and-run as a homage to the 1987 home computer classic The Great Giana Sisters. The heroine Lulu, all enemies, bosses, levels, graphics and music are original, drawn by code and synthesized with the Web Audio API.
@@ -688,19 +675,6 @@ Cute jump-and-run as a homage to the 1987 home computer classic The Great Giana 
 - Top 10 highscore list stored in the browser; entering a name is optional.
 
 See `games/dreamhop/README.md`.
-
-### Alien Armada
-
-Retro alien-invasion shooter in the spirit of Space Invaders, with detailed pixel graphics and techno music. All graphics, music and sounds are generated at runtime.
-
-- Five worlds with animated backgrounds, three waves each and a mothership with several attack patterns.
-- Marching formation with the classic four-note beat, destructible bunkers, a mystery UFO and extra lives.
-- Power-ups: double shot, rapid fire, shield, laser beam and bomb.
-- Spoken announcements (can be switched off), a techno track for every world.
-- Keyboard, mouse and gamepad controls, fullscreen mode (F).
-- Highscore list stored in the browser; entering a name is optional.
-
-See `games/alien-armada/README.md`.
 
 ### Feather Frenzy
 
@@ -768,6 +742,32 @@ Slingshot physics game as a homage to the slingshot games of the early smartphon
 - Mouse, touch, keyboard and gamepad controls, fullscreen mode (F).
 
 Code: `js/physics.js` (rigid-body engine), `js/levels.js` (materials, sheep and wolves, landscapes, levels), `js/game.js` (slingshot, flight, tricks, damage, scoring), `js/sprites.js` (flock, wolves, blocks, landscapes), `js/play.js` (level screen, camera, HUD, controls), `js/draw.js` (drawing helpers and widgets), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/db.js` (database of all systems), `js/main.js` (main loop); see `games/woolly-wallop/README.md`.
+
+### Ironfall
+
+Run-and-gun action platformer as a homage to the C64/Amiga classic Turrican (Rainbow Arts, 1990). All graphics are drawn by code, music and sound effects are synthesized with the Web Audio API.
+
+- Five worlds with two large stages each (Alien Frontier, Crystal Caverns, Bio Hive, Steel Foundry, Machine Core) and five bosses: Iron Fist, Crystal Widow, Hive Mind, Titan Walker and the Overmind. Levels scroll in all directions, with climbing shafts, drops, liquids, spikes, crushers, moving platforms, checkpoints, a time limit, hidden ledges and secret tunnels.
+- Five main weapons with four power levels (Spread Shot, Laser, Rebound, Flamer, Homing), the rotating lightning beam, power lines and the gyroscope; floating blocks release power-ups, diamonds and extra lives. 20 enemy types.
+- Multi-layer parallax backgrounds, large particle explosions with shock waves and debris; tracker-style soundtrack with a track for every world and boss music.
+- Short voice announcements for extras, checkpoints, bosses and the end of a stage (Web Speech API, can be switched off).
+- Keyboard, mouse (360° aiming) and gamepad controls, fullscreen mode (F).
+- Top 10 highscore list stored in the browser; entering a name is optional.
+
+Code: `js/levels.js` (worlds, stages, level builder), `js/game.js` (player, weapons, physics, stage flow), `js/enemies.js` (enemy types), `js/bosses.js` (bosses), `js/themes.js` (parallax layers, tiles, liquids), `js/sprites.js` (suit, items, projectiles), `js/gfx.js` (drawing helpers, particles), `js/audio.js` (music, sound and voice), `js/ui.js` (screens, HUD), `js/main.js` (main loop); see `games/ironfall/README.md`.
+
+### Alien Armada
+
+Retro alien-invasion shooter in the spirit of Space Invaders, with detailed pixel graphics and techno music. All graphics, music and sounds are generated at runtime.
+
+- Five worlds with animated backgrounds, three waves each and a mothership with several attack patterns.
+- Marching formation with the classic four-note beat, destructible bunkers, a mystery UFO and extra lives.
+- Power-ups: double shot, rapid fire, shield, laser beam and bomb.
+- Spoken announcements (can be switched off), a techno track for every world.
+- Keyboard, mouse and gamepad controls, fullscreen mode (F).
+- Highscore list stored in the browser; entering a name is optional.
+
+See `games/alien-armada/README.md`.
 
 ### Starlane Command
 
