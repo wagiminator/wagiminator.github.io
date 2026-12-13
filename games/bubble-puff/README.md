@@ -1,6 +1,6 @@
 # BUBBLE PUFF
 
-A cute bubble-blowing platform game in the spirit of *Bubble Bobble*. It runs completely in the browser, with no build step, no external assets and no server code. All graphics, music and sounds are generated at runtime.
+A cute bubble-blowing platform game in the spirit of *Bubble Bobble*. It runs completely in the browser, with no build step and no server code. The dragon, the monsters, King Grumble, fruit, power-ups, shots and the start screen are high-resolution painted sprites; the playfield and backgrounds are drawn at runtime, and all music and sounds are synthesized.
 
 ## Features
 
@@ -18,7 +18,7 @@ A cute bubble-blowing platform game in the spirit of *Bubble Bobble*. It runs co
 - **EXTEND letters:** collect E-X-T-E-N-D for an extra life.
 - **Power-ups:** pink candy for rapid bubbles, blue candy for long-range bubbles, and speed shoes.
 - **Hurry up:** dawdle too long and the monsters get angry, then a skull ghost appears.
-- **Comic style:** a chubby little dragon with wings, blinking eyes and a wagging tail, plus lots of animated monsters.
+- **Comic style:** a chubby little dragon that walks, jumps, blinks and puffs its cheeks to blow bubbles, plus lots of animated monsters that turn red when they get angry.
 - **Voice lines:** little spoken comments such as "Round 3. Let's pop!", "Triple pop!", "Yummy!" or "Hurry up!". They can be switched off in the options.
 - **Music:** a different song for every world, plus a boss tune and a hurry-up tune.
 - **Highscore list** (Bubble Stars), stored locally in the browser. Entering a name is optional.
@@ -57,7 +57,10 @@ js/sound.js      the songs and sound effects of this game
 js/levels.js     the 16 round layouts
 js/screens.js    title, options, controls, highscores, name entry
 js/game.js       gameplay, characters, worlds and drawing
+js/sprites.js    sprite atlas table (rectangles in game pixels)
+js/gfx.js        sprite drawing for the dragon, monsters, boss, items, shots and the start screen
 js/main.js       main loop, scaling, fullscreen
+assets/          sprite atlas and start screen
 ```
 
 ## Publishing on GitHub Pages

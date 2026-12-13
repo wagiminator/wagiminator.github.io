@@ -89,6 +89,12 @@
     input() { if (this.t > 0.2 && (I.pressed.size || I.mouse.clicked || I.pad.pressed.size)) { A.init(); setState("title"); } },
     update(dt) { this.t += dt; },
     draw(ctx) {
+      if (XA.Gfx && XA.Gfx.drawStart(ctx, this.t)) {
+        // painted start screen
+        if (Math.floor(this.t * 2) % 2 === 0) txt(ctx, T().pressText || "PRESS ANY KEY · CLICK · OR PRESS A BUTTON", W / 2, 650, 30, T().accent);
+        bodyText(ctx, "F = fullscreen   ·   M = mute", W / 2, 698, 20, T().soft);
+        return;
+      }
       T().back(ctx, this.t, "boot");
       T().logo(ctx, this.t, 250);
       if (Math.floor(this.t * 2) % 2 === 0) txt(ctx, T().pressText || "PRESS ANY KEY · CLICK · OR PRESS A BUTTON", W / 2, 520, 30, T().accent);

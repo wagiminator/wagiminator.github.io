@@ -650,6 +650,19 @@ Comic underwater eat-and-grow game in the spirit of Feeding Frenzy. High-resolut
 
 See `games/deep-diner/README.md`.
 
+### Bubble Puff
+
+Cute bubble-blowing platform game in the spirit of Bubble Bobble. High-resolution painted sprites for the dragon (walking, jumping, blinking, blowing), the monsters (two-pose walk, flap and hop animations, red when angry), King Grumble, fruit, power-ups and shots, plus a painted start screen. Playfield and backgrounds are drawn at runtime, music and sounds are synthesized with the Web Audio API.
+
+- 16 rounds in six areas, each with its own layouts, tiles, background and enemies, and a final battle against King Grumble.
+- Trap monsters in bubbles and pop them for chain reactions, fruit and EXTEND letters; ride on bubbles and fall through the floor to the top.
+- Power-ups, a hurry-up timer and a skull ghost for dawdlers.
+- Spoken comments (can be switched off), a song for every area.
+- Keyboard, mouse and gamepad controls, fullscreen mode (F).
+- Highscore list stored in the browser; entering a name is optional.
+
+See `games/bubble-puff/README.md`.
+
 ### Ironfall
 
 Run-and-gun action platformer as a homage to the C64/Amiga classic Turrican (Rainbow Arts, 1990). All graphics are drawn by code, music and sound effects are synthesized with the Web Audio API.
@@ -675,19 +688,6 @@ Cute jump-and-run as a homage to the 1987 home computer classic The Great Giana 
 - Top 10 highscore list stored in the browser; entering a name is optional.
 
 See `games/dreamhop/README.md`.
-
-### Bubble Puff
-
-Cute bubble-blowing platform game in the spirit of Bubble Bobble. All graphics, music and sounds are generated at runtime.
-
-- 16 rounds in six areas, each with its own layouts, tiles, background and enemies, and a final battle against King Grumble.
-- Trap monsters in bubbles and pop them for chain reactions, fruit and EXTEND letters; ride on bubbles and fall through the floor to the top.
-- Power-ups, a hurry-up timer and a skull ghost for dawdlers.
-- Spoken comments (can be switched off), a song for every area.
-- Keyboard, mouse and gamepad controls, fullscreen mode (F).
-- Highscore list stored in the browser; entering a name is optional.
-
-See `games/bubble-puff/README.md`.
 
 ### Alien Armada
 

@@ -142,6 +142,7 @@
   /* ---------- character drawing ---------- */
   function puff(ctx, x, y, face, o = {}) {
     // the hero: a chubby green bubble dragon
+    if (!o.vector && XA.Gfx && XA.Gfx.ok && XA.Gfx.puff(ctx, x, y, face, o)) return;
     const t = o.t || 0, s = o.s || 1;
     ctx.save(); ctx.translate(x, y); ctx.scale(face * s, s);
     if (o.spin) ctx.rotate(o.spin);
@@ -181,6 +182,7 @@
     ctx.restore();
   }
   function enemyDraw(ctx, e, t, o = {}) {
+    if (!o.vector && XA.Gfx && XA.Gfx.ok && XA.Gfx.enemy(ctx, e, t, o)) return;
     const d = ENEMY[e.type] || { col: "#ffffff", col2: "#cccccc" }, x = e.x, y = e.y, f = e.face || 1, angry = e.angry;
     ctx.save(); ctx.translate(x, y); ctx.scale(f * (o.s || 1), o.s || 1);
     if (o.spin) ctx.rotate(o.spin);
@@ -285,7 +287,8 @@
     ctx.beginPath(); ctx.arc(b.x + r * 0.45, b.y + r * 0.35, r * 0.08, 0, TAU); ctx.fill();
     ctx.restore();
   }
-  function fruitDraw(ctx, kind, x, y, t) {
+  function fruitDraw(ctx, kind, x, y, t, vector) {
+    if (!vector && XA.Gfx && XA.Gfx.ok && XA.Gfx.item(ctx, kind, x, y, t)) return;
     ctx.save(); ctx.translate(x, y); ctx.lineJoin = "round"; ctx.lineWidth = 2.5; ctx.strokeStyle = OUT;
     switch (kind) {
       case "cherry": ctx.strokeStyle = "#3a8a2a"; ctx.beginPath(); ctx.moveTo(-6, -10); ctx.quadraticCurveTo(0, -26, 6, -28); ctx.moveTo(7, -10); ctx.quadraticCurveTo(6, -20, 6, -28); ctx.stroke(); ctx.strokeStyle = OUT; ctx.fillStyle = "#e82040"; ctx.beginPath(); ctx.arc(-6, -8, 7, 0, TAU); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(7, -8, 7, 0, TAU); ctx.fill(); ctx.stroke(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(-8, -11, 2, 0, TAU); ctx.arc(5, -11, 2, 0, TAU); ctx.fill(); break;
@@ -642,8 +645,17 @@
     if (b.dead) { ctx.globalAlpha = Math.max(0, 1 - b.dead / 3); }
     if (b.hitT > 0) ctx.filter = "brightness(2.5)";
     ctx.lineJoin = "round"; ctx.lineWidth = 5; ctx.strokeStyle = OUT;
+    bossBody(ctx, b, t, Math.sign(P.x - b.x) || 1);
+    ctx.restore();
+    if (b.dead) { ctx.save(); ctx.globalAlpha = 0.6; bubbleDraw(ctx, { x: b.x, y: b.y, r: b.r * 1.3, ph: 0, life: 9 }, t); ctx.restore(); }
+    // health bar
+    if (!b.dead) { const w = 400; ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(W / 2 - w / 2, FY + 6, w, 14); ctx.fillStyle = "#ff4a6a"; ctx.fillRect(W / 2 - w / 2, FY + 6, (w * b.hp) / b.maxHp, 14); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.strokeRect(W / 2 - w / 2, FY + 6, w, 14); }
+  }
+  function bossBody(ctx, b, t, face, vector) {
+    if (!vector && XA.Gfx && XA.Gfx.ok && XA.Gfx.boss(ctx, b, t, face)) return;
+    ctx.save(); ctx.lineJoin = "round"; ctx.lineWidth = 5; ctx.strokeStyle = OUT;
     const sq = 1 + Math.sin(t * 5) * 0.04;
-    ctx.scale(Math.sign(P.x - b.x) || 1, 1);
+    ctx.scale(face, 1);
     ctx.fillStyle = "#8a4ad0"; ctx.beginPath(); ctx.ellipse(0, 0, b.r * sq, b.r / sq, 0, 0, TAU); ctx.fill(); ctx.stroke();
     ctx.fillStyle = "#c8a0ff"; ctx.beginPath(); ctx.ellipse(10, 18, b.r * 0.6, b.r * 0.5, 0, 0, TAU); ctx.fill();
     // crown
@@ -655,9 +667,6 @@
     ctx.fillStyle = OUT; ctx.beginPath(); ctx.ellipse(12, 30, 26, 10 + Math.sin(t * 6) * 4, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = "#fff"; for (let i = 0; i < 5; i++) ctx.fillRect(-8 + i * 9, 22, 6, 7);
     ctx.restore();
-    if (b.dead) { ctx.save(); ctx.globalAlpha = 0.6; bubbleDraw(ctx, { x: b.x, y: b.y, r: b.r * 1.3, ph: 0, life: 9 }, t); ctx.restore(); }
-    // health bar
-    if (!b.dead) { const w = 400; ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(W / 2 - w / 2, FY + 6, w, 14); ctx.fillStyle = "#ff4a6a"; ctx.fillRect(W / 2 - w / 2, FY + 6, (w * b.hp) / b.maxHp, 14); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.strokeRect(W / 2 - w / 2, FY + 6, w, 14); }
   }
 
   /* ---------- drawing ---------- */
@@ -673,6 +682,7 @@
     if (P.dead > 0 || !(P.inv > 0 && Math.floor(t * 12) % 2)) puff(ctx, P.x, P.y, P.face, { t, walk: P.walk, moving: P.vx !== 0 && P.onGround, jump: !P.onGround, blow: P.blowT > 0, blink: P.blink, spin: P.dead > 0 ? P.spin : 0, dizzy: P.dead > 0, body: G.cheat ? "#e0c040" : undefined });
     for (const b of bubbles) bubbleDraw(ctx, b, t);
     for (const s of shots) {
+      if (XA.Gfx && XA.Gfx.ok && XA.Gfx.shot(ctx, s, t)) continue;
       if (s.kind === "snow") { ctx.fillStyle = "#fff"; ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(s.x, s.y, 8, 0, TAU); ctx.fill(); ctx.stroke(); }
       else if (s.kind === "fire") { ctx.fillStyle = "#ffb020"; ctx.beginPath(); ctx.arc(s.x, s.y, 9, 0, TAU); ctx.fill(); ctx.fillStyle = "#ff4a1a"; ctx.beginPath(); ctx.moveTo(s.x - Math.sign(s.vx) * 4, s.y - 8); ctx.lineTo(s.x - Math.sign(s.vx) * 22, s.y + Math.sin(t * 30) * 4); ctx.lineTo(s.x - Math.sign(s.vx) * 4, s.y + 8); ctx.fill(); }
       else if (s.kind === "bottle") { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.t * 10); ctx.fillStyle = "#60c0a0"; ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(-6, -10, 12, 18, 4); ctx.fill(); ctx.stroke(); ctx.fillRect(-3, -15, 6, 6); ctx.restore(); }
@@ -791,5 +801,6 @@
       if (this.t > 2) bodyText(ctx, "Click or press a button", W / 2, 650, 22, "#ffe0f8");
     },
   };
+  XA.Draw = { puff, enemyDraw, fruitDraw, bossBody, ENEMY, FRUITS, OUT };
   XA.Game = { startRound, hitBoss, get P() { return P; }, get enemies() { return enemies; }, get bubbles() { return bubbles; }, get items() { return items; }, get boss() { return boss; }, popBubble, FX, FY, TS };
 })(window.XA);
