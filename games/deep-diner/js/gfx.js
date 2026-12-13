@@ -154,18 +154,36 @@
     return true;
   };
   const PLANT = ["plant_grass", "plant_kelp", "plant_brown", null, "plant_purple"];
-  // seaweed sways: the sprite is drawn in horizontal slices that bend more towards the top
+  // seaweed sways: each plant is pre-rendered once at its screen size (the back row of the kelp
+  // forest also darkened), then drawn in sheared bands so the stem bends smoothly without steps
+  const plantCache = new Map();
+  function plantImage(f, w, h, far) {
+    const key = f[1] + "|" + f[2] + "|" + Math.round(h) + "|" + far;
+    let cv = plantCache.get(key);
+    if (!cv) {
+      cv = document.createElement("canvas"); cv.width = Math.ceil(w) + 2; cv.height = Math.ceil(h) + 2;
+      const g = cv.getContext("2d");
+      g.drawImage(atlas, f[1], f[2], f[3], f[4], 1, 1, w, h);
+      if (far) { g.globalCompositeOperation = "source-atop"; g.fillStyle = "rgba(6,40,40,0.5)"; g.fillRect(0, 0, cv.width, cv.height); }
+      plantCache.set(key, cv);
+    }
+    return cv;
+  }
   X.kelp = function (c, x, y, h, t, i, wi) {
     const key = PLANT[wi], f = key && F[key];
     if (!f) return false;
-    const far = wi === 1 && i % 2;   // the kelp forest gets a smaller, darker back row
+    const far = wi === 1 && i % 2 ? 1 : 0;   // the kelp forest gets a smaller, darker back row
     if (far) h *= 0.62;
-    const N = 14, w = h * (f[3] / f[4]), sh = f[4] / N, dh = h / N;
+    const w = h * (f[3] / f[4]), im = plantImage(f, w, h, far);
+    const amp = Math.min(26, h * 0.12), N = 8, bh = (h + 2) / N;
+    const off = (u) => Math.sin(t * 1.1 + i * 1.7 + u * 2.4) * amp * u * u;   // u: 0 at the root, 1 at the tip
     c.save(); c.translate(x, y); if (i % 2) c.scale(-1, 1);
-    if (far) c.filter = "brightness(0.55) saturate(0.8)";
     for (let k = 0; k < N; k++) {
-      const kk = N - k - 0.5, off = Math.sin(t * 1.1 + i + (kk / N) * 5) * (kk / N) * 24;
-      c.drawImage(atlas, f[1], f[2] + k * sh, f[3], sh + 0.6, -w / 2 + off, -h + k * dh, w, dh + 0.6);
+      const y0 = -(h + 1) + k * bh, u1 = 1 - k / N, u0 = 1 - (k + 1) / N;   // band from the tip downwards
+      const o1 = off(u1), o0 = off(u0), sh = (o0 - o1) / bh;
+      c.save(); c.transform(1, 0, sh, 1, o1 - sh * y0, 0);
+      c.drawImage(im, 0, k * bh, im.width, bh + (k < N - 1 ? 1 : 0), -im.width / 2, y0, im.width, bh + (k < N - 1 ? 1 : 0));
+      c.restore();
     }
     c.restore();
     return true;

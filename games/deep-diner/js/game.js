@@ -454,6 +454,11 @@
     pops.push({ x: P.x, y: P.y - 60, text: by === "mine" ? "KA-BOOM!" : "CHOMPED!", col: "#ff5050", t: 0, size: 54, big: true });
     if (run.lives > 0) A.say(by === "mine" ? U.pick(["Kaboom! That was a mine.", "Oops. Explosive snack."]) : U.pick(["You got eaten. Rude!", "Ouch! That's gotta hurt.", "Hey! I was swimming here!", "Somebody had you for lunch."]), { force: true });
   }
+  function skipLevel() {
+    if (States.play.done || P.dead > 0) return;
+    A.say(U.pick(["Skipping ahead!", "Next course, please!"]), { force: true });
+    levelDone();
+  }
   function levelDone() {
     if (States.play.done) return;
     States.play.done = true;
@@ -743,7 +748,7 @@
     // lives
     for (let i = 0; i < Math.min(6, run.lives); i++) { const mini = { sp: PLAYER_SP, player: true, x: W - 30 - i * 34, y: 28, r: 11, face: -1, mouth: 0, tilt: 0, lookX: 0, lookY: 0, smile: true, ph: i }; drawFish(ctx, mini, t); }
     bodyText(ctx, `LEVEL ${run.level + 1} · ${WORLDS[L.world].name}`, W / 2, H - 18, 18, "rgba(255,255,255,0.85)");
-    if (G.cheat) { ctx.fillStyle = "#ffd040"; ctx.beginPath(); ctx.arc(W - 12, H - 12, 4, 0, TAU); ctx.fill(); }
+    if (G.cheat) { ctx.fillStyle = "#ffd040"; ctx.beginPath(); ctx.arc(W - 12, H - 12, 4, 0, TAU); ctx.fill(); bodyText(ctx, "N: skip level", W - 26, H - 12, 15, "rgba(255,208,64,0.85)", "right"); }
   }
 
   /* ---------- states ---------- */
@@ -768,6 +773,7 @@
     t: 0, paused: false, done: false, over: false,
     pauseMenu: makeMenu([
       { label: "RESUME", action: () => { States.play.paused = false; XA.Main.setCursor(false); } },
+      { label: "SKIP LEVEL", hidden: () => !G.cheat, action: () => { States.play.paused = false; XA.Main.setCursor(false); skipLevel(); } },
       { label: "HOW TO PLAY", action: () => UI.go("controls", { back: "play" }) },
       { label: "OPTIONS", action: () => UI.go("options", { back: "play" }) },
       { label: "QUIT TO TITLE", action: () => { States.play.paused = false; UI.go("title"); } },
@@ -777,6 +783,7 @@
     input() {
       if (this.paused) { if (I.hit("pause") && this.t > 0) { this.paused = false; XA.Main.setCursor(false); return; } menuInput(this.pauseMenu); return; }
       if (I.hit("pause")) this.pause();
+      if (G.cheat && I.pressed.has("KeyN")) skipLevel();   // cheat: next level
     },
     update(dt) {
       if (this.paused) return;
