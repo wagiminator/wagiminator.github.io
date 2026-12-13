@@ -5,7 +5,7 @@
   const { U, Gfx, Fx, G } = XA;
   const A = XA.Audio;
   const W = U.W, H = U.H, TAU = U.TAU;
-  const { spawn, eshot, ring, aim, canShoot, place, safeY, q, chain, killEnemy, endAtk, circHit, ellHit, bossBase, PAT, BOSSES, ED } = G.lib;
+  const { sway, spawn, eshot, ring, aim, canShoot, place, safeY, q, chain, killEnemy, endAtk, circHit, ellHit, bossBase, PAT, BOSSES, ED } = G.lib;
 
   /* ---------- Stages ---------- */
   G.LEVELS.push(
@@ -390,7 +390,7 @@
       b.hatch = U.lerp(b.hatch, b.hatchT, Math.min(1, dt * 6));
       lasersUpdate(b, dt);
       if (!b.entered) { b.x += (b.cx - b.x) * Math.min(1, dt * 1.0); b.y = vClamp(b, H / 2, 110); if (b.x < b.cx + 8) { b.entered = true; A.sfx("roar"); } return; }
-      b.x = b.cx + Math.sin(b.t * 0.3) * 40;
+      b.x = sway(b, 0.3, 40);
       b.y += (vClamp(b, H / 2 + Math.sin(b.t * 0.5) * 90, 110) - b.y) * Math.min(1, dt * 2);
       if (U.chance(0.5)) Fx.bubbles(b.x + 250, b.y + U.rand(-30, 30), 1, 8);
       if (b.dying) return;
@@ -488,7 +488,7 @@
       lasersUpdate(b, dt);
       b.y += (vClamp(b, H / 2 + Math.sin(b.t * 0.6) * 90, 150) - b.y) * Math.min(1, dt * 2);
       if (!b.entered) { b.x += (b.cx - b.x) * Math.min(1, dt * 1.0); if (b.x < b.cx + 8) { b.entered = true; prisms(6); A.sfx("roar"); } }
-      else b.x = b.cx + Math.sin(b.t * 0.4) * 30;
+      else b.x = sway(b, 0.4, 30);
       b.prisms = b.prisms.filter((e) => !e.dead);
       b.prisms.forEach((e) => { const a = b.t * 0.7 + (e.pi * TAU) / e.pn; e.x = b.x - 20 + Math.cos(a) * 185; e.y = b.y + Math.sin(a) * 180; });
       b.vulnMul = b.prisms.length >= 3 ? 0.2 : 1;
@@ -585,7 +585,7 @@
       if (b.dying) b.slams.length = 0;
       b.y += (vClamp(b, H / 2 + Math.sin(b.t * 0.5) * 60, 140) - b.y) * Math.min(1, dt * 2);
       if (!b.entered) { b.x += (b.cx - b.x) * Math.min(1, dt * 1.0); if (b.x < b.cx + 8) { b.entered = true; A.sfx("roar"); } return; }
-      b.x = b.cx + Math.sin(b.t * 0.35) * 30;
+      b.x = sway(b, 0.35, 30);
       if (b.dying) return;
       const P2 = b.hp < b.maxHp * 0.5;
       if (!cycle(b, dt, P2 ? [0, 1, 2, 3, 1, 2] : [0, 1, 2], P2)) return;
@@ -775,7 +775,7 @@
       lasersUpdate(b, dt);
       b.y += (vClamp(b, H / 2 + Math.sin(b.t * 0.45) * 80, 150) - b.y) * Math.min(1, dt * 2);
       if (!b.entered) { b.x += (b.cx - b.x) * Math.min(1, dt * 0.9); if (b.x < b.cx + 8) { b.entered = true; gens(4); A.sfx("roar"); } }
-      else b.x = b.cx + Math.sin(b.t * 0.3) * 30;
+      else b.x = sway(b, 0.3, 30);
       b.gens = b.gens.filter((e) => !e.dead);
       b.gens.forEach((e) => { const a = b.t * 0.3 + e.off + (e.gi * TAU) / e.gn + Math.PI / 4; e.x = b.x + Math.cos(a) * 210; e.y = b.y + Math.sin(a) * 190; });
       b.vulnMul = b.gens.length ? 0.15 : 1;

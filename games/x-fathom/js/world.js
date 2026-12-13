@@ -798,6 +798,13 @@
   const circHit = (c, x, y, r) => U.dist2(c.x, c.y, x, y) < (c.r + r) * (c.r + r);
   const ellHit = (c, x, y, r) => { const dx = (x - c.x) / (c.rx + r), dy = (y - c.y) / (c.ry + r); return dx * dx + dy * dy < 1; };
   function endAtk(b, cool) { b.atk = -1; b.cool = cool; }
+  // side-to-side drift of a boss after it has swum in: it starts exactly where the entry ended
+  // (time counted from arrival, the remaining offset fades out), so the boss does not jump
+  function sway(b, w, amp) {
+    if (b.t0 === undefined) { b.t0 = b.t; b.x0 = b.x; }
+    const t = b.t - b.t0;
+    return b.cx + Math.sin(t * w) * amp + (b.x0 - b.cx) * Math.exp(-t * 1.5);
+  }
 
   const BOSSES = {
     crab() {
@@ -818,7 +825,7 @@
       b.update = (dt) => {
         b.t += dt;
         if (!b.entered) { b.x += (b.cx - b.x) * Math.min(1, dt * 1.1); if (b.x < b.cx + 8) b.entered = true; }
-        else b.x = b.cx + Math.sin(b.t * 0.45) * 70;
+        else b.x = sway(b, 0.45, 70);
         b.y = Math.max(250, G.floorAt(b.x) - 128 - Math.abs(Math.sin(b.t * 3)) * 6);
         if (b.dying || !b.entered) return;
         const P2 = b.hp < b.maxHp * 0.5;
@@ -1539,7 +1546,7 @@
   };
 
   // Building blocks for the deep zone (deep.js)
-  G.lib = { spawn, eshot, ring, aim, canShoot, place, safeY, q, chain, killEnemy, damageEnemy, drop, endAtk, circHit, ellHit, bossBase, hitE, PAT, BOSSES, ED, bossDamage };
+  G.lib = { sway, spawn, eshot, ring, aim, canShoot, place, safeY, q, chain, killEnemy, damageEnemy, drop, endAtk, circHit, ellHit, bossBase, hitE, PAT, BOSSES, ED, bossDamage };
 
   G.progress = () => (G.phase === "fight" || G.phase === "intro" ? Math.min(1, G.seqIndex / G.L.seq.length) : 1);
 
