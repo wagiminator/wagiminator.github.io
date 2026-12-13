@@ -763,9 +763,13 @@
         const h = U.hash(i, seed);
         if (h > (fl ? 0.6 : 0.35)) continue;
         if (!fl && decos.bmp && th.key === "wreck") continue; // ship wrecks do not hang from the ceiling
-        const wx = i * sp + U.hash(i, seed + 1) * 60, x = wx - camX, y = fn(wx);
+        const wx = i * sp + U.hash(i, seed + 1) * 60, x = wx - camX;
         const d = decos[Math.floor(U.hash(i, seed + 2) * decos.length)], sc = 0.6 + U.hash(i, seed + 3) * 0.45;
         const w = d.w * sc, hh = d.h * sc;
+        // the whole foot sits in the rock: on a slope, take the deepest point of the edge under it
+        // (floor: the lowest, ceiling: the highest) instead of the point under its centre
+        let y = fn(wx);
+        for (let s = -w * 0.36; s <= w * 0.36; s += 4) { const v = fn(wx + s); y = fl ? Math.max(y, v) : Math.min(y, v); }
         if (d.pix) ctx.imageSmoothingEnabled = false;
         if (fl) ctx.drawImage(d, x - w / 2, y - hh + 6, w, hh);
         else { ctx.save(); ctx.translate(x, y - 6); ctx.scale(1, -1); ctx.drawImage(d, -w / 2, -hh, w, hh); ctx.restore(); }
