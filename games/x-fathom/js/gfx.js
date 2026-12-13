@@ -468,6 +468,7 @@
         if (!im) continue;
         const c = fromImage(im, As.SPR[k][0], As.SPR[k][1]);
         const m = /^(coral|wreck|lava|hive|foundry|crystal|ice|core)(\d)$/.exec(k);
+        if (k === "lava1") c.vent = [0.448, 0.565];   // the little volcano: its crater (smoke is animated, see drawTerrain)
         if (m) { if (!Gfx.deco[m[1]] || !Gfx.deco[m[1]].bmp) { Gfx.deco[m[1]] = []; Gfx.deco[m[1]].bmp = true; } Gfx.deco[m[1]][+m[2]] = c; continue; }
         Gfx.spr[k] = c; Gfx.white[k] = whiteOf(c);
       }
@@ -698,6 +699,44 @@
     ctx.globalAlpha = 1;
   }
 
+  // smoke rising from the crater of a little volcano: soft puffs that grow, drift and fade, plus a glowing vent
+  // pixel-art smoke puffs (radius 2..8 Amiga pixels): light grey with a shaded side, a highlight and a dark rim
+  const PUFFS = [];
+  for (let r = 2; r <= 8; r++) {
+    const n = 2 * r + 3, c = document.createElement("canvas"); c.width = c.height = n;
+    const g = c.getContext("2d"), ctr = n / 2;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const dx = x + 0.5 - ctr, dy = y + 0.5 - ctr, d = Math.hypot(dx, dy);
+      if (d > r + 1) continue;
+      g.fillStyle = d > r ? "#4a4650" : dx + dy > r * 0.55 ? "#8d8995" : dx + dy < -r * 0.7 ? "#e6e2ea" : "#bdb8c4";
+      g.fillRect(x, y, 1, 1);
+    }
+    PUFFS.push(c);
+  }
+  const GLOW = (function () {
+    const c = document.createElement("canvas"); c.width = c.height = 32;
+    const g = c.getContext("2d"); g.fillStyle = rad(g, 16, 16, 0, 16, [[0, "rgba(255,170,60,0.9)"], [0.5, "rgba(255,90,20,0.35)"], [1, "rgba(255,60,0,0)"]]);
+    g.fillRect(0, 0, 32, 32);
+    return c;
+  })();
+  // smoke rising from the crater of a little volcano: puffs that grow, drift and fade, and a glowing vent
+  function ventSmoke(ctx, vx, vy, sc, t, i) {
+    const N = 9, L = 3.2, ph = U.hash(i, 91) * L;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 0.45 + 0.25 * Math.sin(t * 5 + i);
+    ctx.drawImage(GLOW, vx - 12 * sc, vy - 10 * sc, 24 * sc, 18 * sc);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.imageSmoothingEnabled = false;
+    for (let k = 0; k < N; k++) {
+      const u = (((t + ph) / L + k / N) % 1 + 1) % 1;
+      const im = PUFFS[Math.min(PUFFS.length - 1, Math.floor(u * PUFFS.length * 0.999))], s = im.width * 2 * sc;
+      const px = vx + u * u * 34 * sc + Math.sin(u * 6 + i + k * 1.7) * 4 * sc, py = vy - 4 * sc - u * 74 * sc;   // drifts off with the current
+      ctx.globalAlpha = Math.min(1, (1 - u) * 1.8) * Math.min(1, u * 8);
+      ctx.drawImage(im, Math.round(px - s / 2), Math.round(py - s / 2), s, s);
+    }
+    ctx.restore();
+  }
   Gfx.drawTerrain = function (ctx, th, camX, terr, t) {
     if (!Gfx._pat) Gfx._pat = ctx.createPattern(Gfx.rockTex, "repeat");
     const tex = Gfx.bg && Gfx.bg[th.key + "Tex"];
@@ -771,7 +810,7 @@
         let y = fn(wx);
         for (let s = -w * 0.36; s <= w * 0.36; s += 4) { const v = fn(wx + s); y = fl ? Math.max(y, v) : Math.min(y, v); }
         if (d.pix) ctx.imageSmoothingEnabled = false;
-        if (fl) ctx.drawImage(d, x - w / 2, y - hh + 6, w, hh);
+        if (fl) { ctx.drawImage(d, x - w / 2, y - hh + 6, w, hh); if (d.vent) ventSmoke(ctx, x - w / 2 + d.vent[0] * w, y - hh + 6 + d.vent[1] * hh, sc, t, i); }
         else { ctx.save(); ctx.translate(x, y - 6); ctx.scale(1, -1); ctx.drawImage(d, -w / 2, -hh, w, hh); ctx.restore(); }
         ctx.imageSmoothingEnabled = true;
       }
