@@ -107,10 +107,11 @@
     t: 0, idle: 0,
     menu: makeMenu([
       { label: "START GAME", action: () => T().start() },
+      { label: "2 PLAYERS", hidden: () => !T().start2, action: () => T().start2() },
       { label: "CONTROLS", action: () => setState("controls") },
       { label: "OPTIONS", action: () => setState("options") },
       { label: "HIGHSCORES", action: () => setState("highscores") },
-    ], 400),
+    ], 368),
     enter() { this.t = 0; A.playSong(T().songs.title); XA.Main.setCursor(true); },
     input() { menuInput(this.menu); },
     update(dt) { this.t += dt; },
@@ -157,12 +158,19 @@
       th.back(ctx, this.t, "menu");
       txt(ctx, "HOW TO PLAY", W / 2, 60, 52, th.accent);
       const cols = th.controls, cw = (W - 80) / cols.length;
+      const two = th.controls2, ph = two ? 236 : 440;
       cols.forEach(([title, rows], k) => {
         const x = 40 + k * cw;
-        panel(ctx, x + 8, 110, cw - 16, 440);
+        panel(ctx, x + 8, 110, cw - 16, ph);
         txt(ctx, title, x + cw / 2, 145, 30, th.accent);
         rows.forEach(([a, b], i) => { bodyText(ctx, a, x + 28, 190 + i * 32, 20, th.keyCol || "#ffe070", "left"); bodyText(ctx, b, x + cw - 28, 190 + i * 32, 20, "#ffffff", "right"); });
       });
+      if (two) {
+        // an extra panel for the two-player mode
+        panel(ctx, 48, 358, W - 96, 196);
+        txt(ctx, two[0], W / 2, 390, 28, th.accent);
+        two[1].forEach(([a, b], i) => { bodyText(ctx, a, 76, 430 + i * 32, 20, th.keyCol || "#ffe070", "left"); bodyText(ctx, b, 290, 430 + i * 32, 20, "#ffffff", "left"); });
+      }
       panel(ctx, 48, 566, W - 96, 96);
       wrap(ctx, th.howto, 72, 594, W - 144, 26, 20, "#ffffff");
       bodyText(ctx, "Press any button", W / 2, 694, 20, th.soft);

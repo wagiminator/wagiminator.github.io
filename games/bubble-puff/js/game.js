@@ -50,8 +50,14 @@
       ["MOUSE", [["mouse left / right", "walk towards it"], ["left button", "blow a bubble"], ["right button", "jump"], ["Esc", "pause"]]],
       ["GAMEPAD", [["stick / D-pad", "walk"], ["A", "jump"], ["B / X", "blow a bubble"], ["Start", "pause"]]],
     ],
+    controls2: ["2 PLAYERS (CO-OP)", [
+      ["Player 1 (green)", "A D walk · W jump · Space / left Shift / C / X blow · mouse"],
+      ["Player 2 (blue)", "← → walk · ↑ jump · Enter / right Shift / Numpad 0 blow"],
+      ["Gamepads", "with two gamepads each player has one, a single gamepad plays player 2"],
+      ["Together", "shared score, own lives; extra lives go to both"]]],
     howto: "Blow bubbles to trap the monsters, then pop the bubbles by touching them – popping many at once gives a big bonus. Hold jump while landing on a bubble to bounce on it. Collect the fruit, catch the E-X-T-E-N-D letters for an extra life and don't dawdle: the round gets angry if you take too long!",
-    start() { newGame(); },
+    start() { newGame(1); },
+    start2() { newGame(2); },
     back(ctx, t, kind) { drawBackground(ctx, kind === "menu" ? 4 : 0, t); if (kind !== "menu") attract(ctx, t); else { ctx.fillStyle = "rgba(20,0,40,0.35)"; ctx.fillRect(0, 0, W, H); } },
     logo(ctx, t, y) { logo(ctx, t, y); },
   };
@@ -333,11 +339,25 @@
   }
 
   /* ---------- game ---------- */
-  let P, enemies, bubbles, items, shots, pops, parts, boss, round, roundT, hurry, skel, clearT, letterT, chainId = 0;
-  function newGame() {
-    G.run = { score: 0, lives: 3, round: 0, cheated: G.cheat, extend: [], won: false, nextLife: 50000 };
+  let P, PL = [], enemies, bubbles, items, shots, pops, parts, boss, round, roundT, hurry, skel, clearT, letterT, chainId = 0;
+  // two-player co-op: player 1 starts bottom left (green), player 2 bottom right (blue); shared score, own lives
+  const SPAWN = [[FX + 3.5 * TS, 1], [FX + FW - 3.5 * TS, -1]], P2COL = "#5aa8ff";
+  const KEYS2 = [
+    { left: ["KeyA"], right: ["KeyD"], jump: ["KeyW"], fire: ["Space", "ShiftLeft", "KeyC", "KeyX"] },
+    { left: ["ArrowLeft"], right: ["ArrowRight"], jump: ["ArrowUp"], fire: ["Enter", "NumpadEnter", "ShiftRight", "Numpad0"] },
+  ];
+  function newGame(players = 1) {
+    G.run = { score: 0, round: 0, cheated: G.cheat, extend: [], won: false, nextLife: 50000, players, pl: Array.from({ length: players }, () => ({ lives: 3, pow: {}, out: false })) };
     startRound(0);
   }
+  const alive = (p) => p && !p.out && p.dead <= 0;
+  // the player a monster goes after: the nearest one still in play
+  function near(o) {
+    let best = null, bd = 1e9;
+    for (const p of PL) { if (!alive(p)) continue; const d = Math.abs(p.x - o.x) + Math.abs(p.y - o.y); if (d < bd) { bd = d; best = p; } }
+    return best || PL.find((p) => !p.out) || PL[0];
+  }
+  function extraLife() { for (const st of G.run.pl) if (!st.out) st.lives++; }
   function startRound(n) {
     const run = G.run;
     run.round = n; round = n;
@@ -351,8 +371,8 @@
       enemies.push(mkEnemy(type, FX + (s.c + 0.5) * TS, FY + (s.r + 1) * TS, s.c < COLS / 2 ? 1 : -1));
     }
     if (n === 15) boss = { x: FX + FW * 0.7, y: FY + 200, vx: -140, vy: 90, r: 70, hp: 60, maxHp: 60, throwT: 2, hitT: 0, dead: 0, ph: 0 };
-    const keep = P ? { pow: P.pow } : { pow: {} };
-    P = { x: FX + 3.5 * TS, y: FY + 20 * TS, vx: 0, vy: 0, face: 1, onGround: true, w: 26, h: 40, blowT: 0, cool: 0, inv: 2, dead: 0, walk: 0, blink: false, blinkT: 3, pow: keep.pow };
+    PL = run.pl.map((st, i) => ({ idx: i, st, out: st.out, x: SPAWN[i][0], y: FY + 20 * TS, vx: 0, vy: 0, face: SPAWN[i][1], onGround: true, w: 26, h: 40, blowT: 0, cool: 0, inv: 2, dead: 0, walk: 0, blink: false, blinkT: 3 + i, pow: st.pow }));
+    P = PL[0];
     UI.go("roundintro");
   }
   function mkEnemy(type, x, y, face) { return { type, x, y, vx: 0, vy: 0, face, onGround: false, w: 28, h: 30, t: 0, ph: Math.random() * 6, jumpT: U.rand(1, 3), shotT: U.rand(2, 4), angry: false, think: 0 }; }
@@ -360,7 +380,7 @@
     if (G.cheat) { G.run.cheated = true; if (x !== undefined) pops.push({ x, y, text: "+0", col: "#aaa", t: 0 }); return; }
     G.run.score += n;
     if (x !== undefined) pops.push({ x, y, text: `${U.fmt(n)}`, col: col || "#ffffff", t: 0 });
-    if (G.run.score >= G.run.nextLife) { G.run.nextLife += 80000; G.run.lives++; A.sfx("extend"); A.say("One up!", { pitch: 1.5 }); }
+    if (G.run.score >= G.run.nextLife) { G.run.nextLife += 80000; extraLife(); A.sfx("extend"); A.say("One up!", { pitch: 1.5 }); }
   }
 
   // shared platform physics for everything that walks
@@ -398,37 +418,8 @@
     // hurry up and the ghost that cannot be trapped
     if (!hurry && roundT > 40 && !boss && clearT < 0) { hurry = true; A.sfx("hurry"); A.say("Hurry up!", { pitch: 1.4, force: true }); A.playSong("hurry"); pops.push({ x: FX + FW / 2, y: FY + FH / 2, text: "HURRY UP!", col: "#ff4a6a", t: 0, size: 64, big: true }); for (const e of enemies) e.angry = true; }
     if (hurry && !skel && roundT > 55 && clearT < 0) { skel = { x: FX + FW / 2, y: FY + 60, type: "skel", w: 30, h: 36, face: 1 }; A.say("Uh oh! Here comes Skully!", { pitch: 1.2 }); }
-    // player
-    let mx = 0;
-    if (I.held("left")) mx -= 1; if (I.held("right")) mx += 1;
-    if (I.pad.connected && Math.abs(I.pad.axes[0]) > 0.3) mx = Math.sign(I.pad.axes[0]);
-    const m = I.mouse;
-    if (I.lastDevice === "mouse" && m.inside) { const dx = m.x - P.x; if (Math.abs(dx) > 18) mx = Math.sign(dx); }
-    const jumpHeld = I.held("jump") || (m.buttons & 4) !== 0 || (m.buttons & 2) !== 0;
-    const jumpHit = I.hit("jump") || m.rclicked || m.mclicked;
-    const blowHit = I.hit("fire") || m.clicked || (I.pad.connected && (I.pad.pressed.has(1) || I.pad.pressed.has(2)));
-    if (P.dead > 0) {
-      P.dead -= dt; P.spin = (P.spin || 0) + dt * 14; P.vy = Math.min(P.vy + GRAV * 0.5 * dt, 200); P.y += P.vy * dt * 0.3;
-      if (P.dead <= 0) {
-        if (run.lives <= 0) { gameOver(); return; }
-        Object.assign(P, { x: FX + 3.5 * TS, y: FY + 20 * TS, vx: 0, vy: 0, inv: 2.5, spin: 0, face: 1 });
-      }
-    } else {
-      const sp = 175 * (P.pow.shoe ? 1.35 : 1);
-      P.vx = mx * sp;
-      if (mx) P.face = mx;
-      if (jumpHit && P.onGround) { P.vy = -JUMP; A.sfx("jump"); }
-      physics(P, dt);
-      P.walk += dt * (mx ? 1 : 0);
-      P.inv = Math.max(0, P.inv - dt);
-      P.cool -= dt; P.blowT = Math.max(0, P.blowT - dt);
-      if (blowHit && P.cool <= 0) {
-        P.cool = P.pow.pink ? 0.16 : 0.32; P.blowT = 0.18;
-        bubbles.push({ x: P.x + P.face * 22, y: P.y - 26, vx: P.face * 640 * (P.pow.blue ? 1.45 : 1), vy: 0, r: 20, t: 0, life: 10, ph: Math.random() * 6, shoot: true, own: 0.25 });
-        A.sfx("blow");
-      }
-    }
-    P.blinkT -= dt; if (P.blinkT < 0) { P.blink = !P.blink; P.blinkT = P.blink ? 0.12 : U.rand(2, 4); }
+    // players
+    for (const pl of PL) { if (pl.out) continue; P = pl; updatePlayer(pl, dt); if (States.play.over) return; }
 
     // bubbles
     const topY = FY + TS + 24, cx = FX + FW / 2;
@@ -455,12 +446,13 @@
         if (b.e) { const e = b.e; e.caught = false; e.angry = true; e.x = b.x; e.y = b.y + 18; e.vy = -200; A.say(U.pick(["It escaped!", "Grr!"]), { pitch: 1.4, gap: 4000 }); b.e = null; }
         b.popT = 0.01; A.sfx("pop");
       }
-      // the player pops bubbles – or bounces on them
-      if (P.dead <= 0 && b.own <= 0 && !b.popT) {
-        const dx = P.x - b.x, dy = (P.y - 20) - b.y;
+      // the players pop bubbles – or bounce on them
+      for (const pl of PL) {
+        if (!alive(pl) || b.own > 0 || b.popT) continue;
+        const dx = pl.x - b.x, dy = (pl.y - 20) - b.y;
         if (Math.hypot(dx, dy) < b.r + 18) {
-          if (jumpHeld && P.vy > 0 && P.y - 10 < b.y && !b.e) { P.vy = -JUMP * 0.8; A.sfx("bounce"); b.y += 6; }
-          else popBubble(b, ++chainId);
+          if (pl.jumpHeld && pl.vy > 0 && pl.y - 10 < b.y && !b.e) { pl.vy = -JUMP * 0.8; A.sfx("bounce"); b.y += 6; }
+          else { P = pl; popBubble(b, ++chainId); }
         }
       }
     }
@@ -482,7 +474,7 @@
         if (e.t > 5) { e.gone = true; dropItem(U.clamp(e.x, FX + 80, FX + FW - 80), FY + 20 * TS, e.fruitIdx); }
         continue;
       }
-      const d = ENEMY[e.type], spd = d.speed * (e.angry ? 1.6 : 1) * (1 + round * 0.02);
+      const d = ENEMY[e.type], spd = d.speed * (e.angry ? 1.6 : 1) * (1 + round * 0.02), T = near(e);
       if (d.kind === "flyer") {
         if (!e.vx) { e.vx = spd * (Math.random() < 0.5 ? 1 : -1); e.vy = spd * 0.7 * (Math.random() < 0.5 ? 1 : -1); }
         e.vx = Math.sign(e.vx) * spd; e.vy = Math.sign(e.vy) * spd * 0.7;
@@ -491,7 +483,7 @@
         if (e.y < FY + TS + 34 || e.y > FY + FH - TS) { e.vy = -e.vy; e.y = U.clamp(e.y, FY + TS + 34, FY + FH - TS); }
         e.face = Math.sign(e.vx);
       } else if (d.kind === "chaser") {
-        const tx = P.x - e.x, ty = P.y - 20 - e.y, l = Math.hypot(tx, ty) || 1;
+        const tx = T.x - e.x, ty = T.y - 20 - e.y, l = Math.hypot(tx, ty) || 1;
         e.x += (tx / l) * spd * dt + Math.sin(e.t * 2) * 0.5; e.y += (ty / l) * spd * dt * 0.8 + Math.cos(e.t * 3) * 0.6;
         e.face = Math.sign(tx) || 1;
       } else {
@@ -499,27 +491,27 @@
         if (e.onGround) {
           if (d.kind === "hopper") {
             e.vx = 0; e.jumpT -= dt;
-            if (e.jumpT <= 0) { e.jumpT = U.rand(0.4, 1.0) / (e.angry ? 1.6 : 1); e.face = P.x > e.x ? 1 : -1; if (Math.random() < 0.3) e.face = -e.face; e.vx = e.face * spd * 1.6; e.vy = -JUMP * U.rand(0.7, 1.0); }
+            if (e.jumpT <= 0) { e.jumpT = U.rand(0.4, 1.0) / (e.angry ? 1.6 : 1); e.face = T.x > e.x ? 1 : -1; if (Math.random() < 0.3) e.face = -e.face; e.vx = e.face * spd * 1.6; e.vy = -JUMP * U.rand(0.7, 1.0); }
           } else {
             e.think -= dt;
-            if (e.think <= 0) { e.think = U.rand(0.5, 1.5); if (Math.random() < 0.35) e.face = P.x > e.x ? 1 : -1; }
+            if (e.think <= 0) { e.think = U.rand(0.5, 1.5); if (Math.random() < 0.35) e.face = T.x > e.x ? 1 : -1; }
             if (!groundAhead(e, e.face) && Math.random() < 0.6) e.face = -e.face;
             e.vx = e.face * spd;
             e.jumpT -= dt;
-            if (e.jumpT <= 0) { e.jumpT = U.rand(1, 3); if ((P.y < e.y - 50 && Math.abs(P.x - e.x) < 240) || Math.random() < 0.15) e.vy = -JUMP; }
-            if (d.kind === "shooter") { e.shotT -= dt; if (e.shotT <= 0 && Math.abs(P.y - e.y) < 30 && Math.sign(P.x - e.x) === e.face && P.dead <= 0) { e.shotT = U.rand(2, 3.5) / (e.angry ? 1.5 : 1); shots.push({ x: e.x + e.face * 18, y: e.y - 18, vx: e.face * 260, vy: 0, kind: d.shot, t: 0, w: 16, h: 16 }); A.sfx("shoot"); } }
+            if (e.jumpT <= 0) { e.jumpT = U.rand(1, 3); if ((T.y < e.y - 50 && Math.abs(T.x - e.x) < 240) || Math.random() < 0.15) e.vy = -JUMP; }
+            if (d.kind === "shooter") { e.shotT -= dt; if (e.shotT <= 0 && Math.abs(T.y - e.y) < 30 && Math.sign(T.x - e.x) === e.face && alive(T)) { e.shotT = U.rand(2, 3.5) / (e.angry ? 1.5 : 1); shots.push({ x: e.x + e.face * 18, y: e.y - 18, vx: e.face * 260, vy: 0, kind: d.shot, t: 0, w: 16, h: 16 }); A.sfx("shoot"); } }
           }
         }
         physics(e, dt);
         if (e.hitWall) e.face = -e.face;
       }
-      // touching the player hurts
-      if (P.dead <= 0 && P.inv <= 0 && overlap(P, e)) hurtPlayer();
+      // touching a player hurts
+      for (const pl of PL) if (alive(pl) && pl.inv <= 0 && overlap(pl, e)) hurtPlayer(pl);
     }
     enemies = enemies.filter((e) => !e.gone);
-    if (skel) { const tx = P.x - skel.x, ty = P.y - 20 - skel.y, l = Math.hypot(tx, ty) || 1; skel.x += (tx / l) * 95 * dt; skel.y += (ty / l) * 95 * dt; skel.face = Math.sign(tx) || 1; if (P.dead <= 0 && P.inv <= 0 && Math.hypot(tx, ty) < 32) hurtPlayer(); }
+    if (skel) { const T = near(skel), tx = T.x - skel.x, ty = T.y - 20 - skel.y, l = Math.hypot(tx, ty) || 1; skel.x += (tx / l) * 95 * dt; skel.y += (ty / l) * 95 * dt; skel.face = Math.sign(tx) || 1; for (const pl of PL) if (alive(pl) && pl.inv <= 0 && Math.hypot(pl.x - skel.x, pl.y - 20 - skel.y) < 32) hurtPlayer(pl); }
     // enemy shots
-    for (const s of shots) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.kind === "bottle") s.vy += 600 * dt; if (P.dead <= 0 && P.inv <= 0 && Math.hypot(P.x - s.x, P.y - 20 - s.y) < 22) { hurtPlayer(); s.gone = true; } if (s.x < FX || s.x > FX + FW || s.y > FY + FH + 20) s.gone = true; }
+    for (const s of shots) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.kind === "bottle") s.vy += 600 * dt; if (!s.friendly) for (const pl of PL) if (!s.gone && alive(pl) && pl.inv <= 0 && Math.hypot(pl.x - s.x, pl.y - 20 - s.y) < 22) { hurtPlayer(pl); s.gone = true; } if (s.x < FX || s.x > FX + FW || s.y > FY + FH + 20) s.gone = true; }
     shots = shots.filter((s) => !s.gone);
     // boss
     if (boss) updateBoss(dt);
@@ -527,7 +519,7 @@
     for (const it of items) {
       it.t += dt;
       if (!it.landed) { it.vy = Math.min(MAXFALL, it.vy + GRAV * dt); const oldY = it.y; it.y += it.vy * dt; const r = Math.floor((it.y - FY) / TS); for (let rr = Math.max(1, Math.floor((oldY - FY) / TS)); rr <= r; rr++) { const c = Math.floor((it.x - FX) / TS); if (standable(c, rr) && oldY <= tileTop(rr) + 1 && it.y >= tileTop(rr)) { it.y = tileTop(rr); it.landed = true; break; } } if (it.y > FY + FH) it.y = FY + 40; }
-      if (P.dead <= 0 && Math.abs(P.x - it.x) < 28 && Math.abs(P.y - it.y) < 34) collect(it);
+      for (const pl of PL) if (!it.gone && alive(pl) && Math.abs(pl.x - it.x) < 28 && Math.abs(pl.y - it.y) < 34) collect(it, pl);
       if (it.t > 12) it.gone = true;
     }
     items = items.filter((it) => !it.gone);
@@ -547,6 +539,69 @@
     // round cleared?
     if (clearT < 0 && !enemies.length && (!boss || boss.gone)) { clearT = 3.5; skel = null; if (!boss) { A.say(U.pick(["Round clear!", "Yay! All popped!", "Great job!", "Super!"]), { pitch: 1.5, force: true }); A.playSong(WORLDS[worldIdx].song); } }
     if (clearT >= 0) { clearT -= dt; if (clearT <= 0) nextRound(); }
+  }
+  function readInput(pl) {
+    const m = I.mouse;
+    let mx = 0, jumpHeld = false, jumpHit = false, blowHit = false;
+    if (PL.length < 2) {
+      if (I.held("left")) mx -= 1; if (I.held("right")) mx += 1;
+      if (I.pad.connected && Math.abs(I.pad.axes[0]) > 0.3) mx = Math.sign(I.pad.axes[0]);
+      if (I.lastDevice === "mouse" && m.inside) { const dx = m.x - pl.x; if (Math.abs(dx) > 18) mx = Math.sign(dx); }
+      jumpHeld = I.held("jump") || (m.buttons & 4) !== 0 || (m.buttons & 2) !== 0;
+      jumpHit = I.hit("jump") || m.rclicked || m.mclicked;
+      blowHit = I.hit("fire") || m.clicked || (I.pad.connected && (I.pad.pressed.has(1) || I.pad.pressed.has(2)));
+      return { mx, jumpHeld, jumpHit, blowHit };
+    }
+    // two players: own keys; with two pads each player has one, a single pad belongs to player 2
+    const K = KEYS2[pl.idx];
+    if (I.keyHeld(K.left)) mx -= 1; if (I.keyHeld(K.right)) mx += 1;
+    jumpHeld = I.keyHeld(K.jump); jumpHit = I.keyHit(K.jump); blowHit = I.keyHit(K.fire);
+    const n = I.pads.length, pi = n >= 2 ? pl.idx : n === 1 && pl.idx === 1 ? 0 : -1;
+    if (pi >= 0) {
+      const pd = I.pads[pi];
+      if (Math.abs(pd.axes[0]) > 0.3) mx = Math.sign(pd.axes[0]);
+      if (pd.buttons[14]) mx = -1; if (pd.buttons[15]) mx = 1;
+      jumpHeld = jumpHeld || !!(pd.buttons[0] || pd.buttons[3]);
+      jumpHit = jumpHit || pd.pressed.has(0) || pd.pressed.has(3);
+      blowHit = blowHit || pd.pressed.has(1) || pd.pressed.has(2) || pd.pressed.has(5) || pd.pressed.has(7);
+    }
+    if (pl.idx === 0 && I.lastDevice === "mouse" && m.inside) {
+      const dx = m.x - pl.x; if (Math.abs(dx) > 18) mx = Math.sign(dx);
+      jumpHeld = jumpHeld || (m.buttons & 6) !== 0; jumpHit = jumpHit || m.rclicked || m.mclicked; blowHit = blowHit || m.clicked;
+    }
+    return { mx, jumpHeld, jumpHit, blowHit };
+  }
+  function updatePlayer(P, dt) {
+    const { mx, jumpHeld, jumpHit, blowHit } = readInput(P);
+    P.jumpHeld = jumpHeld;
+    if (P.dead > 0) {
+      P.dead -= dt; P.spin = (P.spin || 0) + dt * 14; P.vy = Math.min(P.vy + GRAV * 0.5 * dt, 200); P.y += P.vy * dt * 0.3;
+      if (P.dead <= 0) {
+        if (P.st.lives <= 0) {
+          P.out = P.st.out = true;
+          if (PL.every((p) => p.out)) { gameOver(); return; }
+          A.say(`Player ${P.idx + 1} is out!`, { pitch: 1.4, force: true });
+          return;
+        }
+        Object.assign(P, { x: SPAWN[P.idx][0], y: FY + 20 * TS, vx: 0, vy: 0, inv: 2.5, spin: 0, face: SPAWN[P.idx][1] });
+      }
+    } else {
+      const sp = 175 * (P.pow.shoe ? 1.35 : 1);
+      P.vx = mx * sp;
+      if (mx) P.face = mx;
+      if (jumpHit && P.onGround) { P.vy = -JUMP; A.sfx("jump"); }
+      physics(P, dt);
+      P.walk += dt * (mx ? 1 : 0);
+      P.inv = Math.max(0, P.inv - dt);
+      P.cool -= dt; P.blowT = Math.max(0, P.blowT - dt);
+      if (blowHit && P.cool <= 0) {
+        P.cool = P.pow.pink ? 0.16 : 0.32; P.blowT = 0.18;
+        bubbles.push({ x: P.x + P.face * 22, y: P.y - 26, vx: P.face * 640 * (P.pow.blue ? 1.45 : 1), vy: 0, r: 20, t: 0, life: 10, ph: Math.random() * 6, shoot: true, own: 0.25 });
+        A.sfx("blow");
+      }
+    }
+    P.blinkT -= dt; if (P.blinkT < 0) { P.blink = !P.blink; P.blinkT = P.blink ? 0.12 : U.rand(2, 4); }
+
   }
   function popBubble(b, chain) {
     if (b.popT) return;
@@ -572,7 +627,7 @@
     if (b.letter) {
       if (!G.run.extend.includes(b.li)) G.run.extend.push(b.li);
       A.sfx("letter"); pops.push({ x: b.x, y: b.y - 30, text: b.letter, col: "#ffe040", t: 0, size: 40 });
-      if (G.run.extend.length >= 6) { G.run.extend = []; G.run.lives++; A.sfx("extend"); A.say("Extend! Extra life!", { pitch: 1.4, force: true }); pops.push({ x: FX + FW / 2, y: FY + FH / 2, text: "EXTEND!", col: "#ff6ab0", t: 0, size: 80, big: true }); }
+      if (G.run.extend.length >= 6) { G.run.extend = []; extraLife(); A.sfx("extend"); A.say("Extend! Extra life!", { pitch: 1.4, force: true }); pops.push({ x: FX + FW / 2, y: FY + FH / 2, text: "EXTEND!", col: "#ff6ab0", t: 0, size: 80, big: true }); }
     }
     if (b.zap) { shots.push({ x: b.x, y: b.y, vx: P.face * 760, vy: 0, kind: "zap", t: 0, friendly: true, w: 40, h: 20 }); A.sfx("zap"); }
     // neighbours pop too, one after another
@@ -583,7 +638,7 @@
     const [kind, pts] = FRUITS[U.clamp(fi, 0, FRUITS.length - 1)];
     items.push({ x, y: y - 10, vy: -200, kind, pts, t: 0 });
   }
-  function collect(it) {
+  function collect(it, P) {
     it.gone = true;
     if (it.kind.startsWith("candy") || it.kind === "shoe") {
       P.pow[it.kind === "candy_pink" ? "pink" : it.kind === "candy_blue" ? "blue" : "shoe"] = true;
@@ -595,16 +650,16 @@
     addScore(it.pts, it.x, it.y - 30, "#80ff90");
     if (Math.random() < 0.12) A.say(U.pick(["Yummy!", "Nom nom!", "Delicious!", "Sweet!"]), { pitch: 1.6, gap: 3000 });
   }
-  function hurtPlayer() {
+  function hurtPlayer(P) {
     if (G.cheat) { P.inv = 0.5; return; }
-    const run = G.run;
-    P.dead = 1.8; P.vy = -300; P.spin = 0; run.lives--;
-    P.pow = {};
+    P.dead = 1.8; P.vy = -300; P.spin = 0; P.st.lives--;
+    P.pow = P.st.pow = {};
     A.sfx("hurt");
-    A.say(run.lives > 0 ? U.pick(["Ouch!", "Oopsie!", "Owie!", "That hurt!"]) : "Oh no!", { pitch: 1.5, force: true });
+    A.say(P.st.lives > 0 ? U.pick(["Ouch!", "Oopsie!", "Owie!", "That hurt!"]) : "Oh no!", { pitch: 1.5, force: true });
     for (let i = 0; i < 10; i++) parts.push({ k: "star", x: P.x, y: P.y - 20, vx: U.rand(-200, 200), vy: U.rand(-300, 0), g: 400, t: 0, life: 0.9, r: 6 });
     // enemies near the start are pushed away so a respawn is fair
-    for (const e of enemies) if (!e.caught && !e.dead && Math.abs(e.x - (FX + 3.5 * TS)) < 140 && Math.abs(e.y - (FY + 20 * TS)) < 80) { e.x += 200; }
+    const sx = SPAWN[P.idx][0];
+    for (const e of enemies) if (!e.caught && !e.dead && Math.abs(e.x - sx) < 140 && Math.abs(e.y - (FY + 20 * TS)) < 80) { e.x += sx < FX + FW / 2 ? 200 : -200; }
   }
   function nextRound() {
     const run = G.run;
@@ -633,10 +688,10 @@
     if (b.x < FX + 2 * TS + b.r || b.x > FX + FW - 2 * TS - b.r) { b.vx = -b.vx; b.x = U.clamp(b.x, FX + 2 * TS + b.r, FX + FW - 2 * TS - b.r); }
     if (b.y < FY + TS + b.r || b.y > FY + FH - TS - b.r) { b.vy = -b.vy; b.y = U.clamp(b.y, FY + TS + b.r, FY + FH - TS - b.r); }
     b.throwT -= dt;
-    if (b.throwT <= 0) { b.throwT = U.rand(1.6, 2.6) / speedUp; for (let i = -1; i <= 1; i++) { const dx = P.x - b.x, sp = U.rand(200, 300); shots.push({ x: b.x, y: b.y, vx: Math.sign(dx) * sp + i * 90, vy: -320 + i * 40, kind: "bottle", t: 0, w: 18, h: 18 }); } A.sfx("shoot"); }
+    if (b.throwT <= 0) { b.throwT = U.rand(1.6, 2.6) / speedUp; const T = near(b); for (let i = -1; i <= 1; i++) { const dx = T.x - b.x, sp = U.rand(200, 300); shots.push({ x: b.x, y: b.y, vx: Math.sign(dx) * sp + i * 90, vy: -320 + i * 40, kind: "bottle", t: 0, w: 18, h: 18 }); } A.sfx("shoot"); }
     // lightning bubbles rise from the floor
     if (Math.random() < dt * 0.6) bubbles.push({ x: FX + U.rand(120, FW - 120), y: FY + FH - 30, vx: 0, vy: -70, r: 22, t: 0, life: 10, ph: Math.random() * 6, shoot: false, own: 0, zap: true });
-    if (P.dead <= 0 && P.inv <= 0 && Math.hypot(P.x - b.x, P.y - 20 - b.y) < b.r + 14) hurtPlayer();
+    for (const pl of PL) if (alive(pl) && pl.inv <= 0 && Math.hypot(pl.x - b.x, pl.y - 20 - b.y) < b.r + 14) hurtPlayer(pl);
     for (const s of shots) if (s.friendly && Math.hypot(s.x - b.x, s.y - b.y) < b.r + 20 && !s.gone) { s.gone = true; hitBoss(6); }
   }
   function drawBoss(ctx, t) {
@@ -645,7 +700,7 @@
     if (b.dead) { ctx.globalAlpha = Math.max(0, 1 - b.dead / 3); }
     if (b.hitT > 0) ctx.filter = "brightness(2.5)";
     ctx.lineJoin = "round"; ctx.lineWidth = 5; ctx.strokeStyle = OUT;
-    bossBody(ctx, b, t, Math.sign(P.x - b.x) || 1);
+    bossBody(ctx, b, t, Math.sign(near(b).x - b.x) || 1);
     ctx.restore();
     if (b.dead) { ctx.save(); ctx.globalAlpha = 0.6; bubbleDraw(ctx, { x: b.x, y: b.y, r: b.r * 1.3, ph: 0, life: 9 }, t); ctx.restore(); }
     // health bar
@@ -679,7 +734,7 @@
     for (const e of enemies) if (!e.caught) enemyDraw(ctx, e, t, e.dead ? { spin: e.spin, dead: true } : {});
     if (skel) enemyDraw(ctx, skel, t);
     if (boss) drawBoss(ctx, t);
-    if (P.dead > 0 || !(P.inv > 0 && Math.floor(t * 12) % 2)) puff(ctx, P.x, P.y, P.face, { t, walk: P.walk, moving: P.vx !== 0 && P.onGround, jump: !P.onGround, blow: P.blowT > 0, blink: P.blink, spin: P.dead > 0 ? P.spin : 0, dizzy: P.dead > 0, body: G.cheat ? "#e0c040" : undefined });
+    for (const P of PL) if (!P.out && (P.dead > 0 || !(P.inv > 0 && Math.floor(t * 12) % 2))) puff(ctx, P.x, P.y, P.face, { t, walk: P.walk, moving: P.vx !== 0 && P.onGround, jump: !P.onGround, blow: P.blowT > 0, blink: P.blink, spin: P.dead > 0 ? P.spin : 0, dizzy: P.dead > 0, gold: G.cheat, p2: P.idx === 1, body: G.cheat ? "#e0c040" : P.idx ? P2COL : undefined });
     for (const b of bubbles) bubbleDraw(ctx, b, t);
     for (const s of shots) {
       if (XA.Gfx && XA.Gfx.ok && XA.Gfx.shot(ctx, s, t)) continue;
@@ -712,10 +767,22 @@
     txt(ctx, "HI", 64, 140, 22, "#ffe060");
     txt(ctx, U.fmt(Math.max(run.score, XA.HS.list()[0].score)), 64, 168, 18, "#ffffff");
     txt(ctx, "LIVES", 64, 230, 22, "#80ff90");
-    for (let i = 0; i < Math.min(5, run.lives); i++) puff(ctx, 40 + (i % 2) * 48, 290 + Math.floor(i / 2) * 60, 1, { t, s: 0.75 });
-    if (P.pow.pink) fruitDraw(ctx, "candy_pink", 40, 520, t);
-    if (P.pow.blue) fruitDraw(ctx, "candy_blue", 88, 520, t);
-    if (P.pow.shoe) fruitDraw(ctx, "shoe", 64, 570, t);
+    if (PL.length < 2) {
+      const P = PL[0];
+      for (let i = 0; i < Math.min(5, P.st.lives); i++) puff(ctx, 40 + (i % 2) * 48, 290 + Math.floor(i / 2) * 60, 1, { t, s: 0.75 });
+      if (P.pow.pink) fruitDraw(ctx, "candy_pink", 40, 520, t);
+      if (P.pow.blue) fruitDraw(ctx, "candy_blue", 88, 520, t);
+      if (P.pow.shoe) fruitDraw(ctx, "shoe", 64, 570, t);
+    } else PL.forEach((P, i) => {
+      // two players: a dragon with the number of lives, power-ups underneath
+      const y = 322 + i * 150, col = i ? "#8ac8ff" : "#80ff90";
+      bodyText(ctx, `PLAYER ${i + 1}`, 64, y - 58, 16, col);
+      puff(ctx, 36, y, 1, { t, s: 0.7, p2: i === 1, body: i ? P2COL : undefined, dizzy: P.out });
+      txt(ctx, P.out ? "OUT" : `×${P.st.lives}`, 92, y - 20, 24, P.out ? "#ff6a8a" : "#ffffff");
+      if (P.pow.pink) fruitDraw(ctx, "candy_pink", 30, y + 50, t);
+      if (P.pow.blue) fruitDraw(ctx, "candy_blue", 66, y + 50, t);
+      if (P.pow.shoe) fruitDraw(ctx, "shoe", 100, y + 50, t);
+    });
     const rx = W - 64;
     txt(ctx, "ROUND", rx, 60, 24, "#6ad0ff");
     txt(ctx, `${round + 1}`, rx, 96, 40, "#ffffff");
@@ -783,7 +850,8 @@
       txt(ctx, "GAME OVER", W / 2, 220, 100, "#ff6ab0");
       txt(ctx, `SCORE ${U.fmt(G.run.score)}`, W / 2, 330, 48, "#ffffff");
       bodyText(ctx, `You reached round ${round + 1} – ${WORLDS[worldIdx].name}`, W / 2, 390, 26, "#ffe0f8");
-      puff(ctx, W / 2, 560, 1, { t: this.t, dizzy: true, spin: Math.sin(this.t * 2) * 0.3, s: 2 });
+      if (PL.length < 2) puff(ctx, W / 2, 560, 1, { t: this.t, dizzy: true, spin: Math.sin(this.t * 2) * 0.3, s: 2 });
+      else for (let i = 0; i < 2; i++) puff(ctx, W / 2 + (i ? 110 : -110), 560, i ? -1 : 1, { t: this.t, dizzy: true, spin: Math.sin(this.t * 2 + i) * 0.3, s: 2, p2: i === 1, body: i ? P2COL : undefined });
     },
   };
   States.ending = {
@@ -795,12 +863,12 @@
       drawBackground(ctx, 0, this.t);
       attract(ctx, this.t);
       txt(ctx, "HOORAY!", W / 2, 130, 110, "#ffe060");
-      for (let i = 0; i < 5; i++) puff(ctx, W / 2 - 240 + i * 120, 380 - Math.abs(Math.sin(this.t * 4 + i)) * 60, i % 2 ? -1 : 1, { t: this.t, s: 1.6, jump: true, blink: false });
+      for (let i = 0; i < 5; i++) { const two = PL.length > 1 && i % 2 === 1; puff(ctx, W / 2 - 240 + i * 120, 380 - Math.abs(Math.sin(this.t * 4 + i)) * 60, i % 2 ? -1 : 1, { t: this.t, s: 1.6, jump: true, blink: false, p2: two, body: two ? P2COL : undefined }); }
       txt(ctx, `FINAL SCORE ${U.fmt(G.run.score)}`, W / 2, 500, 48, "#ffffff");
       bodyText(ctx, "King Grumble is bubbled and peace returns to the bubble lands. +50,000 bonus", W / 2, 556, 24, "#ffe0f8");
       if (this.t > 2) bodyText(ctx, "Click or press a button", W / 2, 650, 22, "#ffe0f8");
     },
   };
   XA.Draw = { puff, enemyDraw, fruitDraw, bossBody, ENEMY, FRUITS, OUT };
-  XA.Game = { startRound, hitBoss, get P() { return P; }, get enemies() { return enemies; }, get bubbles() { return bubbles; }, get items() { return items; }, get boss() { return boss; }, popBubble, FX, FY, TS };
+  XA.Game = { get PL() { return PL; }, startRound, hitBoss, get P() { return P; }, get enemies() { return enemies; }, get bubbles() { return bubbles; }, get items() { return items; }, get boss() { return boss; }, popBubble, FX, FY, TS };
 })(window.XA);

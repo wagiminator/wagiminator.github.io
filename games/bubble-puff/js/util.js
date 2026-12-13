@@ -73,6 +73,7 @@ window.XA = window.XA || {};
     keys: new Set(), pressed: new Set(), rep: new Set(), typed: [],
     mouse: { x: U.W / 2, y: U.H / 2, buttons: 0, clicked: false, rclicked: false, mclicked: false, moved: false, wheel: 0, inside: false },
     pad: { connected: false, axes: [0, 0], buttons: [], values: [], prev: [], pressed: new Set(), dir: new Set(), stick: {} },
+    pads: [], // up to two gamepads, each { axes, buttons, pressed }, for the two-player mode
     lastDevice: "keyboard",
     onGesture: null,
     seq: [], // recent "pressed" events for key sequences
@@ -123,6 +124,16 @@ window.XA = window.XA || {};
     let gp = null;
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const p of pads) if (p && p.connected) { gp = p; break; }
+    // every connected pad on its own (two-player mode)
+    const conn = []; for (const p of pads) if (p && p.connected) conn.push(p);
+    Input.pads = conn.slice(0, 2).map((g, k) => {
+      const st = padState[k] || (padState[k] = { prev: [] }), b = g.buttons.map((x) => x.pressed || x.value > 0.5);
+      st.pressed = new Set(); for (let i = 0; i < b.length; i++) if (b[i] && !st.prev[i]) st.pressed.add(i);
+      st.prev = b; st.buttons = b;
+      let x = g.axes[0] || 0, y = g.axes[1] || 0; if (Math.hypot(x, y) < 0.22) { x = 0; y = 0; }
+      st.axes = [x, y];
+      return st;
+    });
     if (!gp) { pad.connected = false; pad.axes = [0, 0]; pad.buttons = []; return; }
     pad.connected = true;
     const b = gp.buttons.map((x) => x.pressed || x.value > 0.5);
@@ -148,6 +159,10 @@ window.XA = window.XA || {};
       if (pad.pressed.size && Input.onGesture) Input.onGesture();
     }
   };
+
+  const padState = [];
+  Input.keyHeld = (codes) => codes.some((k) => Input.keys.has(k));
+  Input.keyHit = (codes) => codes.some((k) => Input.pressed.has(k));
 
   Input.held = function (a) {
     const ks = KEYS[a];

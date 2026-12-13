@@ -655,6 +655,7 @@ See `games/deep-diner/README.md`.
 Cute bubble-blowing platform game in the spirit of Bubble Bobble. High-resolution painted sprites for the dragon (walking, jumping, blinking, blowing), the monsters (two-pose walk, flap and hop animations, red when angry), King Grumble, fruit, power-ups and shots, plus a painted start screen. Playfield and backgrounds are drawn at runtime, music and sounds are synthesized with the Web Audio API.
 
 - 16 rounds in six areas, each with its own layouts, tiles, background and enemies, and a final battle against King Grumble.
+- Two-player co-op on one keyboard or with two gamepads: a green and a blue dragon, shared score, own lives.
 - Trap monsters in bubbles and pop them for chain reactions, fruit and EXTEND letters; ride on bubbles and fall through the floor to the top.
 - Power-ups, a hurry-up timer and a skull ghost for dawdlers.
 - Spoken comments (can be switched off), a song for every area.
