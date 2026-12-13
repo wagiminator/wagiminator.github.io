@@ -11,6 +11,7 @@ A cute bubble-blowing platform game in the spirit of *Bubble Bobble*. It runs co
   - **Volcano:** fire-spitting imps and lava blobs.
   - **Ghost Castle:** ghosts and bats.
   - **Grumble's Throne:** the final battle against King Grumble, who throws potions. Pop the lightning bubbles to zap him.
+- **Two-player co-op:** play together with a green and a blue dragon on one keyboard or with two gamepads. Shared score, own lives; when one dragon is out of lives the other plays on.
 - **Bubbles:** blow bubbles to trap monsters, then pop them. Several at once give a chain reaction with doubling bonus points (1,000, 2,000, 4,000 and more).
 - **Fruit:** popped monsters turn into fruit and treats, from cherries to diamonds.
 - **Bubble riding:** bounce on bubbles by holding jump.
@@ -33,6 +34,17 @@ A cute bubble-blowing platform game in the spirit of *Bubble Bobble*. It runs co
 | Jump | ↑ / W / Space / Z | right button | A |
 | Blow a bubble | X / K / C / Shift | left button | B / X |
 | Pause | Esc / P | Esc | Start |
+
+**Two players** (choose "2 PLAYERS" in the title menu):
+
+| | Player 1 (green) | Player 2 (blue) |
+|---|---|---|
+| Walk | A D | ← → |
+| Jump | W | ↑ |
+| Blow a bubble | Space / left Shift / C / X | Enter / right Shift / Numpad 0 |
+| Gamepad | first gamepad (if two are connected) | second gamepad, or the only one |
+
+Player 1 can also use the mouse.
 
 ## Testing locally
 

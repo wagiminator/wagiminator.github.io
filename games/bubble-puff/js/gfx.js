@@ -33,6 +33,7 @@
       cv = document.createElement("canvas"); cv.width = f[3]; cv.height = f[4];
       const g = cv.getContext("2d");
       g.drawImage(atlas, f[1], f[2], f[3], f[4], 0, 0, f[3], f[4]);
+      if (tint === P2 && blueShift(g, f[3], f[4])) { tints.set(id, cv); return cv; }
       // new hue, same shading: the "color" blend keeps the painted light and dark, whites stay white
       g.globalCompositeOperation = "color"; g.globalAlpha = tint === GOLD ? 0.8 : 0.85; g.fillStyle = tint; g.fillRect(0, 0, f[3], f[4]);
       g.globalAlpha = 1;
@@ -49,7 +50,26 @@
     c.drawImage(tinted(key, tint), f[5], f[6], f[7], f[8]);
     return true;
   }
-  const ANGRY = "#ff2a40", GOLD = "#ffc81a";
+  const ANGRY = "#ff2a40", GOLD = "#ffc81a", P2 = "#3a8cff";
+  // player 2 is a blue dragon: only the green tones are turned blue, belly, spikes and eyes stay.
+  // Reading pixels fails when the page runs from file:// (tainted canvas): then the whole figure is tinted.
+  function blueShift(g, w, h) {
+    let d;
+    try { d = g.getImageData(0, 0, w, h); } catch (e) { return false; }
+    const p = d.data;
+    for (let i = 0; i < p.length; i += 4) {
+      if (!p[i + 3]) continue;
+      const r = p[i] / 255, gg = p[i + 1] / 255, b = p[i + 2] / 255, mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), l = (mx + mn) / 2, dd = mx - mn;
+      if (dd < 0.08) continue;
+      let hue = mx === r ? ((gg - b) / dd) % 6 : mx === gg ? (b - r) / dd + 2 : (r - gg) / dd + 4; hue *= 60; if (hue < 0) hue += 360;
+      if (hue < 65 || hue > 170) continue;
+      const s = dd / (1 - Math.abs(2 * l - 1)), nh = hue + 105, c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((nh / 60) % 2) - 1)), m = l - c / 2;
+      const k = Math.floor(nh / 60) % 6, rgb = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][k];
+      p[i] = (rgb[0] + m) * 255; p[i + 1] = (rgb[1] + m) * 255; p[i + 2] = (rgb[2] + m) * 255;
+    }
+    g.putImageData(d, 0, 0);
+    return true;
+  }
   const BIG = 1.2, BOSS_BIG = 1.1;   // painted figures are drawn a little larger than the originals (from the feet up)
 
   /* ---------- the dragon ---------- */
@@ -67,7 +87,7 @@
     if (o.moving) c.translate(0, -Math.abs(Math.sin(walk * 10)) * 3);
     else if (!o.jump && !o.dizzy) c.scale(1 + Math.sin(t * 3) * 0.012, 1 - Math.sin(t * 3) * 0.018);   // breathing
     if (o.jump) c.scale(0.97, 1.05);
-    sprT(c, key, o.body ? GOLD : null);
+    sprT(c, key, o.gold || (o.body && !o.p2) ? GOLD : o.p2 ? P2 : null);
     c.restore();
     return true;
   };
