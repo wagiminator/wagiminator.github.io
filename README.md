@@ -637,6 +637,19 @@ Tower-defense garden game as a homage to the PC classic Plants vs. Zombies (PopC
 
 Code: `js/plants.js` (plants), `js/zombies.js` (zombies and boss), `js/levels.js` (areas, levels, modes, waves, save game), `js/game.js` (board, rules, special modes), `js/draw.js` (vector drawing helpers), `js/gfx.js` (sprites, plant animation, backgrounds, boss), `js/rig.js` (zombie skeleton and poses), `js/sprites.js` and `assets/` (sprite atlas and backgrounds), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/db.js` (database of all systems), `js/main.js` (main loop); see `games/garden-siege/README.md`.
 
+### Deep Diner
+
+Comic underwater eat-and-grow game in the spirit of Feeding Frenzy. High-resolution painted sprites for the fish, the hazards, the sea floors, plants, the wreck, the icebergs and the start screen; the fish are drawn from parts so their tails wag and their mouths open. Water, light rays and caustics are drawn at runtime, music and sounds are synthesized with the Web Audio API.
+
+- Five worlds with two levels each (Coral Reef, Kelp Forest, Sunken Ship, Frozen Sea, The Abyss).
+- Eat smaller fish, avoid bigger ones and grow through three sizes; eat quickly in a row for a Feeding Frenzy.
+- Many animated creatures from guppies to orcas, plus jellyfish, sea mines, oysters with pearls and a clawed frog that darts up from the sea floor for air or a small fish; a fully grown diner can catch it while it swims for big points.
+- Spoken comments (Web Speech API, can be switched off), a song for every world.
+- Mouse, keyboard and gamepad controls, fullscreen mode (F).
+- Highscore list stored in the browser; entering a name is optional.
+
+See `games/deep-diner/README.md`.
+
 ### Ironfall
 
 Run-and-gun action platformer as a homage to the C64/Amiga classic Turrican (Rainbow Arts, 1990). All graphics are drawn by code, music and sound effects are synthesized with the Web Audio API.
@@ -662,19 +675,6 @@ Cute jump-and-run as a homage to the 1987 home computer classic The Great Giana 
 - Top 10 highscore list stored in the browser; entering a name is optional.
 
 See `games/dreamhop/README.md`.
-
-### Deep Diner
-
-Comic underwater eat-and-grow game in the spirit of Feeding Frenzy. All graphics, music and sounds are generated at runtime.
-
-- Five worlds with two levels each (Coral Reef, Kelp Forest, Sunken Ship, Frozen Sea, The Abyss).
-- Eat smaller fish, avoid bigger ones and grow through three sizes; eat quickly in a row for a Feeding Frenzy.
-- Many animated creatures from guppies to orcas, plus jellyfish, sea mines and oysters with pearls.
-- Spoken comments (Web Speech API, can be switched off), a song for every world.
-- Mouse, keyboard and gamepad controls, fullscreen mode (F).
-- Highscore list stored in the browser; entering a name is optional.
-
-See `games/deep-diner/README.md`.
 
 ### Bubble Puff
 

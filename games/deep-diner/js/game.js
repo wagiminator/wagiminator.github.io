@@ -67,7 +67,7 @@
       ["KEYBOARD", [["arrows / W A S D", "swim"], ["Space / Shift", "dash"], ["Esc / P", "pause"], ["F", "fullscreen"], ["M", "mute"]]],
       ["GAMEPAD", [["left stick / D-pad", "swim"], ["A / B / X", "dash"], ["Start", "pause"]]],
     ],
-    howto: "Eat fish that are smaller than you (their outline glows green) and stay away from bigger ones (red outline). Every snack fills the growth bar – grow twice, then fill it up to finish the level. Eat quickly in a row for a FEEDING FRENZY and a DOUBLE FRENZY. Jellyfish sting, puffers puff, mines go boom, pearls are shiny.",
+    howto: "Eat fish that are smaller than you (their outline glows green) and stay away from bigger ones (red outline). Every snack fills the growth bar – grow twice, then fill it up to finish the level. Eat quickly in a row for a FEEDING FRENZY and a DOUBLE FRENZY. Jellyfish sting, puffers puff, mines go boom, pearls are shiny. The clawed frog can only be caught by a fully grown diner while it swims – big points!",
     start() { newGame(); },
     back(ctx, t, kind) { drawScene(ctx, kind === "title" || kind === "boot" ? 0 : 1, t, true); ctx.fillStyle = kind === "menu" ? "rgba(5,20,50,0.45)" : "rgba(5,20,50,0.15)"; ctx.fillRect(0, 0, W, H); if (kind !== "menu") attract(ctx, t); },
     logo(ctx, t, y) { logo(ctx, t, y); },
@@ -88,10 +88,12 @@
     const far = (y0, amp, col, seed) => { const n = U.rng(seed); g.fillStyle = col; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 20) g.lineTo(x, y0 - (Math.sin(x * 0.006 + seed) * 0.5 + 0.5) * amp - n() * amp * 0.25); g.lineTo(W, H); g.fill(); };
     far(560, 120, shade(Wd.bot, 0.85, 0.5), wi * 3 + 1);
     far(600, 80, shade(Wd.bot, 0.7, 0.75), wi * 3 + 2);
-    if (wi === 0) { // coral heads in the distance
+    const painted = XA.Gfx && XA.Gfx.ok && XA.Gfx.hasFloor && XA.Gfx.hasFloor(wi);
+    if (wi === 0 && !painted) { // coral heads in the distance
       for (let i = 0; i < 9; i++) { const x = r() * W, s = 30 + r() * 60; g.fillStyle = `rgba(${200 + r() * 55},${80 + r() * 80},${120 + r() * 60},0.35)`; for (let k = 0; k < 6; k++) { g.beginPath(); g.ellipse(x + (r() - 0.5) * s, 600 - r() * s, s * 0.4, s * 0.6, 0, 0, TAU); g.fill(); } }
     }
-    if (wi === 2) { // the wreck
+    if (painted && XA.Gfx.backdrop(g, wi, FLOOR)) { /* painted wreck / icebergs */ }
+    else if (wi === 2) { // the wreck
       g.save(); g.translate(820, 560); g.rotate(-0.12);
       g.fillStyle = "#3a2a20"; g.strokeStyle = OUT; g.lineWidth = 5;
       g.beginPath(); g.moveTo(-260, -40); g.lineTo(260, -60); g.lineTo(220, 60); g.lineTo(-200, 70); g.closePath(); g.fill(); g.stroke();
@@ -101,7 +103,7 @@
       g.fillStyle = "#1a1410"; for (const x of [-150, -60, 30, 120]) { g.beginPath(); g.arc(x, 0, 12, 0, TAU); g.fill(); }
       g.restore();
     }
-    if (wi === 3) { // icebergs hanging from the surface
+    else if (wi === 3) { // icebergs hanging from the surface
       for (let i = 0; i < 5; i++) { const x = 100 + i * 270 + r() * 60, w = 120 + r() * 120, h = 90 + r() * 140; g.fillStyle = "rgba(230,250,255,0.75)"; g.strokeStyle = "rgba(120,180,220,0.9)"; g.lineWidth = 3; g.beginPath(); g.moveTo(x - w / 2, 40); g.lineTo(x + w / 2, 40); g.lineTo(x + w * 0.3, 40 + h * 0.6); g.lineTo(x, 40 + h); g.lineTo(x - w * 0.35, 40 + h * 0.5); g.closePath(); g.fill(); g.stroke(); }
     }
     if (wi === 4) { // glowing vents and a few distant lights
@@ -160,10 +162,12 @@
     ctx.restore();
     // kelp (kelp forest and wreck) or sea grass
     const kelpN = wi === 1 ? 16 : wi === 2 ? 6 : wi === 3 ? 0 : 9;
-    for (let i = 0; i < kelpN; i++) {
+    const order = []; for (let i = 1; i < kelpN; i += 2) order.push(i); for (let i = 0; i < kelpN; i += 2) order.push(i);
+    for (const i of order) {
       const x = (i + 0.5) * (W / kelpN) + Math.sin(i * 7.3) * 30, h = wi === 1 ? 380 + (i % 4) * 70 : 90 + (i % 3) * 40;
-      kelp(ctx, x, FLOOR + 10, h, t, i, wi === 4 ? "#4a3a8a" : wi === 1 ? "#3aa040" : "#4a9a3a");
+      if (!(XA.Gfx && XA.Gfx.ok && XA.Gfx.kelp(ctx, x, FLOOR + 10, h, t, i, wi))) kelp(ctx, x, FLOOR + 10, h, t, i, wi === 4 ? "#4a3a8a" : wi === 1 ? "#3aa040" : "#4a9a3a");
     }
+    if (XA.Gfx && XA.Gfx.ok) XA.Gfx.floor(ctx, wi, FLOOR);
     // light rays from the surface
     ctx.save(); ctx.globalCompositeOperation = "lighter";
     for (let i = 0; i < 7; i++) {
@@ -199,18 +203,20 @@
 
   /* ---------- the comic fish ---------- */
   function drawFish(ctx, f, t, opts = {}) {
+    if (!opts.vector && XA.Gfx && XA.Gfx.ok && XA.Gfx.fish(ctx, f, t, opts)) return;
     const sp = f.sp, r = f.r, L = r * (sp.long || 1), Hh = r * 0.62 * (sp.tall || 1);
     ctx.save();
     ctx.translate(f.x, f.y);
     ctx.scale(f.face, 1);
     ctx.rotate(f.tilt || 0);
     if (f.puffed) { const k = 1 + f.puffed * 0.6; ctx.scale(k, k * 1.25); }
-    const wag = Math.sin(t * (f.wagSpeed || 8) + (f.ph || 0)) * 0.35;
+    const wag = opts.still ? 0 : Math.sin(t * (f.wagSpeed || 8) + (f.ph || 0)) * 0.35;
     const lineW = Math.max(2.5, r * 0.09);
     ctx.lineJoin = "round"; ctx.lineCap = "round";
     if (sp.pat === "shrimp") return drawShrimp(ctx, f, r, t, lineW, opts);
     if (sp.pat === "seahorse") return drawSeahorse(ctx, f, r, t, lineW, opts);
     // tail
+    if (opts.part === "body") { /* tail drawn separately */ } else {
     ctx.save(); ctx.translate(-L * 0.92, 0); ctx.rotate(wag);
     ctx.fillStyle = sp.fin; ctx.strokeStyle = OUT; ctx.lineWidth = lineW;
     ctx.beginPath(); ctx.moveTo(L * 0.1, 0);
@@ -218,6 +224,8 @@
     else { ctx.quadraticCurveTo(-r * 0.3, -Hh * 1.2, -r * 0.65, -Hh * 0.95); ctx.quadraticCurveTo(-r * 0.4, 0, -r * 0.65, Hh * 0.95); ctx.quadraticCurveTo(-r * 0.3, Hh * 1.2, L * 0.1, 0); }
     ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
+    }
+    if (opts.part === "tail") { ctx.restore(); return; }
     // dorsal and bottom fins
     ctx.fillStyle = sp.fin; ctx.strokeStyle = OUT; ctx.lineWidth = lineW;
     if (sp.spiky) { for (let i = 0; i < 6; i++) { const x = -L * 0.5 + i * L * 0.18, wv = Math.sin(t * 4 + i) * 3; ctx.beginPath(); ctx.moveTo(x - 4, -Hh * 0.8); ctx.lineTo(x + wv, -Hh * 2.0); ctx.lineTo(x + 6, -Hh * 0.8); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - 4, Hh * 0.8); ctx.lineTo(x + wv - 6, Hh * 1.8); ctx.lineTo(x + 6, Hh * 0.8); ctx.fill(); ctx.stroke(); } }
@@ -293,6 +301,7 @@
     ctx.restore();
   }
   function drawJelly(ctx, j, t) {
+    if (XA.Gfx && XA.Gfx.ok && XA.Gfx.jelly(ctx, j, t)) return;
     const pulse = 1 + Math.sin(t * 3 + j.ph) * 0.12, r = j.r;
     ctx.save(); ctx.translate(j.x, j.y);
     ctx.strokeStyle = "rgba(255,170,230,0.8)"; ctx.lineWidth = 3;
@@ -305,6 +314,7 @@
     ctx.restore();
   }
   function drawMine(ctx, m, t) {
+    if (XA.Gfx && XA.Gfx.ok && XA.Gfx.mine(ctx, m, t, FLOOR)) return;
     ctx.save(); ctx.translate(m.x, m.y + Math.sin(t * 1.5 + m.ph) * 6);
     ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, m.r); ctx.lineTo(0, FLOOR - m.y + 20); ctx.stroke();
     ctx.fillStyle = "#3a3a44"; for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; ctx.save(); ctx.rotate(a); ctx.fillRect(-3, -m.r - 9, 6, 12); ctx.strokeRect(-3, -m.r - 9, 6, 12); ctx.restore(); }
@@ -314,6 +324,7 @@
     ctx.restore();
   }
   function drawOyster(ctx, o, t) {
+    if (XA.Gfx && XA.Gfx.ok && XA.Gfx.oyster(ctx, o, t)) return;
     ctx.save(); ctx.translate(o.x, o.y);
     const open = o.open;
     ctx.fillStyle = "#b8a0c0"; ctx.strokeStyle = OUT; ctx.lineWidth = 3;
@@ -360,7 +371,7 @@
     const sp = SPECIES[kind];
     return { kind, sp, x, y, r: sp.r, face, speed: sp.sp * U.rand(0.8, 1.2), vx: 0, vy: 0, ph: Math.random() * 10, mouth: 0, tilt: 0, blink: false, blinkT: U.rand(1, 4), state: "swim", t: 0, puffed: 0, wagSpeed: 7 + Math.random() * 3, lookX: 0, lookY: 0 };
   }
-  let P = null, L = null, fish = [], hazards = [], parts = [], pops = [], oysters = [];
+  let P = null, L = null, fish = [], hazards = [], parts = [], pops = [], oysters = [], frogs = [], frogT = 0;
   function newGame() {
     G.run = { score: 0, lives: 3, level: 0, cheated: G.cheat, eaten: 0, frenzies: 0, won: false, nextLife: 25000 };
     startLevel(0);
@@ -368,7 +379,7 @@
   function startLevel(n) {
     const run = G.run;
     run.level = n; L = LEVELS[n];
-    fish = []; hazards = []; parts = []; pops = []; oysters = [];
+    fish = []; hazards = []; parts = []; pops = []; oysters = []; frogs = [mkFrog(U.rand(200, W - 200), false)]; frogT = 0;
     P = { x: W / 2, y: 200, vx: 0, vy: 0, face: 1, r: STAGE_R[1], stage: 1, growth: 0, mouth: 0, chomp: 0, inv: 2.5, dash: 0, dashCool: 0, stun: 0, dead: 0, sp: PLAYER_SP, player: true, ph: 0, blink: false, blinkT: 3, chain: 0, chainT: 0, lookX: 0, lookY: 0, smile: true, wagSpeed: 9 };
     run.levelEaten = 0; run.levelFrenzy = 0; run.levelPearls = 0; run.time = 0;
     for (let i = 0; i < 5; i++) spawnFish(true);
@@ -415,11 +426,12 @@
     const pts = addScore(sp.pts * mult);
     run.eaten++; run.levelEaten++;
     A.sfx(sp.c >= 3 ? "bigChomp" : "chomp");
-    pops.push({ x: f.x, y: f.y - 20, text: sp.bonus ? `+${pts} WHEEE!` : pts ? `+${pts}` : "CHOMP!", col: mult > 1 ? "#ffe040" : "#ffffff", t: 0, size: 22 + sp.c * 4 });
+    pops.push({ x: f.x, y: f.y - 20, text: sp.frog ? `+${pts} FROG!` : sp.bonus ? `+${pts} WHEEE!` : pts ? `+${pts}` : "CHOMP!", col: mult > 1 ? "#ffe040" : "#ffffff", t: 0, size: 22 + sp.c * 4 });
     if (Math.random() < 0.18) pops.push({ x: f.x + 20, y: f.y - 50, text: U.pick(["CHOMP!", "GULP!", "YUM!", "NOM!", "MUNCH!"]), col: "#ff9a40", t: 0, size: 30, rot: U.rand(-0.3, 0.3) });
     bubbles(f.x, f.y, 6 + sp.c * 2);
     parts.push({ k: "bones", x: f.x, y: f.y, vx: U.rand(-20, 20), vy: 40, rot: 0, vr: U.rand(-3, 3), r: f.r, t: 0, life: 1.6, face: f.face });
-    if (sp.bonus) A.say(U.pick(["Giddy up!", "Yee-haw!", "Bonus snack!"]), { pitch: 1.3 });
+    if (sp.frog) A.say(U.pick(["Frog legs! Fancy!", "Ribbit... gulp!", "What a catch!"]), { force: true, pitch: 1.1 });
+    else if (sp.bonus) A.say(U.pick(["Giddy up!", "Yee-haw!", "Bonus snack!"]), { pitch: 1.3 });
     else if (sp.c >= 3 && Math.random() < 0.25) A.say(U.pick(["Delicious!", "Burp!", "Tasty!", "Now that's a meal!", "Om nom nom!", "Excuse me."]), { pitch: 1.1, gap: 3000 });
     // growth
     P.growth += sp.grow;
@@ -529,6 +541,7 @@
       }
     }
     fish = fish.filter((f) => !f.dead);
+    updateFrogs(dt, mouthX, mouthY);
     P.mouth += ((P.chomp > 0 ? (Math.sin(P.chomp * 40) > 0 ? 1 : 0.2) : nearFood ? 0.7 : 0.1) - P.mouth) * Math.min(1, dt * 14);
     // hazards
     for (const h of hazards) {
@@ -567,6 +580,80 @@
     // player bubbles trail
     if (Math.random() < dt * (2 + Math.hypot(P.vx, P.vy) / 60) && P.dead <= 0) parts.push({ k: "bub", x: P.x - P.face * P.r, y: P.y, vx: 0, vy: -60, r: U.rand(2, 4), t: 0, life: 1.2 });
   }
+  /* ---------- the clawed frog ----------
+     Sits on the floor, now and then shoots up to gulp air at the surface or to snap a small
+     fish, then sinks back down. Only a fully grown diner can eat it, and only while it swims. */
+  const FROG_Y = FLOOR + 12, FROG_SP = { c: 3, r: 24, pts: 2000, grow: 8, frog: true };
+  function mkFrog(x, walkIn) {
+    const fr = { frog: true, sp: FROG_SP, x, y: FROG_Y, r: 24, face: Math.random() < 0.5 ? 1 : -1, vx: 0, vy: 0, rot: 0, state: "sit", t: 0, sitT: U.rand(3, 6), breathT: U.rand(8, 14), kick: 0, snap: 0, mode: "", tx: 0, ty: 0, target: null };
+    if (walkIn) { fr.x = fr.face > 0 ? -60 : W + 60; fr.y = FLOOR - 40; rise(fr, "move", U.rand(250, W - 250), FLOOR - 30); }
+    return fr;
+  }
+  function frogEdible(fr) { return P && P.stage === 3 && fr.state !== "sit"; }
+  function rise(fr, mode, tx, ty, target) { fr.state = "rise"; fr.mode = mode; fr.tx = tx; fr.ty = ty; fr.target = target || null; fr.t = 0; fr.kick = 0; }
+  function updateFrogs(dt, mouthX, mouthY) {
+    if (!frogs.length) { frogT -= dt; if (frogT <= 0) frogs.push(mkFrog(0, true)); }
+    for (const fr of frogs) {
+      fr.t += dt; fr.snap = Math.max(0, fr.snap - dt);
+      if (fr.state === "sit") {
+        fr.y = FROG_Y; fr.vx = fr.vy = 0; fr.rot = 0;
+        fr.sitT -= dt; fr.breathT -= dt;
+        if (fr.sitT <= 0) {
+          let prey = null, best = 330;
+          for (const f of fish) { if (f.dead || f.sp.c !== 1) continue; const d = Math.hypot(f.x - fr.x, f.y - fr.y); if (d < best && f.y < fr.y - 50) { best = d; prey = f; } }
+          if (prey) { fr.face = prey.x > fr.x ? 1 : -1; rise(fr, "hunt", prey.x, prey.y, prey); A.sfx("splash"); }
+          else if (fr.breathT <= 0) { rise(fr, "air", U.clamp(fr.x + U.rand(-160, 160), 60, W - 60), SURFACE + 14); A.sfx("splash"); }
+          else fr.sitT = U.rand(0.8, 1.6);
+        }
+      } else if (fr.state === "rise") {
+        if (fr.target) { if (fr.target.dead) fr.target = null; else { fr.tx = fr.target.x; fr.ty = fr.target.y; } }
+        if (fr.mode === "hunt" && !fr.target) { fr.state = "sink"; continue; }
+        const dx = fr.tx - fr.x, dy = fr.ty - fr.y, d = Math.hypot(dx, dy) || 1;
+        fr.kick += dt * 2.6;                       // one leg stroke every ~0.4 s
+        const ph = fr.kick % 1, push = ph > 0.3 && ph < 0.65 ? 1.6 : 0.55;
+        const sp = (fr.mode === "hunt" ? 430 : fr.mode === "move" ? 220 : 340) * push;
+        fr.vx += ((dx / d) * sp - fr.vx) * Math.min(1, dt * 7); fr.vy += ((dy / d) * sp - fr.vy) * Math.min(1, dt * 7);
+        fr.x += fr.vx * dt; fr.y += fr.vy * dt;
+        if (Math.abs(fr.vx) > 25) fr.face = fr.vx > 0 ? 1 : -1;
+        fr.rot = Math.atan2(fr.vy, Math.abs(fr.vx));
+        if (Math.random() < dt * 8) parts.push({ k: "bub", x: fr.x - fr.face * 20, y: fr.y + 6, vx: 0, vy: -50, r: U.rand(2, 4), t: 0, life: 0.9 });
+        if (fr.mode === "hunt") {
+          const mx = fr.x + Math.cos(fr.rot) * fr.face * fr.r * 1.25, my = fr.y + Math.sin(fr.rot) * fr.r * 1.25, f = fr.target;
+          if (Math.hypot(f.x - mx, f.y - my) < f.r + 16) { f.dead = true; fr.snap = 0.35; A.sfx("gulp"); bubbles(f.x, f.y, 8); pops.push({ x: f.x, y: f.y - 20, text: "SNAP!", col: "#c0c8d0", t: 0, size: 26 }); fr.state = "sink"; }
+          else if (fr.t > 1.8) fr.state = "sink";
+        } else if (d < 18 || fr.t > 4) {
+          if (fr.mode === "air") { fr.state = "gulp"; fr.t = 0; A.sfx("bubble"); } else fr.state = "sink";
+        }
+      } else if (fr.state === "gulp") {
+        fr.vx *= 0.9; fr.vy = 0; fr.y = SURFACE + 14 + Math.sin(fr.t * 9) * 2; fr.rot += (-1.2 - fr.rot) * Math.min(1, dt * 6);
+        if (fr.t > 0.6) { fr.state = "sink"; fr.breathT = U.rand(12, 20); parts.push({ k: "bub", x: fr.x, y: fr.y - 10, vx: 0, vy: -30, r: 7, t: 0, life: 0.8 }); }
+      } else if (fr.state === "sink") {
+        fr.vx *= Math.pow(0.4, dt); fr.vy += (75 - fr.vy) * Math.min(1, dt * 2);
+        fr.x += (fr.vx + Math.sin(fr.t * 1.7) * 14) * dt; fr.y += fr.vy * dt;
+        fr.rot += (0.15 - fr.rot) * Math.min(1, dt * 2.5);
+        if (fr.y >= FROG_Y) { fr.y = FROG_Y; fr.state = "sit"; fr.sitT = U.rand(3, 7); }
+      }
+      fr.x = U.clamp(fr.x, -80, W + 80);
+      if (fr.state !== "rise" || fr.mode !== "move") fr.x = U.clamp(fr.x, 40, W - 40);
+      // the fully grown diner can catch it in open water
+      if (frogEdible(fr) && P.dead <= 0 && Math.hypot(mouthX - fr.x, mouthY - fr.y) < fr.r * 1.0 + P.r * 0.45) { eat(fr); frogT = U.rand(18, 28); }
+    }
+    frogs = frogs.filter((fr) => !fr.dead);
+  }
+  function frogPose(fr) {
+    if (fr.state === "sit") return "frog_sit";
+    if (fr.snap > 0 || (fr.state === "rise" && fr.mode === "hunt" && fr.target && Math.hypot(fr.target.x - fr.x, fr.target.y - fr.y) < 110)) return "frog_snap";
+    if (fr.state === "rise") return fr.kick % 1 < 0.3 ? "frog_kick" : "frog_swim";
+    return "frog_float";
+  }
+  function drawFrog(ctx, fr, t, opts = {}) {
+    if (XA.Gfx && XA.Gfx.ok && XA.Gfx.frog(ctx, fr, frogPose(fr), opts)) return;
+    ctx.save(); ctx.translate(fr.x, fr.y); ctx.scale(fr.face, 1); ctx.rotate(fr.rot);
+    ctx.fillStyle = "#3a3d44"; ctx.strokeStyle = OUT; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(0, 0, fr.r * 1.2, fr.r * 0.6, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(fr.r * 0.7, -fr.r * 0.45, 5, 0, TAU); ctx.fill(); ctx.fillStyle = OUT; ctx.beginPath(); ctx.arc(fr.r * 0.75, -fr.r * 0.45, 2.5, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
   function gameOver() {
     States.play.over = true;
     A.jingle("gameover");
@@ -582,6 +669,7 @@
     drawScene(ctx, L.world, t, false);
     for (const o of oysters) drawOyster(ctx, o, t);
     for (const h of hazards) { if (h.kind === "jelly") drawJelly(ctx, h, t); else if (!h.boom) drawMine(ctx, h, t); }
+    for (const fr of frogs) drawFrog(ctx, fr, t, { glow: frogEdible(fr) ? "rgba(90,255,120,0.9)" : null });
     const sorted = fish.slice().sort((a, b) => a.r - b.r);
     for (const f of sorted) {
       const big = f.sp.c > P.stage;
@@ -761,5 +849,6 @@
       if (this.t > 2) bodyText(ctx, "Click or press a button", W / 2, 670, 22, "#d8f4ff");
     },
   };
-  XA.Game = { startLevel, LEVELS, get P() { return P; }, get fish() { return fish; }, eat, levelDone };
+  XA.Game = { startLevel, LEVELS, get P() { return P; }, get fish() { return fish; }, get frogs() { return frogs; }, eat, levelDone };
+  XA.Draw = { resetScenes: () => { scenes.length = 0; }, drawFish, drawJelly, drawMine, drawOyster, drawScene, SPECIES, PLAYER_SP, OUT, WORLDS };
 })(window.XA);

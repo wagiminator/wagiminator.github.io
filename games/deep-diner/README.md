@@ -1,6 +1,6 @@
 # DEEP DINER
 
-A comic underwater eat-and-grow game in the spirit of *Feeding Frenzy*. It runs completely in the browser, with no build step, no external assets and no server code. All graphics, music and sounds are generated at runtime.
+A comic underwater eat-and-grow game in the spirit of *Feeding Frenzy*. It runs completely in the browser, with no build step and no server code. The fish, the frog, hazards, sea floors, plants, the wreck, the icebergs and the start screen are high-resolution painted sprites; water, light rays and caustics are drawn at runtime, and all music and sounds are synthesized.
 
 ## Features
 
@@ -12,9 +12,9 @@ A comic underwater eat-and-grow game in the spirit of *Feeding Frenzy*. It runs 
   - The Abyss, which is dark except for the light around you
 - **Eat and grow:** eat smaller fish (green outline) and avoid bigger ones (red outline). Grow through three sizes until you are the king of the level.
 - **Frenzies:** eat quickly in a row for a **Feeding Frenzy** and a **Double Frenzy**.
-- **Creatures:** guppies, neon tetras, shrimp, clownfish, angelfish, pufferfish that puff up, groupers, tuna, barracudas, lionfish, glowing anglerfish, sharks, orcas and rare bonus seahorses.
+- **Creatures:** guppies, neon tetras, shrimp, clownfish, angelfish, pufferfish that puff up, groupers, tuna, barracudas, lionfish, glowing anglerfish, sharks, orcas, rare bonus seahorses and a clawed frog that darts up from the sea floor for air or a quick snack (catch it while it swims once you are fully grown for big points).
 - **Hazards and treasure:** stinging jellyfish, sea mines, and oysters with pearls.
-- **Comic style:** animated fish with mouths, blinking eyes, wagging tails and bubble trails. The worlds have light rays, caustics, swaying kelp, distant schools of fish and plankton.
+- **Comic style:** painted fish with wagging tails and mouths that open wide when they eat, glowing green and red outlines, puffing pufferfish and bubble trails. The worlds have light rays, caustics, swaying kelp, distant schools of fish and plankton.
 - **Speech output:** spoken comments such as "Feeding frenzy!", "Growth spurt!", "Shark! Swim for your life!" or "Burp!". This uses the browser's Web Speech API and can be switched off in the options.
 - **Music:** a different song for every world, plus many sound effects.
 - **Highscore list** (Top Feeders), stored locally in the browser. Entering a name is optional.
@@ -53,6 +53,9 @@ js/audio.js      Web Audio synthesizer and speech output
 js/sound.js      the songs and sound effects of this game
 js/screens.js    title, options, controls, highscores, name entry
 js/game.js       worlds, creatures, gameplay and drawing
+js/sprites.js    sprite atlas table (rectangles in units of the fish radius)
+js/gfx.js        sprite drawing for fish, the frog, hazards, oysters, sea floors, plants and the start screen
+assets/          sprite atlas, sea floors, wreck, icebergs and start screen
 js/main.js       main loop, scaling, fullscreen
 ```
 
