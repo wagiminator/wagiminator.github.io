@@ -152,6 +152,13 @@
     A.master = ctx.createGain(); A.master.gain.value = 1; A.master.connect(A.comp);
     A.musicBus = ctx.createGain(); A.musicBus.gain.value = A.musicVol * 0.5; A.musicBus.connect(A.master);
     A.sfxBus = ctx.createGain(); A.sfxBus.gain.value = A.sfxVol; A.sfxBus.connect(A.master);
+    // explosions get their own path with a limiter that only catches peaks, so that the main
+    // compressor (threshold -12 dB) does not squash them back down: they stay clearly louder
+    A.boomLim = ctx.createDynamicsCompressor();
+    A.boomLim.threshold.value = -6; A.boomLim.knee.value = 3; A.boomLim.ratio.value = 20; A.boomLim.attack.value = 0.002; A.boomLim.release.value = 0.25;
+    A.boomLim.connect(ctx.destination);
+    A.boomOut = ctx.createGain(); A.boomOut.gain.value = 1; A.boomOut.connect(A.boomLim);
+    A.boomBus = ctx.createGain(); A.boomBus.gain.value = A.sfxVol; A.boomBus.connect(A.boomOut);
     // Reverb (generated impulse response) for the underwater feel
     A.reverb = ctx.createConvolver();
     const len = Math.floor(ctx.sampleRate * 2.6), ir = ctx.createBuffer(2, len, ctx.sampleRate);
@@ -179,10 +186,11 @@
   };
 
   A.setMusicVol = (v) => { A.musicVol = v; Store.set("musicVol", v); if (A.musicBus) A.musicBus.gain.value = v * 0.5; Mus.vol(); };
-  A.setSfxVol = (v) => { A.sfxVol = v; Store.set("sfxVol", v); if (A.sfxBus) A.sfxBus.gain.value = v; };
+  A.setSfxVol = (v) => { A.sfxVol = v; Store.set("sfxVol", v); if (A.sfxBus) A.sfxBus.gain.value = v; if (A.boomBus) A.boomBus.gain.value = v; };
   A.toggleMute = () => {
     A.muted = !A.muted;
     if (A.master) A.master.gain.setTargetAtTime(A.muted ? 0 : 1, A.ctx.currentTime, 0.02);
+    if (A.boomOut) A.boomOut.gain.setTargetAtTime(A.muted ? 0 : 1, A.ctx.currentTime, 0.02);
     Mus.vol();
     return A.muted;
   };
@@ -423,14 +431,14 @@
     eshot2: (t) => { osc(t, "square", 520, 260, 0.12, 0.03); },
     dart: (t) => noise(t, 0.35, "bandpass", 300, 1400, 2, 0.06),
     boom: (t) => {
-      noise(t, 0.45, "lowpass", 3500, 160, 1, 0.38, 0.4);
-      osc(t, "sine", 140, 38, 0.35, 0.45);
+      noise(t, 0.45, "lowpass", 3500, 160, 1, 0.8, 0.4);
+      osc(t, "sine", 140, 38, 0.35, 0.9);
     },
     boomBig: (t) => {
-      noise(t, 1.1, "lowpass", 2600, 90, 1.2, 0.6, 0.7);
-      noise(t + 0.05, 0.6, "highpass", 3000, 800, 0.5, 0.12);
-      osc(t, "sine", 110, 26, 0.9, 0.8);
-      osc(t + 0.08, "sine", 80, 30, 0.6, 0.4);
+      noise(t, 1.1, "lowpass", 2600, 90, 1.2, 1.1, 0.7);
+      noise(t + 0.05, 0.6, "highpass", 3000, 800, 0.5, 0.22);
+      osc(t, "sine", 110, 26, 0.9, 1.4);
+      osc(t + 0.08, "sine", 80, 30, 0.6, 0.7);
     },
     boomHuge: (t) => {
       noise(t, 2.6, "lowpass", 3000, 60, 1.4, 0.8, 1.0);
@@ -473,10 +481,15 @@
     const t = A.ctx.currentTime, last = A.lastSfx[name] || 0;
     if (t - last < (GAP[name] || 0.025)) return;
     A.lastSfx[name] = t;
-    if (A.sampled && playSample(name)) return;
-    const f = SFX[name];
-    if (f) f(t + 0.005);
+    const bus = A.sfxBus;
+    if (BOOMS[name] && A.boomBus) A.sfxBus = A.boomBus;   // explosions: louder, on their own path
+    try {
+      if (A.sampled && playSample(name)) return;
+      const f = SFX[name];
+      if (f) f(t + 0.005);
+    } finally { A.sfxBus = bus; }
   };
+  const BOOMS = { boom: 1, boomBig: 1, boomHuge: 1 };
 
   // Short jingles (music is stopped while they play)
   A.jingle = function (name) {
@@ -588,7 +601,7 @@
   const SMAP = {
     pulse: ["pulse", 1, 0.3], spread: ["pulse", 0.8, 0.3], wave: ["pulse", 0.62, 0.33], laser: ["laser", 1.1, 0.3], pod: ["pulse", 1.05, 0.15],
     missile: ["missile", 1, 0.55], torpedo: ["torpedo", 1, 0.55], eshot: ["eshot", 1, 0.28], eshot2: ["eshot2", 1, 0.35],
-    boom: ["boom", 1.25, 0.38], boomBig: ["boomBig", 1, 0.52], boomHuge: ["boomHuge", 1, 0.7], playerHit: ["playerHit", 1, 0.8],
+    boom: ["boom", 1.25, 0.85], boomBig: ["boomBig", 1, 1.1], boomHuge: ["boomHuge", 1, 1.0], playerHit: ["playerHit", 1, 0.8],
     nova: ["nova", 1, 0.65], alarm: ["alarm", 1, 0.7], roar: ["roar", 1, 0.9], beam: ["beam", 1, 0.6], erupt: ["boomBig", 0.6, 0.45],
   };
   function decodeAll() {
