@@ -69,6 +69,7 @@ games/
   dreamhop/             DREAMHOP (jump-and-run)
   deep-diner/           Deep Diner (eat-and-grow game)
   bubble-puff/          Bubble Puff (bubble-blowing platformer)
+  runway-rush/          Runway Rush (airport time-management game)
   alien-armada/         Alien Armada (alien-invasion shooter)
   feather-frenzy/       Feather Frenzy (grouse-shooting arcade game)
   mossling-march/       Mossling March (Lemmings-style puzzle game)
@@ -663,6 +664,19 @@ Cute bubble-blowing platform game in the spirit of Bubble Bobble. High-resolutio
 - Highscore list stored in the browser; entering a name is optional.
 
 See `games/bubble-puff/README.md`.
+
+### Runway Rush
+
+Comic airport time-management game in the spirit of Airport Mania: First Flight. High-resolution painted planes with faces, buildings, icons, three airports and a painted start screen; runways and taxiways are drawn at runtime, music and sounds are synthesized with the Web Audio API.
+
+- Twelve days at three airports (Meadow Field, Sunny Sands, Snowpeak Airport) that grow from day to day: fuel station, more gates, repair hangar, a second runway.
+- Click a plane, then where it should go: runway, gate, fuel station, repair hangar and the runway again to take off; orders can be given ahead and runways and stations take a queue.
+- Planes lose their hearts while they wait; colour-match bonus at the gates, combos for quick commands, goal and expert score per day, three tries.
+- Airport shop with five upgrades, spoken comments (can be switched off), a song for every airport.
+- Mouse, keyboard and gamepad controls (keyboard and gamepad move a pointer), fullscreen mode (F).
+- Highscore list stored in the browser; entering a name is optional.
+
+See `games/runway-rush/README.md`.
 
 ### DREAMHOP
 
