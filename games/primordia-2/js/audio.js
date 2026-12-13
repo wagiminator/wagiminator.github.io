@@ -450,15 +450,15 @@
     ping: (t) => osc(t, "triangle", 2600, 1900, 0.05, 0.028),
     eshot: (t) => osc(t, "triangle", 760, 460, 0.08, 0.032),
     eshot2: (t) => osc(t, "square", 520, 240, 0.12, 0.03),
-    boom: (t) => { noise(t, 0.45, "lowpass", 3800, 160, 1, 0.8, 0.3); osc(t, "sine", 150, 40, 0.35, 0.94); },
+    boom: (t) => { noise(t, 0.45, "lowpass", 3800, 160, 1, 1.4, 0.3); osc(t, "sine", 150, 40, 0.35, 1.65); },
     boomBig: (t) => {
-      noise(t, 1.1, "lowpass", 2800, 90, 1.2, 1.03, 0.6); noise(t + 0.05, 0.6, "highpass", 3000, 800, 0.5, 0.21);
-      osc(t, "sine", 115, 26, 0.9, 1.37); osc(t + 0.08, "sine", 80, 30, 0.6, 0.69);
+      noise(t, 1.1, "lowpass", 2800, 90, 1.2, 1.77, 0.6); noise(t + 0.05, 0.6, "highpass", 3000, 800, 0.5, 0.36);
+      osc(t, "sine", 115, 26, 0.9, 2.36); osc(t + 0.08, "sine", 80, 30, 0.6, 1.19);
     },
     boomHuge: (t) => {
-      noise(t, 2.6, "lowpass", 3200, 60, 1.4, 0.8, 0.9); noise(t + 0.1, 1.4, "bandpass", 1600, 200, 0.6, 0.25, 0.5);
-      osc(t, "sine", 95, 20, 2.2, 1.0); osc(t + 0.25, "sine", 70, 24, 1.6, 0.5);
-      for (let i = 0; i < 7; i++) noise(t + 0.25 + i * 0.2, 0.4, "lowpass", 2500, 150, 1, 0.25);
+      noise(t, 2.6, "lowpass", 3200, 60, 1.4, 1.6, 0.9); noise(t + 0.1, 1.4, "bandpass", 1600, 200, 0.6, 0.5, 0.5);
+      osc(t, "sine", 95, 20, 2.2, 2.0); osc(t + 0.25, "sine", 70, 24, 1.6, 1.0);
+      for (let i = 0; i < 7; i++) noise(t + 0.25 + i * 0.2, 0.4, "lowpass", 2500, 150, 1, 0.5);
     },
     playerHit: (t) => { osc(t, "sawtooth", 260, 70, 0.25, 0.14); noise(t, 0.15, "lowpass", 2500, 300, 1, 0.15); },
     playerDie: (t) => { SFX.boomBig(t); osc(t, "square", 900, 60, 1.2, 0.08, "lin"); },
@@ -603,7 +603,7 @@
   const SMAP = {
     shot: ["shot", 1, 0.28], side: ["shot", 1.25, 0.16], rapid: ["shot", 1.1, 0.2], laser: ["laser", 1, 0.3], cannon: ["cannon", 1, 0.45],
     missile: ["missile", 1, 0.4], mine: ["mine", 1, 0.45], zap: ["zap", 1, 0.32], charge: ["charge", 1, 0.55], beam: ["beam", 1, 0.6],
-    eshot: ["eshot", 1, 0.3], eshot2: ["eshot2", 1, 0.32], boom: ["boom", 1.15, 0.79], boomBig: ["boom", 0.85, 0.86], boomHuge: ["boomHuge", 1, 0.75], bomb: ["bomb", 1, 0.7],
+    eshot: ["eshot", 1, 0.3], eshot2: ["eshot2", 1, 0.32], boom: ["boom", 1.15, 1.4], boomBig: ["boom", 0.85, 1.48], boomHuge: ["boomHuge", 1, 1.5],   // explosions: deep sounds, so they need more level than the shots to be heard above them bomb: ["bomb", 1, 0.7],
     hit: ["hit", 1, 0.25], playerHit: ["playerHit", 1, 0.7], playerDie: ["playerDie", 1, 0.8], roar: ["roar", 1, 0.85], alarm: ["alarm", 1, 0.55],
     power: ["power", 1, 0.55], pickup: ["pickup", 1, 0.45], extra: ["extra", 1, 0.6], credit: ["credit", 1, 0.3], overdrive: ["overdrive", 1, 0.6],
     buy: ["buy", 1, 0.55], sell: ["credit", 0.8, 0.45], deny: ["deny", 1, 0.45], merchant: ["merchant", 1, 0.35],
