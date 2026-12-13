@@ -375,7 +375,7 @@
     o.onGround = false;
     if (o.vy >= 0) {
       const r0 = Math.floor((oldY - FY) / TS), r1 = Math.floor((o.y - FY) / TS);
-      for (let r = Math.max(0, r0); r <= r1; r++) {
+      for (let r = Math.max(1, r0); r <= r1; r++) {   // the ceiling row (r = 0) is never stood on: it lies outside the visible field
         const top = tileTop(r);
         if (oldY <= top + 1 && o.y >= top) {
           const c0 = Math.floor((o.x - o.w * 0.35 - FX) / TS), c1 = Math.floor((o.x + o.w * 0.35 - FX) / TS);
@@ -478,7 +478,7 @@
         const minX = FX + 2 * TS + 14, maxX = FX + FW - 2 * TS - 14;
         if (e.x < minX || e.x > maxX) { e.vx = -e.vx; e.x = U.clamp(e.x, minX, maxX); }
         if (e.y > FY + FH + 30) e.y = FY;
-        if (e.t > 0.6 && e.vy > 0) { const r = Math.floor((e.y - FY) / TS), c = Math.floor((e.x - FX) / TS); if (standable(c, r) && e.y - tileTop(r) < 14) { e.gone = true; dropItem(e.x, tileTop(r), e.fruitIdx); } }
+        if (e.t > 0.6 && e.vy > 0) { const r = Math.floor((e.y - FY) / TS), c = Math.floor((e.x - FX) / TS); if (r >= 1 && standable(c, r) && e.y - tileTop(r) < 14) { e.gone = true; dropItem(e.x, tileTop(r), e.fruitIdx); } }
         if (e.t > 5) { e.gone = true; dropItem(U.clamp(e.x, FX + 80, FX + FW - 80), FY + 20 * TS, e.fruitIdx); }
         continue;
       }
@@ -526,7 +526,7 @@
     // items
     for (const it of items) {
       it.t += dt;
-      if (!it.landed) { it.vy = Math.min(MAXFALL, it.vy + GRAV * dt); const oldY = it.y; it.y += it.vy * dt; const r = Math.floor((it.y - FY) / TS); for (let rr = Math.floor((oldY - FY) / TS); rr <= r; rr++) { const c = Math.floor((it.x - FX) / TS); if (standable(c, rr) && oldY <= tileTop(rr) + 1 && it.y >= tileTop(rr)) { it.y = tileTop(rr); it.landed = true; break; } } if (it.y > FY + FH) it.y = FY + 40; }
+      if (!it.landed) { it.vy = Math.min(MAXFALL, it.vy + GRAV * dt); const oldY = it.y; it.y += it.vy * dt; const r = Math.floor((it.y - FY) / TS); for (let rr = Math.max(1, Math.floor((oldY - FY) / TS)); rr <= r; rr++) { const c = Math.floor((it.x - FX) / TS); if (standable(c, rr) && oldY <= tileTop(rr) + 1 && it.y >= tileTop(rr)) { it.y = tileTop(rr); it.landed = true; break; } } if (it.y > FY + FH) it.y = FY + 40; }
       if (P.dead <= 0 && Math.abs(P.x - it.x) < 28 && Math.abs(P.y - it.y) < 34) collect(it);
       if (it.t > 12) it.gone = true;
     }
