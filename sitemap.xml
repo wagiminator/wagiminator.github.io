@@ -206,6 +206,10 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://wagiminator.github.io/games/dino-haven/</loc>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://wagiminator.github.io/games/dreamhop/</loc>
     <lastmod>2026-11-29</lastmod>
     <priority>0.8</priority>
@@ -252,7 +256,7 @@
   </url>
   <url>
     <loc>https://wagiminator.github.io/games/primordia-2/</loc>
-    <lastmod>2026-12-12</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
