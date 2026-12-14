@@ -70,6 +70,7 @@ games/
   deep-diner/           Deep Diner (eat-and-grow game)
   bubble-puff/          Bubble Puff (bubble-blowing platformer)
   runway-rush/          Runway Rush (airport time-management game)
+  dino-haven/           Dino Haven (dinosaur park builder)
   alien-armada/         Alien Armada (alien-invasion shooter)
   feather-frenzy/       Feather Frenzy (grouse-shooting arcade game)
   mossling-march/       Mossling March (Lemmings-style puzzle game)
@@ -677,6 +678,18 @@ Comic airport time-management game in the spirit of Airport Mania: First Flight.
 - Highscore list stored in the browser; entering a name is optional.
 
 See `games/runway-rush/README.md`.
+
+### Dino Haven
+
+Isometric dinosaur park builder in the spirit of Jurassic Park: Operation Genesis. High-resolution painted buildings, plants, dinosaurs, guests and staff in one 2:1 isometric projection, a painted start screen, live animated water and beaches; music and sounds are synthesized with the Web Audio API.
+
+- Campaign of eight islands with their own goals and twelve months each; every island brings new species and buildings. Sandbox mode with three island sizes, starting money up to unlimited and switchable rules.
+- Twelve prehistoric species from Gallimimus to Spinosaurus and Tyrannosaurus, each with its own needs for food, water, space, cover and herd; unhappy animals attack the fences and break out.
+- DNA research with fossil expeditions, a hatchery, rangers, cleaners, vets and security staff, storms, illnesses, visiting travel writers and donors.
+- Guests arrive by ferry and use twelve shops and attractions, from burger grill and playground to fossil exhibition, petting zoo and adventure village.
+- Separate save slots for campaign and sandbox with monthly autosave; overlays for fences, animal comfort and guest mood.
+
+See `games/dino-haven/README.md`.
 
 ### DREAMHOP
 
