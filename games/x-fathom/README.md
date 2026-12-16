@@ -15,7 +15,7 @@ Everything is drawn as Amiga-style pixel art (one sprite pixel = two screen pixe
 - **Satellite bay**: place your satellites freely around the ship by dragging them with the mouse (or with keyboard and gamepad). Satellites behind the ship fire backwards. In flight the custom layout is one of six formations (Escort, Front, Orbit, Trail, Rear guard, Custom).
 - Sampled soundtrack in the style of late-80s Amiga tracker music (title, trading post, eight stages, two boss themes, jingles). The synthesized soundtrack of X-Abyss can be chosen in the options.
 - Voice announcements for power-ups, bosses and the end of a stage; they can be switched off in the options.
-- Options: music and sound volume, voice on/off, sampled or synthesized soundtrack, scanlines (a thin dark line under every pixel row, like on a CRT), screen shake.
+- Options: music and sound volume (ten steps, 8 by default; 9 and 10 go louder), voice on/off, sampled or synthesized soundtrack, scanlines (a thin dark line under every pixel row, like on a CRT), screen shake.
 - Keyboard, mouse and gamepad controls, fullscreen mode (F), highscore list (top 10, stored in the browser).
 
 ## Running it
