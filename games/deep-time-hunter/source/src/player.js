@@ -57,8 +57,8 @@ export class Player {
   }
   // the double rifle: same frame and size as the bolt rifle, barrels along -z
   loadDouble(base) { return this.loadHeld(base + "models/double.glb", -Math.PI / 2, 0.55, 0.035, -0.55, buildDouble); }
-  // the camera: body at -x as delivered, so it turns the other way; about 45 cm with the lens hood
-  loadCamera(base) { return this.loadHeld(base + "models/camera.glb", Math.PI / 2, 0.235, 0, -0.23, buildCamera); }
+  // the camera: lens towards -x as delivered, turned like the rifles; about 45 cm with the lens hood
+  loadCamera(base) { return this.loadHeld(base + "models/camera.glb", -Math.PI / 2, 0.235, 0, -0.23, buildCamera); }
   // the dart projector: the bolt rifle in a dark synthetic finish with a CO2 cylinder under the barrel
   dartFrom(rifle) {
     const t = rifle.clone(true);
@@ -172,7 +172,7 @@ export class Player {
     const sw = this.swap > 0 ? Math.sin((this.swap / 0.5) * Math.PI) : 0;
     const iron = this.cur === "double" ? this.aim : 0;            // open sights: the rifle comes up to the eye
     const held = this.cur === "camera" ? 1 - this.aim : 0;          // the camera is held higher and closer, lens a little to the side
-    r.position.set(0.24 - this.aim * 0.24 + this.sway * 2 + bobX - held * 0.03, -0.25 + this.aim * 0.15 - iron * 0.008 - rl * 0.22 + bobY * 0.6 - cyc * 0.03 - sw * 0.35 + held * 0.08, -0.5 + this.recoil * 0.12 + this.aim * 0.05 + iron * 0.2 + held * 0.08);
+    r.position.set(0.24 - this.aim * 0.24 + this.sway * 2 + bobX + held * 0.04, -0.25 + this.aim * 0.15 - iron * 0.008 - rl * 0.22 + bobY * 0.6 - cyc * 0.03 - sw * 0.35 + held * 0.03, -0.5 + this.recoil * 0.12 + this.aim * 0.05 + iron * 0.2 + held * 0.08);
     r.rotation.set(this.recoil * 0.18 + rl * 0.6 + cyc * 0.12 - sw * 0.5, this.sway * 3 + 0.02 * (1 - this.aim), rl * 0.5 + cyc * 0.25);
     const showInAim = this.cur === "double";
     r.visible = this.alive && this.bino < 0.5 && (this.aim < 0.85 || showInAim);
