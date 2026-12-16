@@ -5,9 +5,20 @@
 (function (XA) {
   const Store = XA.Store;
   const A = (XA.Audio = {
-    ctx: null, musicVol: Store.get("musicVol", 0.7), sfxVol: Store.get("sfxVol", 0.8), muted: false,
+    ctx: null, musicLvl: 8, sfxLvl: 8, musicVol: 1, sfxVol: 0.5, muted: false,
     song: null, songName: null, step: 0, nextTime: 0, lastSfx: {},
   });
+
+  /* Volume levels 0-10 as shown in the options. Level 8 is the reference loudness (the old scale's music 100 %
+     and effects 50 %), so 9 and 10 still give more. Settings saved with the old scale are carried over. */
+  const MUSIC_STEP = 1 / 8, SFX_STEP = 0.5 / 8;
+  const level = (key, oldKey, step) => {
+    let v = Store.get(key, null);
+    if (v == null) { const old = Store.get(oldKey, null); v = old == null ? 8 : Math.round(old / step); }
+    return Math.max(0, Math.min(10, v));
+  };
+  A.musicLvl = level("musicLvl", "musicVol", MUSIC_STEP); A.musicVol = A.musicLvl * MUSIC_STEP;
+  A.sfxLvl = level("sfxLvl", "sfxVol", SFX_STEP); A.sfxVol = A.sfxLvl * SFX_STEP;
 
   const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
   const NOTE = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
@@ -155,6 +166,8 @@
     A.comp.connect(ctx.destination);
     A.master = ctx.createGain(); A.master.connect(A.comp);
     A.musicBus = ctx.createGain(); A.musicBus.gain.value = A.musicVol * 0.5; A.musicBus.connect(A.master);
+    // the sampled soundtrack: its own gain past the compressor, so it can go above an audio element's limit of 1
+    A.trackBus = ctx.createGain(); A.trackBus.gain.value = Mus.gain(); A.trackBus.connect(ctx.destination);
     A.sfxBus = ctx.createGain(); A.sfxBus.gain.value = A.sfxVol; A.sfxBus.connect(A.master);
     const len = Math.floor(ctx.sampleRate * 1.8), ir = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
@@ -175,8 +188,8 @@
     if (A.pendingSong) { const s = A.pendingSong; A.pendingSong = null; A.playSong(s); }
   };
 
-  A.setMusicVol = (v) => { A.musicVol = v; Store.set("musicVol", v); if (A.musicBus) A.musicBus.gain.value = v * 0.5; Mus.vol(); };
-  A.setSfxVol = (v) => { A.sfxVol = v; Store.set("sfxVol", v); if (A.sfxBus) A.sfxBus.gain.value = v; };
+  A.setMusicLvl = (n) => { A.musicLvl = n; A.musicVol = n * MUSIC_STEP; Store.set("musicLvl", n); if (A.musicBus) A.musicBus.gain.value = A.musicVol * 0.5; Mus.vol(); };
+  A.setSfxLvl = (n) => { A.sfxLvl = n; A.sfxVol = n * SFX_STEP; Store.set("sfxLvl", n); if (A.sfxBus) A.sfxBus.gain.value = A.sfxVol; };
   A.toggleMute = () => {
     A.muted = !A.muted;
     if (A.master) A.master.gain.setTargetAtTime(A.muted ? 0 : 1, A.ctx.currentTime, 0.02);
@@ -548,10 +561,16 @@
     cur: null,
     old: [],
     gain() { return A.muted ? 0 : A.musicVol * 0.9; },
-    vol() { if (Mus.cur) for (const e of Mus.cur.els) e.volume = Math.min(1, Mus.gain() * (e._v || 0)); },
+    // an element routed through the track bus carries only its fade; the loudness is the bus's
+    setV(e, v) { e._v = v; e.volume = e._bus ? Math.max(0, Math.min(1, v)) : Math.min(1, Mus.gain() * v); },
+    vol() {
+      if (A.trackBus) A.trackBus.gain.value = Mus.gain();
+      if (Mus.cur) for (const e of Mus.cur.els) Mus.setV(e, e._v || 0);
+    },
     el(name) {
       const e = new Audio("assets/music/" + name + ".mp3");
       e.preload = "auto"; e._v = 0;
+      if (A.trackBus) { try { A.ctx.createMediaElementSource(e).connect(A.trackBus); e._bus = true; } catch (err) { /* plays directly */ } }
       return e;
     },
     play(name, once) {
@@ -559,7 +578,7 @@
       const els = once ? [Mus.el(name)] : [Mus.el(name), Mus.el(name)];
       Mus.cur = { name, els, act: 0, once, xf: false };
       const e = els[0];
-      e._v = 1; e.volume = Mus.gain();
+      Mus.setV(e, 1);
       const p = e.play(); if (p && p.catch) p.catch(() => { A.pendingSong = A.songName; });
     },
     stop() {
@@ -568,19 +587,18 @@
       Mus.cur = null;
     },
     tick(dt) {
-      for (const e of Mus.old) { e._v = Math.max(0, (e._v || 0) - dt / 0.5); e.volume = Math.min(1, Mus.gain() * e._v); if (e._v <= 0) e.pause(); }
+      for (const e of Mus.old) { Mus.setV(e, Math.max(0, (e._v || 0) - dt / 0.5)); if (e._v <= 0) e.pause(); }
       Mus.old = Mus.old.filter((e) => !e.paused);
       const c = Mus.cur;
       if (!c || c.once) return;
       const a = c.els[c.act], b = c.els[1 - c.act];
       if (!a.duration || isNaN(a.duration)) return;
       if (!c.xf && a.currentTime > a.duration - XF) {
-        c.xf = true; b.currentTime = 0; b._v = 0; b.volume = 0;
+        c.xf = true; b.currentTime = 0; Mus.setV(b, 0);
         const p = b.play(); if (p && p.catch) p.catch(() => {});
       }
       if (c.xf) {
-        b._v = Math.min(1, b._v + dt / XF); a._v = Math.max(0, 1 - b._v);
-        a.volume = Math.min(1, Mus.gain() * a._v); b.volume = Math.min(1, Mus.gain() * b._v);
+        Mus.setV(b, Math.min(1, b._v + dt / XF)); Mus.setV(a, Math.max(0, 1 - b._v));
         if (b._v >= 1 || a.ended) { a.pause(); c.act = 1 - c.act; c.xf = false; }
       }
     },

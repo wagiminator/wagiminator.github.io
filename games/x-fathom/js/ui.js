@@ -189,12 +189,12 @@
   };
 
   /* ---------- Options ---------- */
-  const pct = (v) => "▮".repeat(Math.round(v * 10)) + "▯".repeat(10 - Math.round(v * 10));
+  const bars = (n) => "▮".repeat(n) + "▯".repeat(10 - n);
   States.options = {
     t: 0, back: "title",
     menu: makeMenu([
-      { label: () => "MUSIC  " + pct(A.musicVol), adjust: (d, wrap) => { let v = Math.round((A.musicVol + d * 0.1) * 10) / 10; if (wrap && v > 1) v = 0; A.setMusicVol(U.clamp(v, 0, 1)); A.sfx("menuMove"); } },
-      { label: () => "SOUND  " + pct(A.sfxVol), adjust: (d, wrap) => { let v = Math.round((A.sfxVol + d * 0.1) * 10) / 10; if (wrap && v > 1) v = 0; A.setSfxVol(U.clamp(v, 0, 1)); A.sfx("gem"); } },
+      { label: () => "MUSIC  " + bars(A.musicLvl), adjust: (d, wrap) => { let v = A.musicLvl + d; if (wrap && v > 10) v = 0; A.setMusicLvl(U.clamp(v, 0, 10)); A.sfx("menuMove"); } },
+      { label: () => "SOUND  " + bars(A.sfxLvl), adjust: (d, wrap) => { let v = A.sfxLvl + d; if (wrap && v > 10) v = 0; A.setSfxLvl(U.clamp(v, 0, 10)); A.sfx("gem"); } },
       { label: () => "SOUNDTRACK  " + (A.sampled ? "SAMPLED" : "SYNTH"), adjust: () => { A.setSampled(!A.sampled); A.sfx("menuMove"); } },
       { label: () => "VOICE  " + (A.voiceOn ? "ON" : "OFF"), adjust: () => { A.setVoice(!A.voiceOn); A.sfx("menuMove"); if (A.voiceOn) A.say("Voice on"); } },
       { label: () => "SCANLINES  " + (XA.Main.scanlines ? "ON" : "OFF"), adjust: () => { XA.Main.scanlines = !XA.Main.scanlines; Store.set("scanlines", XA.Main.scanlines); A.sfx("menuMove"); } },
