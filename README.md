@@ -71,6 +71,7 @@ games/
   bubble-puff/          Bubble Puff (bubble-blowing platformer)
   runway-rush/          Runway Rush (airport time-management game)
   dino-haven/           Dino Haven (dinosaur park builder)
+  deep-time-hunter/     Deep Time Hunter (3D dinosaur hunting game)
   alien-armada/         Alien Armada (alien-invasion shooter)
   feather-frenzy/       Feather Frenzy (grouse-shooting arcade game)
   mossling-march/       Mossling March (Lemmings-style puzzle game)
@@ -690,6 +691,18 @@ Isometric dinosaur park builder in the spirit of Jurassic Park: Operation Genesi
 - Separate save slots for campaign and sandbox with monthly autosave; overlays for fences, animal comfort and guest mood.
 
 See `games/dino-haven/README.md`.
+
+### Deep Time Hunter
+
+First-person 3D dinosaur hunting game in the spirit of Carnivores: Dinosaur Hunter. three.js (WebGL 2) with terrain, live water, sky and fog, swaying instanced plants and shadows; the animals are skinned and animated, with skeletons built after published measurements and a foot solver that keeps the feet planted.
+
+- A walkable lodge of the time-travel agency Tempora Expeditions: map table, armoury, radio, archive, trophy hall with bronze statuettes and the time chamber.
+- Hell Creek, 66 million years ago, with Edmontosaurus, Triceratops, Pachycephalosaurus, Ankylosaurus and Tyrannosaurus rex; ten assignments – photographs, clean kills, stalking, trophy sizes, long shots, darting and tissue samples – and new species as the scanner discovers them.
+- Money, stars and ranks; bolt-action rifle, double rifle, dart rifle and camera, binoculars with range finder, scanner, calls, tree stand, flares and more. Fines for animals the agency has not released.
+- Free hunt with chosen animals and time of day, and a sandbox with everything.
+- Saving in the browser with export and import; music and sounds with distance reverb.
+
+See `games/deep-time-hunter/README.md`.
 
 ### DREAMHOP
 

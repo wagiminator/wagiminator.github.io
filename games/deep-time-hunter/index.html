@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DEEP TIME HUNTER – Carnivores-style 3D dinosaur hunting game in the browser</title>
+  <meta name="description" content="DEEP TIME HUNTER: a 3D dinosaur hunting game in the spirit of Carnivores. Travel 66 million years back to Hell Creek and hunt, dart, photograph and stalk Edmontosaurus, Triceratops, Pachycephalosaurus, Ankylosaurus and Tyrannosaurus rex. Walkable lodge, ten assignments, money, weapons and equipment, ranks, trophies and a free hunt. Runs in the browser.">
+  <!-- seo: written by _tools/seo.py -->
+  <link rel="canonical" href="https://wagiminator.github.io/games/deep-time-hunter/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="wagiminator">
+  <meta property="og:title" content="DEEP TIME HUNTER – Carnivores-style 3D dinosaur hunting game in the browser">
+  <meta property="og:description" content="DEEP TIME HUNTER: a 3D dinosaur hunting game in the spirit of Carnivores. Travel 66 million years back to Hell Creek and hunt, dart, photograph and stalk Edmontosaurus, Triceratops, Pachycephalosaurus, Ankylosaurus and Tyrannosaurus rex. Walkable lodge, ten assignments, money, weapons and equipment, ranks, trophies and a free hunt. Runs in the browser.">
+  <meta property="og:url" content="https://wagiminator.github.io/games/deep-time-hunter/">
+  <meta property="og:image" content="https://wagiminator.github.io/assets/share/games/deep-time-hunter.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Screenshot of DEEP TIME HUNTER">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"DEEP TIME HUNTER","url":"https://wagiminator.github.io/games/deep-time-hunter/","description":"DEEP TIME HUNTER: a 3D dinosaur hunting game in the spirit of Carnivores. Travel 66 million years back to Hell Creek and hunt, dart, photograph and stalk Edmontosaurus, Triceratops, Pachycephalosaurus, Ankylosaurus and Tyrannosaurus rex. Walkable lodge, ten assignments, money, weapons and equipment, ranks, trophies and a free hunt. Runs in the browser.","genre":"Hunting simulation","gamePlatform":"Web browser","playMode":"SinglePlayer","applicationCategory":"Game","operatingSystem":"Any","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"author":{"@type":"Person","name":"wagiminator","url":"https://github.com/wagiminator"},"inLanguage":"en","image":"https://wagiminator.github.io/assets/share/games/deep-time-hunter.jpg"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"wagiminator","item":"https://wagiminator.github.io/"},{"@type":"ListItem","position":2,"name":"Games","item":"https://wagiminator.github.io/#games"},{"@type":"ListItem","position":3,"name":"DEEP TIME HUNTER","item":"https://wagiminator.github.io/games/deep-time-hunter/"}]}</script>
+  <!-- /seo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Barlow+Condensed:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="seo-text" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap"><h1>DEEP TIME HUNTER</h1><p>DEEP TIME HUNTER: a 3D dinosaur hunting game in the spirit of Carnivores. Travel 66 million years back to Hell Creek and hunt, dart, photograph and stalk Edmontosaurus, Triceratops, Pachycephalosaurus, Ankylosaurus and Tyrannosaurus rex. Walkable lodge, ten assignments, money, weapons and equipment, ranks, trophies and a free hunt. Runs in the browser. Free to play, no installation.</p><p><a href="../../">More games and tools by wagiminator</a></p></div>
+  <canvas id="view" aria-label="DEEP TIME HUNTER game screen"></canvas>
+  <div id="hud" class="hidden">
+    <div id="cross"></div>
+    <div id="scope"><div class="ring"></div><div class="h"></div><div class="v"></div></div>
+    <div id="dotsight"><div class="ring"></div><i></i></div>
+    <div id="viewfinder"><div class="frame"></div><span id="vfZoom"></span></div>
+    <svg id="bino" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet"><defs><mask id="binoM"><rect x="-4000" y="-4000" width="9600" height="8900" fill="#fff"/><circle cx="575" cy="450" r="330" fill="#000"/><circle cx="1025" cy="450" r="330" fill="#000"/></mask><radialGradient id="binoV"><stop offset="0.8" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.75"/></radialGradient></defs><circle cx="575" cy="450" r="330" fill="url(#binoV)"/><circle cx="1025" cy="450" r="330" fill="url(#binoV)"/><rect x="-4000" y="-4000" width="9600" height="8900" fill="#000" mask="url(#binoM)"/></svg>
+    <div id="range"></div>
+    <div id="compass"><div id="compassStrip"></div><div class="mark"></div><div id="anchorTick">⌂</div></div>
+    <div id="wind"><div id="windArrow">➤</div><span>WIND</span></div>
+    <div id="mission"></div>
+    <div id="ammo"><b id="mag">5</b><span id="res">/ 25</span></div>
+    <div id="slots"></div>
+    <div id="vitals"><div id="health"><i></i></div><div id="stance"></div><div id="items"></div></div>
+    <div id="anchorMark"><b>⌂</b><span></span></div>
+    <div id="prompt"></div>
+    <div id="msgs"></div>
+    <div id="hurt"></div>
+    <div id="clickHint">Click to take aim</div>
+    <canvas id="map" width="560" height="560"></canvas>
+    <div id="radar"><canvas id="radarC" width="180" height="180"></canvas><span id="radarR"></span></div>
+  </div>
+  <div id="lhud" class="hidden">
+    <div class="dot"></div>
+    <div id="lprompt"></div>
+    <div id="lmoney"></div>
+    <div id="lsel"></div>
+    <div id="lhint">WASD walk · mouse looks · E or click uses · Esc menu</div>
+  </div>
+  <div id="fps" class="hidden"></div>
+  <div id="flash"></div>
+  <div id="warp"></div>
+  <div id="screen" class="screen hidden">
+    <div class="panel" id="panel"></div>
+  </div>
+  <div id="title">
+    <div class="art"></div>
+    <div class="shade"></div>
+    <div class="tbox">
+      <div class="agency">Tempora Expeditions</div>
+      <h1 class="tt">DEEP TIME HUNTER</h1>
+      <div class="tag">Hunting in the deep past</div>
+      <div class="tload"><div class="bar"><i id="loadbar"></i></div><p id="loadtxt">Loading…</p></div>
+      <button id="startBtn" class="go">ENTER THE LODGE</button>
+      <div id="tprofile"></div>
+    </div>
+    <div class="tfoot">Mouse and keyboard · a graphics card is recommended</div>
+  </div>
+  <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+  <script src="js/game.js"></script>
+</body>
+</html>
