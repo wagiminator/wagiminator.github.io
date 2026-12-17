@@ -543,7 +543,7 @@
   /* ---------- Sampled soundtrack: two audio elements per track that cross-fade at the loop point ---------- */
   const XF = 1.6; // cross-fade seconds
   const Mus = {
-    TRACKS: { title: 1, shop: 1, level1: 1, level2: 1, level3: 1, level4: 1, level5: 1, level6: 1, level7: 1, level8: 1, boss: 1, boss2: 1, j_clear: 1, j_gameover: 1, j_victory: 1 },
+    TRACKS: { title: 1, shop: 1, level1: 1, level2: 1, level3: 1, level4: 1, level5: 1, level6: 1, level7: 1, level8: 1, boss: 1, boss2: 1, j_clear: 1, j_gameover: 1, j_victory: 1, ending: 1 },
     cur: null, // { name, els: [a, b], act, once, fadeIn }
     old: [],
     gain() { return A.muted ? 0 : A.musicVol * 0.9; },

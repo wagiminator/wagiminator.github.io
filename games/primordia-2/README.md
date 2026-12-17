@@ -14,11 +14,12 @@ a sampled breakbeat and acid-house soundtrack, sampled sound effects and a spoke
     - Their shots do more damage.
     - Fixed obstacles (ice, basalt, steel girders and star crystals) block your ship and your shots.
     - Four new bosses: Mammothrax, Pyrodrake, the Iron Colossus and the Astral Seed.
+- **A story and an ending**: the story of the Astral Seed before the first stage (and under STORY in the title menu); after the last boss an ending sequence – the Seed bursts, the race home through all the ages, Professor Voss and Krix the trader with their own voices, life taking its own course again – with its own music and credits for every boss.
 - Lots of add-ons that all fire at the same time: blaster (5 levels), side shot, rear shot, cannon, laser, homing missiles, electro balls, drones, mines, zapper, rapid fire, speed and armour – plus health, smart bombs, overdrive and extra lives. Add-ons can be sold back for half the price.
 - Capsules during the flight: power, random weapon, speed, health, bomb and overdrive (all weapons at full power for a while).
 - Pixel-art graphics: every enemy, capsule and boss is a bitmap sprite (one Amiga pixel = two screen pixels); eight painted backgrounds with a parallax layer above them, textured rock walls with decorations, bitmap obstacles and a title picture.
 - Bosses made of several parts: Ammonex with swaying tentacles and a watching eye, Ossarius with a snapping jaw, the Overmind with its claw arms, the Iron Colossus with turning gun turrets and a sliding reactor hatch, and more.
-- Sampled soundtrack: a breakbeat, hip-house and acid-house track for the title, the trading post, each of the eight stages and both kinds of boss, plus jingles. The synthesized tracker soundtrack of the first game is still there (Options → Soundtrack).
+- Sampled soundtrack: a breakbeat, hip-house and acid-house track for the title, the trading post, each of the eight stages, both kinds of boss and the ending, plus jingles. The synthesized tracker soundtrack of the first game is still there (Options → Soundtrack).
 - Sampled sound effects and recorded voice announcements for power-ups, weapons, boss warnings and stage ends; Krix the trader speaks his lines.
 - Large particle explosions, screen shake (only when enemies explode) and flashes; CRT scanlines (switchable in the options).
 - The HUD sits in the screens of a biomechanical cockpit console left and right of the playfield.
@@ -46,12 +47,13 @@ In the trading post, the bomb key or the right mouse button switches between buy
 
 - `index.html`, `style.css` – page with one canvas
 - `js/util.js` – helpers, input (keyboard, mouse, gamepad), storage
-- `js/assets.js` – list and loader of the bitmaps in `assets/spr` (sprites) and `assets/bg` (backgrounds, textures, title, shop, side panels)
+- `js/assets.js` – list and loader of the bitmaps in `assets/spr` (sprites) and `assets/bg` (backgrounds, textures, title, shop, ending pictures, side panels)
 - `js/sfx.js` – sampled sound effects and voices (MP3 as base64, so that they also work from `file://`)
 - `js/audio.js` – sampled soundtrack (`assets/music`), effects and voices; the synthesized tracker soundtrack and effects as option and fallback
 - `js/gfx.js` – sprites, parallax layers, walls, particles and explosions
 - `js/deepgfx.js` – later ages: themes with parallax layers, enemy sprites, obstacles
 - `js/world.js` – stages, ship and add-ons, enemies, obstacles and bosses
 - `js/deep.js` – later ages: stages 5–8, enemies, attack patterns and bosses
-- `js/ui.js` – title, options, trading post, HUD, highscores, name entry
+- `js/ui.js` – title, story, options, trading post, HUD, highscores, name entry
+- `js/ending.js` – ending sequence and credits
 - `js/main.js` – main loop, scaling, fullscreen, state machine
