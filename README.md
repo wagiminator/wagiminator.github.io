@@ -72,6 +72,7 @@ games/
   runway-rush/          Runway Rush (airport time-management game)
   dino-haven/           Dino Haven (dinosaur park builder)
   deep-time-hunter/     Deep Time Hunter (3D dinosaur hunting game)
+  helix-diver/          Helix Diver (shoot 'em up inside the human body)
   alien-armada/         Alien Armada (alien-invasion shooter)
   feather-frenzy/       Feather Frenzy (grouse-shooting arcade game)
   mossling-march/       Mossling March (Lemmings-style puzzle game)
@@ -703,6 +704,16 @@ First-person 3D dinosaur hunting game in the spirit of Carnivores: Dinosaur Hunt
 - Saving in the browser with export and import; music and sounds with distance reverb.
 
 See `games/deep-time-hunter/README.md`.
+
+### Helix Diver
+
+Side-scrolling shoot 'em up in the spirit of D.N.A. Warrior (1989): a submarine shrunk to eight micrometres is injected into the body of the inventor of the HELIX nanites, to stop the rogue code Patch Zero before it reaches her brain stem. Amiga-style pixel art with parallax layers, and a soundtrack from a three-voice synthesizer in the style of the C64's SID chip.
+
+- Eight stages – bloodstream, heart, lungs, liver, gut, lymph node, bone marrow and brain – each with its own creatures, mechanics, music and boss: a beating heart, valves that close the vessel in rhythm, breathing airways, peristaltic waves, swelling walls, struts of bone and nerve impulses.
+- Creatures that behave like the body's own: bacteria that divide, phages that cling to the hull, cells that swallow the sub, antibodies that stick, and friendly gut flora that eat enemy shots.
+- Supply capsule between the stages with four sub classes, weapons and nanobots to place freely around the hull; an ending with pictures, voices and credits.
+
+See `games/helix-diver/README.md`.
 
 ### DREAMHOP
 
