@@ -649,7 +649,9 @@
       if (beat !== b.lastBeat) {
         b.lastBeat = beat; b.beats++;
         const c = b.coreAt();
-        if (b.beats % (P2 ? 1 : 2) === 0) { b.rings.push({ x: c.x, y: c.y, r: 50, v: P2 ? 380 : 330, gap: Math.PI + U.rand(-0.9, 0.9), gw: P2 ? 0.34 : 0.42 }); A.sfx("charge"); }
+        // a new ring only when the screen has room for it: never more than one (two when hurt) on the way
+        const live = b.rings.filter((rg) => rg.r < 1100).length;
+        if (b.beats % 2 === 0 && live < (P2 ? 2 : 1)) { b.rings.push({ x: c.x, y: c.y, r: 50, v: P2 ? 360 : 320, gap: Math.PI + U.rand(-0.8, 0.8), gw: P2 ? 0.46 : 0.52 }); A.sfx("charge"); }
         if (b.beats % (P2 ? 3 : 4) === 0) { b.openT = P2 ? 1.2 : 1.5; A.sfx("power"); }
       }
     };
@@ -690,7 +692,7 @@
   BOSSES.bellows = function () {
     const b = bossBase({ name: "THE BELLOWS", call: "Warning! The Bellows is drawing breath!", hp: 2400, maxHp: 2400, x: W + 360, cx: W - 250, bonus: 45000, phaseT: 0, sc: 1 });
     b.y = H / 2;
-    b.holes = [[-0.18, -0.36], [-0.36, 0.18], [0.1, 0.4]].map(([dx, dy], i) => ({ i, dx, dy, hp: 800, max: 800, dead: false, flash: 0 }));
+    b.holes = [[-0.18, -0.36], [-0.4, 0.12], [-0.18, 0.36]].map(([dx, dy], i) => ({ i, dx, dy, hp: 800, max: 800, dead: false, flash: 0 }));
     const im = () => Gfx.spr.bel_body || { w: 420, h: 380 };
     const holeAt = (h) => ({ x: b.x + h.dx * im().w * b.sc, y: b.y + h.dy * im().h * b.sc, r: 34 });
     const mouth = () => ({ x: b.x - 0.46 * im().w * b.sc, y: b.y - 0.02 * im().h * b.sc });
@@ -712,6 +714,7 @@
     b.update = (dt) => {
       b.t += dt;
       if (!b.entered) { b.x += (b.cx - b.x) * Math.min(1, dt * 0.9); if (b.x < b.cx + 6) b.entered = true; }
+      for (const h of b.holes) if (h.flash > 0) h.flash -= dt;
       const P2 = b.hp < b.maxHp * 0.5, cyc = P2 ? 4.6 : 6, inT = cyc * 0.56;
       b.phaseT += dt; if (b.phaseT > cyc) b.phaseT -= cyc;
       const wasEx = b.exhale;
@@ -755,7 +758,10 @@
       ctx.restore();
       for (const h of b.holes) {
         const P = holeAt(h);
-        Gfx.draw(ctx, b.exhale && !h.dead ? "bel_open" : "bel_shut", P.x, P.y, 0, 0.7 * b.sc, h.flash > 0);
+        const key = b.exhale && !h.dead ? "bel_open" : "bel_shut";
+        Gfx.draw(ctx, key, P.x, P.y, 0, 0.7 * b.sc);
+        // a hit only lightens it a little, as on the body
+        if (h.flash > 0) Gfx.draw(ctx, key, P.x, P.y, 0, 0.7 * b.sc, true, 0.3);
         if (h.dead) { if (Math.random() < 0.3) Fx.add({ k: "smoke", x: P.x, y: P.y, vx: U.rand(-30, 30), vy: -30, size: 6, size2: 22, life: 0.8 }); }
         else if (b.exhale) { ctx.globalCompositeOperation = "lighter"; Gfx.glowAt(ctx, "255,200,220", P.x, P.y, 34, 0.35); ctx.globalCompositeOperation = "source-over"; }
       }

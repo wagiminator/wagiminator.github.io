@@ -497,7 +497,8 @@
         ctx.globalCompositeOperation = "lighter";
         Gfx.glowAt(ctx, "255,200,170", P.x, P.y, 52 * s, 0.12 + 0.08 * Math.sin(b.t * 3 + pl.i));
         ctx.globalCompositeOperation = "source-over";
-        Gfx.draw(ctx, pl.spr, P.x, P.y, rot, s, pl.flash > 0);
+        Gfx.draw(ctx, pl.spr, P.x, P.y, rot, s);
+        if (pl.flash > 0) Gfx.draw(ctx, pl.spr, P.x, P.y, rot, s, true, 0.3);
         // cracks show how much a plate can still take
         // a hurt plate darkens and starts to glow from inside where it is torn
         if (pl.grow >= 1 && pl.hp < pl.max * 0.7) {

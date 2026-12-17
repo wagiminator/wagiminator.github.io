@@ -618,7 +618,8 @@
       const im = Gfx.spr.g_tile, s = im ? (CS + 14) / im.w : 1;
       for (const row of b.grid) for (const k of row) if (k) {
         const x = x0() + (k.c + 0.5) * CS, y = Y0 + (k.r + 0.5) * CS;
-        Gfx.draw(ctx, "g_tile", x, y, k.v * 0.2 + Math.sin(b.t + k.v) * 0.05, s * (0.3 + 0.7 * k.g), k.fl > 0);
+        Gfx.draw(ctx, "g_tile", x, y, k.v * 0.2 + Math.sin(b.t + k.v) * 0.05, s * (0.3 + 0.7 * k.g));
+        if (k.fl > 0) Gfx.draw(ctx, "g_tile", x, y, k.v * 0.2, s * (0.3 + 0.7 * k.g), true, 0.3);
       }
     };
     b.drawFront = (ctx) => { for (const l of b.lashes) drawLash(ctx, l.x, l.y, l.a, l.t, 900, "190,220,90"); };
@@ -687,62 +688,90 @@
   };
 
   /* ---------- Boss: the Forge ----------
-     The swarm's factory in the marrow. Three tubes deliver nanite cells; it heats up as it works,
-     and only when it vents the heat does it open – the core glows, and flames shoot from the vents. */
+     The swarm's factory, grown into the floor of the marrow cavity. Its three chimneys turn out nanite cells;
+     the furnace core sits in the round port at its front, shut behind a grille – it only opens when the factory
+     overheats and has to vent: then the core can be hurt, and the chimneys spew slag. */
   BOSSES.forge = function () {
-    const b = bossBase({ name: "THE FORGE", call: "Warning! The Forge is running hot!", hp: 3000, maxHp: 3000, x: W + 380, cx: W - 190, bonus: 85000, heat: 0, vent: 0, rooted: true });
-    b.y = H / 2;
-    b.tubes = [[-250, 140], [-300, H / 2 + 135], [-250, H - 110]].map(([dx, y], i) => ({ i, dx, y, hp: 450, dead: false, fl: 0, spawnT: 1.5 + i * 0.8 }));
-    const coreAt = () => ({ x: b.x - 150, y: b.y, r: 44 });
-    const mouth = (t) => ({ x: b.x + t.dx, y: t.y });
+    const S = 1.4;
+    const b = bossBase({ name: "THE FORGE", call: "Warning! The Forge is running hot!", hp: 3000, maxHp: 3000, x: W + 420, cx: W - 250, bonus: 85000, heat: 0, vent: 0, rooted: true });
+    const im = () => Gfx.spr.forge_body || { w: 450, h: 220 };
+    // the picture's own landmarks, as fractions of its size
+    const box = () => { const w = im().w * S, h = im().h * S, fy = G.floorAt(b.x); return { l: b.x - w / 2, t: fy - h + 30, w, h }; };
+    const at = (fx, fy) => { const B = box(); return { x: B.l + fx * B.w, y: B.t + fy * B.h }; };
+    b.stacks = [[0.533, 0.16], [0.622, 0.23], [0.69, 0.23]].map(([fx, fy], i) => ({ i, fx, fy, hp: 420, dead: false, fl: 0, spawnT: 1.2 + i * 0.9 }));
+    const coreAt = () => { const P = at(0.233, 0.7); return { x: P.x, y: P.y, r: 46 }; };
+    const stackAt = (k) => { const P = at(k.fx, k.fy); return { x: P.x, y: P.y + 8, r: 26 }; };
     b.core = coreAt;
-    b.bounds = () => ({ x: b.x, y: b.y, rx: 180, ry: 220 });
+    b.bounds = () => { const B = box(); return { x: B.l + B.w / 2, y: B.t + B.h / 2, rx: B.w / 2, ry: B.h / 2 }; };
+    const inBody = (x, y, r) => { const B = box(); return x > B.l + 0.1 * B.w - r && y > B.t + 0.3 * B.h - r && x < B.l + B.w; };
     b.test = (x, y, r) => {
       if (b.dying) return null;
-      for (const t of b.tubes) if (!t.dead) { const m = mouth(t); if (segDist(x, y, b.x - 120, b.y + (t.y - b.y) * 0.4, m.x, m.y) < 18 + r) return t; }
-      if (circHit(coreAt(), x, y, r)) return b.vent > 0 ? "weak" : "armor";
-      return x > b.x - 170 ? "armor" : null;
+      for (const k of b.stacks) if (!k.dead && circHit(stackAt(k), x, y, r)) return k;
+      const c = coreAt();
+      if (circHit(c, x, y, r)) return b.vent > 0 ? "weak" : "armor";
+      // the port in front of the core is open: shots there fly on to the core (or its grille)
+      if (Math.abs(y - c.y) < c.r + r && x < c.x) return null;
+      return inBody(x, y, r) ? "armor" : null;
     };
-    b.hitPart = (t, dmg, x, y) => {
-      t.hp -= dmg; t.fl = 0.06; Fx.hitSpark(x, y, "255,200,140", 2); A.sfx("hit");
-      if (t.hp <= 0 && !t.dead) { t.dead = true; const m = mouth(t); Fx.explode(m.x, m.y, 36, { rgb: "255,170,90" }); A.sfx("boomBig"); G.addScore(2000, m.x, m.y); }
+    b.hitPart = (k, dmg, x, y) => {
+      if (!b.entered) return;
+      k.hp -= dmg; k.fl = 0.06; Fx.hitSpark(x, y, "255,200,140", 2); A.sfx("hit");
+      if (k.hp <= 0 && !k.dead) { k.dead = true; const P = stackAt(k); Fx.explode(P.x, P.y, 36, { rgb: "255,170,90", shake: true }); A.sfx("boomBig"); G.addScore(2000, P.x, P.y); }
     };
-    b.touch = (p) => p.x > b.x - 170;
+    b.touch = (p) => inBody(p.x, p.y, p.r);
     b.update = (dt) => {
       b.t += dt;
       if (!b.entered) { b.x += (b.cx - b.x) * Math.min(1, dt * 0.9); if (b.x < b.cx + 6) b.entered = true; }
-      for (const t of b.tubes) if (t.fl > 0) t.fl -= dt;
+      for (const k of b.stacks) if (k.fl > 0) k.fl -= dt;
+      // smoke from the chimneys: thicker and redder as the heat rises; fire from a broken one
+      for (const k of b.stacks) {
+        if (Math.random() > dt * (k.dead ? 14 : 6 + 14 * b.heat)) continue;
+        const P = stackAt(k);
+        if (k.dead) Fx.add({ k: "glow", x: P.x + U.rand(-6, 6), y: P.y, vx: U.rand(-20, 20), vy: -U.rand(60, 120), size: 10, size2: 26, rgb: "255,140,50", life: 0.6, hot: true });
+        else Fx.add({ k: "smoke", x: P.x, y: P.y - 14, vx: -30 - G.flow * 0.3, vy: -U.rand(40, 80), size: 8, size2: 30 + 20 * b.heat, life: 1.4 });
+      }
       const p = G.player;
       if (!p.dead && b.touch(p)) { p.x -= 40; G.hurt(20); }
       if (b.dying || !b.entered) return;
       const P2 = b.hp < b.maxHp * 0.5;
       if (b.vent > 0) {
         b.vent -= dt;
-        // flame jets from the vents above and below the core, early in the venting
-        const c = coreAt();
-        if (b.vent > 2.2) for (const s of [-1, 1]) { const vy = c.y + s * 110; if (Math.random() < 0.8) Fx.add({ k: "glow", x: c.x - 40, y: vy, vx: -U.rand(500, 700), vy: U.rand(-40, 40), size: 16, size2: 40, rgb: "255,150,60", life: 0.6, hot: true }); if (!p.dead && p.x < c.x && p.x > c.x - 520 && Math.abs(p.y - vy) < 34) G.hurt(16); }
+        // venting: the chimneys spew slag that rains down in front of the factory
+        b.slagT = (b.slagT || 0) - dt;
+        if (b.slagT <= 0) { b.slagT = 0.22; const k = U.pick(b.stacks.filter((s) => !s.dead)) || b.stacks[0], P = stackAt(k); eshot(P.x, P.y - 10, -Math.PI / 2 - U.rand(0.4, 1.2), U.rand(260, 380), { k: "m_slag", solid: true, sc: 1, r: 9, g: 330, dmg: 14 }); }
       } else {
         b.heat += dt * (P2 ? 0.14 : 0.1);
-        if (b.heat >= 1) { b.heat = 0; b.vent = 3.2; A.sfx("alarm"); Fx.text(W / 2, 130, "VENTING", "255,180,100", 20); }
+        if (b.heat >= 1) { b.heat = 0; b.vent = 3.4; A.sfx("alarm"); Fx.text(W / 2, 130, "VENTING – THE CORE IS OPEN", "255,180,100", 20); }
       }
-      for (const t of b.tubes) {
-        if (t.dead) continue;
-        t.spawnT -= dt;
-        if (t.spawnT <= 0) { t.spawnT = (P2 ? 2.2 : 3) + t.i * 0.4; const m = mouth(t); spawn(U.pick(["chrome", "stem", "chrome"]), { x: m.x, y: m.y, noStat: true }); A.sfx("eshot2"); }
+      for (const k of b.stacks) {
+        if (k.dead) continue;
+        k.spawnT -= dt;
+        if (k.spawnT <= 0) { k.spawnT = (P2 ? 2.3 : 3.1) + k.i * 0.4; const P = stackAt(k); spawn(U.pick(["chrome", "stem", "chrome"]), { x: P.x, y: P.y - 30, noStat: true }); Fx.glow(P.x, P.y - 10, 16, 40, "255,160,80", 0.3); A.sfx("eshot2"); }
       }
+      // the furnace spits glowing slag through its grille
       b.fireT = (b.fireT || 1) - dt;
-      if (b.fireT <= 0 && canShoot({ x: W - 100, y: H / 2 })) { b.fireT = P2 ? 1.1 : 1.6; const c = coreAt(); for (let k = 0; k < 4; k++) eshot(c.x - 40, c.y, Math.PI + U.rand(-0.8, 0.8), U.rand(220, 320), { k: "m_slag", solid: true, sc: 0.9, r: 9, g: 220, dmg: 14 }); A.sfx("eshot"); }
+      if (b.fireT <= 0 && canShoot({ x: W - 100, y: H / 2 })) { b.fireT = P2 ? 1.1 : 1.6; const c = coreAt(); for (let k = 0; k < 4; k++) eshot(c.x - 30, c.y, Math.PI + U.rand(-0.15, 0.7) * -1, U.rand(240, 330), { k: "m_slag", solid: true, sc: 0.9, r: 9, g: 260, dmg: 14 }); A.sfx("eshot"); }
     };
     b.draw = (ctx) => {
-      for (const t of b.tubes) { const m = mouth(t); Gfx.segment(ctx, "forge_tube", b.x - 120, b.y + (t.y - b.y) * 0.4, m.x, m.y, 40, 0.02, 0.98, t.fl, t.dead); }
-      Gfx.boss(ctx, "forge_body", b.x, b.y, 0.5, 0.5, 1, b.flash);
-      const c = coreAt(), h = b.vent > 0 ? 1 : b.heat;
-      for (const s of [-1, 1]) Gfx.draw(ctx, "forge_vent", c.x - 10, c.y + s * 110, 0, 0.8, false, b.vent > 0 ? 1 : 0.6);
-      ctx.globalCompositeOperation = "lighter"; Gfx.glowAt(ctx, `255,${Math.round(200 - 120 * h)},60`, c.x, c.y, 60 + 60 * h, 0.2 + 0.5 * h); ctx.globalCompositeOperation = "source-over";
-      Gfx.boss(ctx, "forge_core", c.x, c.y, 0.5, 0.5, b.vent > 0 ? 1.1 : 0.85, b.flash);
-      // the heat gauge
-      ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(c.x - 40, c.y + 160, 80, 8);
-      ctx.fillStyle = b.vent > 0 ? "#ffe080" : `rgb(255,${Math.round(220 - 160 * b.heat)},60)`; ctx.fillRect(c.x - 40, c.y + 160, 80 * (b.vent > 0 ? b.vent / 3.2 : b.heat), 8);
+      const B = box(), c = coreAt(), h = b.vent > 0 ? 1 : b.heat;
+      // the core behind the port: glowing more as the heat rises
+      ctx.globalCompositeOperation = "lighter"; Gfx.glowAt(ctx, `255,${Math.round(200 - 120 * h)},60`, c.x, c.y, 50 + 50 * h, 0.25 + 0.5 * h); ctx.globalCompositeOperation = "source-over";
+      Gfx.boss(ctx, "forge_core", c.x, c.y, 0.5, 0.5, b.vent > 0 ? 1.5 : 1.25, b.vent > 0 ? b.flash : 0);
+      // the factory on its bed of bone; the floor of the cavity covers its foot
+      Gfx.boss(ctx, "forge_body", B.l + B.w / 2, B.t + B.h / 2, 0.5, 0.5, S, b.flash);
+      // the grille in front of the port, shut until it vents
+      const open = b.vent > 0 ? Math.min(1, (3.4 - b.vent) * 4, b.vent * 4) : 0;
+      ctx.save(); ctx.beginPath(); ctx.arc(c.x, c.y, 44, 0, TAU); ctx.clip();
+      ctx.strokeStyle = "#2a1c18"; ctx.lineWidth = 7;
+      for (let i = -3; i <= 3; i++) { const yy = c.y + i * 13 - open * 60 * Math.sign(i || 1); ctx.beginPath(); ctx.moveTo(c.x - 50, yy); ctx.lineTo(c.x + 50, yy); ctx.stroke(); }
+      ctx.restore();
+      // the vents on its roof glow with the heat
+      for (const [fx, fy] of [[0.4, 0.4], [0.82, 0.55]]) { const P = at(fx, fy); Gfx.draw(ctx, "forge_vent", P.x, P.y, 0, 0.9, false, 0.4 + 0.6 * h); }
+      for (const k of b.stacks) {
+        const P = stackAt(k);
+        if (k.fl > 0) { ctx.globalCompositeOperation = "lighter"; Gfx.glowAt(ctx, "255,255,255", P.x, P.y, 24, 0.5); ctx.globalCompositeOperation = "source-over"; }
+        if (!k.dead) { ctx.globalCompositeOperation = "lighter"; Gfx.glowAt(ctx, "255,140,60", P.x, P.y - 6, 20, 0.3 + 0.2 * Math.sin(b.t * 6 + k.i)); ctx.globalCompositeOperation = "source-over"; }
+      }
     };
     return b;
   };
@@ -817,7 +846,8 @@
       if (im) { ctx.imageSmoothingEnabled = false; ctx.drawImage(im, b.x - 40 - w * 0.5, bt - h + 24, w, h); if (b.flash > 0) { ctx.globalAlpha = 0.22; ctx.drawImage(Gfx.white.tx_array, b.x - 40 - w * 0.5, bt - h + 24, w, h); ctx.globalAlpha = 1; } ctx.imageSmoothingEnabled = true; }
       for (const n of b.nodes) {
         const P = nodeAt(n);
-        Gfx.draw(ctx, "tx_node", P.x, P.y, 0, 0.9, n.fl > 0, n.dead ? 0.35 : 1);
+        Gfx.draw(ctx, "tx_node", P.x, P.y, 0, 0.9, false, n.dead ? 0.35 : 1);
+        if (n.fl > 0 && !n.dead) Gfx.draw(ctx, "tx_node", P.x, P.y, 0, 0.9, true, 0.3);
         if (!n.dead) { ctx.globalCompositeOperation = "lighter"; Gfx.glowAt(ctx, "120,255,240", P.x, P.y, 50, 0.3 + 0.3 * b.up + 0.1 * Math.sin(b.t * 8 + n.i)); ctx.globalCompositeOperation = "source-over"; }
       }
     };
