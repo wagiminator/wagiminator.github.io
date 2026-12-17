@@ -702,6 +702,8 @@
     b.test = (x, y, r) => {
       if (b.dying) return null;
       for (const h of b.holes) if (!h.dead && circHit(holeAt(h), x, y, r)) return b.exhale ? h : "armor";
+      // shots fly on in front of a blowhole that is still open and only hit the balloon behind it
+      for (const h of b.holes) { if (h.dead) continue; const P = holeAt(h); if (x < P.x && Math.abs(y - P.y) < P.r + r) return null; }
       const B = b.bounds(), dx = (x - B.x) / (B.rx + r), dy = (y - B.y) / (B.ry + r);
       return dx * dx + dy * dy < 1 ? "armor" : null;
     };
