@@ -696,10 +696,13 @@
         return;
       }
       if (I.hit("pause")) { this.pause(); return; }
+      // cheat mode: G (or Select on a gamepad) skips to the next stage, after the last one to the ending
+      if (G.cheat && (I.pressed.has("KeyG") || I.pad.pressed.has(8))) { this.skip(); return; }
       if (I.hit("formation") || I.mouse.rclicked || I.mouse.wheel) G.cycleFormation();
       if (I.hit("bomb") || I.mouse.mclicked) G.useNova();
       if (G.phase === "clear" && G.phaseT > 4 && (I.hit("confirm") || I.mouse.clicked)) this.finishLevel();
     },
+    skip() { if (!this.done) { A.sfx("menuOk"); this.finishLevel(); } },
     finishLevel() {
       if (this.done) return;
       this.done = true;

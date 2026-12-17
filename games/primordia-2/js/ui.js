@@ -543,8 +543,18 @@
     input() {
       if (this.paused) { if (I.hit("pause") || I.hit("back")) { this.paused = false; return; } menuInput(this.pauseMenu); return; }
       if (I.hit("pause")) { this.pause(); return; }
+      // cheat mode: G (or Select on a gamepad) skips to the next stage, after the last one to the ending
+      if (G.cheat && (I.pressed.has("KeyG") || I.pad.pressed.has(8))) { this.skip(); return; }
       if (I.hit("bomb") || I.hit("formation") || I.mouse.rclicked) G.useBomb();
       if ((G.phase === "clear" && G.phaseT > 4) || (G.phase === "sectionclear" && G.phaseT > 3)) if (I.hit("confirm") || I.mouse.clicked) this.finish();
+    },
+    skip() {
+      if (this.done) return;
+      this.done = true; A.sfx("menuOk");
+      const run = G.run;
+      if (run.level >= G.LEVELS.length - 1) { setState("ending"); return; }
+      run.next = { level: run.level + 1, half: 0 };
+      setState("shop");
     },
     finish() {
       if (this.done) return;
