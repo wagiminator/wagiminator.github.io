@@ -692,7 +692,7 @@
   BOSSES.bellows = function () {
     const b = bossBase({ name: "THE BELLOWS", call: "Warning! The Bellows is drawing breath!", hp: 2400, maxHp: 2400, x: W + 360, cx: W - 250, bonus: 45000, phaseT: 0, sc: 1 });
     b.y = H / 2;
-    b.holes = [[-0.18, -0.36], [-0.4, 0.12], [-0.18, 0.36]].map(([dx, dy], i) => ({ i, dx, dy, hp: 800, max: 800, dead: false, flash: 0 }));
+    b.holes = [[-0.22, -0.36], [-0.19, -0.06], [-0.22, 0.34]].map(([dx, dy], i) => ({ i, dx, dy, hp: 800, max: 800, dead: false, flash: 0 }));
     const im = () => Gfx.spr.bel_body || { w: 420, h: 380 };
     const holeAt = (h) => ({ x: b.x + h.dx * im().w * b.sc, y: b.y + h.dy * im().h * b.sc, r: 34 });
     const mouth = () => ({ x: b.x - 0.46 * im().w * b.sc, y: b.y - 0.02 * im().h * b.sc });
