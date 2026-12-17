@@ -32,6 +32,7 @@
       if (ctx.measureText(test).width > w && line) { ctx.fillText(line, x, yy); line = word; yy += lh; } else line = test;
     }
     if (line) ctx.fillText(line, x, yy);
+    return yy + lh;
   }
 
   /* ---------- Animated backdrop (scrolling playfield in the middle) ---------- */
@@ -155,7 +156,8 @@
   States.title = {
     t: 0, idle: 0,
     menu: makeMenu([
-      { label: "START GAME", action: () => { G.newRun(); setState("play", { level: 0, half: 0 }); } },
+      { label: "START GAME", action: () => { G.newRun(); setState("story", { next: () => setState("play", { level: 0, half: 0 }) }); } },
+      { label: "STORY", action: () => setState("story") },
       { label: "HIGHSCORES", action: () => setState("highscores") },
       { label: "OPTIONS", action: () => setState("options", "title") },
       { label: "CONTROLS", action: () => setState("controls") },
@@ -170,6 +172,41 @@
       menuDraw(ctx, this.menu, this.t);
       txt(ctx, "An homage to the Amiga classic Xenon 2 (1989). All graphics, music and code are original.", W / 2, H - 30, 17, "rgba(240,220,190,0.6)", "center", 500, BODY);
       txt(ctx, "CC-BY-SA 3.0 wagiminator.github.io", W - 14, H - 10, 13, "rgba(240,220,190,0.6)", "right", 500, BODY);
+    },
+  };
+
+  /* ---------- Story ---------- */
+  const STORY = [
+    "Long before the first fish crawled onto land, a seed fell to Earth from the stars. The ASTRAL SEED was beaten once: its time rifts were closed, its beasts destroyed. But a seed only has to survive.",
+    "Now it has woken again, stronger than before. It tears new rifts into time and sends its spawn into every age – the first ocean, the fossil seas, the spore jungles, the ice, the fire and the machines – to bend evolution towards a world that belongs to it alone.",
+    "You fly the last time fighter of the Chronos Institute. Professor Hal Voss sends you through the rifts, age by age, all the way to the Seed itself.",
+    "In every age the same strange trader is waiting for you: Krix, trader of all ages. Nobody knows how he gets there. He takes credits – and he never misses a sale.",
+  ];
+  States.story = {
+    t: 0, next: null, full: 9,
+    enter(o) { this.t = 0; this.next = (o && o.next) || null; A.playSong("title"); },
+    input() {
+      if (this.t > 0.4 && (I.hit("confirm") || I.hit("back") || I.mouse.clicked)) {
+        // the first press shows the whole text, the second goes on
+        if (this.t < this.full) { this.t = this.full; return; }
+        A.sfx("menuOk");
+        if (this.next) this.next(); else setState("title");
+      }
+    },
+    update(dt) { this.t += dt; backdrop.update(dt); },
+    draw(ctx) {
+      backdrop.draw(ctx, null, 0.74);
+      glowTxt(ctx, "THE ASTRAL SEED", W / 2, 80, 48, "#fff6e8", "rgba(255,130,30,0.85)", 22);
+      // the paragraphs appear one after the other, typed
+      let chars = Math.floor(this.t * 70), y = 150;
+      this.full = STORY.reduce((a, p) => a + p.length, 0) / 70 + 0.2;
+      for (const p of STORY) {
+        if (chars <= 0) break;
+        const part = p.slice(0, chars); chars -= p.length;
+        y = wrap(ctx, part, W / 2 - 440, y, 880, 32, 24) + 22;
+      }
+      const a = 0.5 + 0.4 * Math.sin(this.t * 5);
+      txt(ctx, this.t < this.full ? "Press fire to show all" : this.next ? "Press fire – into the first rift" : "Press fire to return", W / 2, H - 40, 20, `rgba(240,220,190,${a})`, "center", 600, BODY);
     },
   };
 
@@ -514,7 +551,7 @@
       this.done = true;
       const run = G.run;
       if (G.phase === "sectionclear") run.next = { level: run.level, half: 1 };
-      else if (run.level >= G.LEVELS.length - 1) { setState("victory"); return; }
+      else if (run.level >= G.LEVELS.length - 1) { setState("ending"); return; }
       else run.next = { level: run.level + 1, half: 0 };
       setState("shop");
     },

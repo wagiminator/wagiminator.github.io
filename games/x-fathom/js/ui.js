@@ -166,11 +166,12 @@
   States.title = {
     t: 0, idle: 0,
     menu: makeMenu([
-      { label: "START GAME", action: () => { G.newRun(); G.run.next = 0; setState("shop"); } },
+      { label: "START GAME", action: () => { G.newRun(); G.run.next = 0; setState("story", { next: () => setState("shop") }); } },
+      { label: "STORY", action: () => setState("story") },
       { label: "HIGHSCORES", action: () => setState("highscores") },
       { label: "OPTIONS", action: () => setState("options", "title") },
       { label: "CONTROLS", action: () => setState("controls") },
-    ], W / 2, 330, 420, 50, 10),
+    ], W / 2, 318, 420, 46, 8),
     enter() { this.t = 0; this.idle = 0; A.playSong("title"); },
     input() {
       if (I.pressed.size || I.mouse.moved || I.pad.pressed.size || I.pad.dir.size) this.idle = 0;
@@ -185,6 +186,42 @@
       menuDraw(ctx, this.menu, this.t);
       txt(ctx, "An homage to the Amiga classic X-Out (1990). All graphics, music and code are original.", W / 2, H - 30, 17, "rgba(190,220,240,0.75)", "center", 500, BODY);
       txt(ctx, "CC-BY-SA 3.0 wagiminator.github.io", W - 14, H - 10, 13, "rgba(170,210,230,0.6)", "right", 500, BODY);
+    },
+  };
+
+  /* ---------- Story ---------- */
+  const STORY = [
+    "2149. Far beneath the Pacific, the deep-sea mining colonies have gone silent one after another. Their last signals all carried the same sound: a slow, heavy heartbeat from below.",
+    "Millions of years ago, an alien war machine sank into the deepest trench on Earth. Its core – the OMEGA HEART – is beating again. Whatever its pulse touches, it rebuilds: crabs, anglers and whole reefs turn into armoured machines, and its fleet is climbing towards the coasts.",
+    "You are the last pilot of TIDEWATCH, the deep-sea defence fleet. Your orders from Admiral Vance: dive from the coral shelf to the bottom of the abyss and stop the heart.",
+    "Down there you have one friend – as long as you can pay. Ozzo, a many-eyed trader, runs a hidden trading post between the reefs. He sells ships and weapons to anyone, and right now he would very much like the ocean to stay in business.",
+  ];
+  States.story = {
+    t: 0, next: null, full: 9,
+    enter(o) { this.t = 0; this.next = (o && o.next) || null; A.playSong("title"); },
+    input() {
+      if (this.t > 0.4 && (I.hit("confirm") || I.hit("back") || I.mouse.clicked)) {
+        // the first press shows the whole text, the second goes on
+        if (this.t < this.full) { this.t = this.full; return; }
+        A.sfx("menuOk");
+        if (this.next) this.next(); else setState("title");
+      }
+    },
+    update(dt) { this.t += dt; backdrop.update(dt); },
+    draw(ctx) {
+      titlePic(ctx, this.t);
+      ctx.fillStyle = "rgba(0,8,20,0.74)"; ctx.fillRect(0, 0, W, H);
+      glowTxt(ctx, "THE OMEGA HEART", W / 2, 80, 48, "#e8fbff", "rgba(40,200,255,0.85)", 22);
+      // the paragraphs appear one after the other, typed
+      let chars = Math.floor(this.t * 70), y = 150;
+      this.full = STORY.reduce((a, p) => a + p.length, 0) / 70 + 0.2;
+      for (const p of STORY) {
+        if (chars <= 0) break;
+        const part = p.slice(0, chars); chars -= p.length;
+        y = wrap(ctx, part, W / 2 - 440, y, 880, 32, 24) + 22;
+      }
+      const a = 0.5 + 0.4 * Math.sin(this.t * 5);
+      txt(ctx, this.t < this.full ? "Press fire to show all" : this.next ? "Press fire – the trading post is open" : "Press fire to return", W / 2, H - 40, 20, `rgba(170,210,230,${a})`, "center", 600, BODY);
     },
   };
 
@@ -637,6 +674,7 @@
       else line = test;
     }
     if (line) ctx.fillText(line, x, yy);
+    return yy + lh;
   }
 
   /* ---------- Play ---------- */
@@ -669,7 +707,7 @@
       if (this.done) return;
       this.done = true;
       const run = G.run;
-      if (run.level >= G.LEVELS.length - 1) setState("victory");
+      if (run.level >= G.LEVELS.length - 1) setState("ending");
       else { run.next = run.level + 1; setState("shop"); }
     },
     update(dt) {
