@@ -73,6 +73,7 @@ games/
   dino-haven/           Dino Haven (dinosaur park builder)
   deep-time-hunter/     Deep Time Hunter (3D dinosaur hunting game)
   helix-diver/          Helix Diver (shoot 'em up inside the human body)
+  bedside-manor/        Bedside Manor (hospital management game)
   alien-armada/         Alien Armada (alien-invasion shooter)
   feather-frenzy/       Feather Frenzy (grouse-shooting arcade game)
   mossling-march/       Mossling March (Lemmings-style puzzle game)
@@ -714,6 +715,16 @@ Side-scrolling shoot 'em up in the spirit of D.N.A. Warrior (1989): a submarine 
 - Supply capsule between the stages with four sub classes, weapons and nanobots to place freely around the hull; an ending with pictures, voices and credits.
 
 See `games/helix-diver/README.md`.
+
+### Bedside Manor
+
+Isometric hospital management game in the spirit of Theme Hospital: a crumbling country manor in Little Mumbling becomes a hospital for the strangely ailing. Painted comic look, every doctor, nurse and patient walks, sits and works on screen, with announcements over the tannoy.
+
+- Draw rooms, place their equipment yourself – desk, couch, scanner, cubicles – and decorate with plants, benches and drinks machines; GP's office, examination room, Brain-o-Scope, pharmacy, psychiatry, Sunlamp Studio, Snoot Shrinker, toilets and staff room.
+- Hire doctors, nurses, receptionists and handymen; they tire, rest in the staff room and work faster with skill. Patients queue, get thirsty, need the toilet and give up when kept waiting too long.
+- Eight odd ailments that arrive one after another, from Polka Pox and Echo Ears to Personal Raincloud, Bulb Nose and Disco Fever; one level with goals for cures, reputation and money.
+
+See `games/bedside-manor/README.md`.
 
 ### DREAMHOP
 
