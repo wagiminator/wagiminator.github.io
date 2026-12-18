@@ -247,6 +247,7 @@ export class UI {
     this.open(`<h1>${inHunt ? "PAUSED" : "DEEP TIME HUNTER"}</h1><div class="sub">${inHunt && g.exp ? (g.exp.mission ? g.exp.mission.title + " · " + missionGoal(g.exp.mission) : "Free hunt") : AGENCY}</div>${hunt}
       <h2>Graphics</h2><div class="row">${["Low", "Medium", "High"].map((l, q) => `<button data-q="${q}" class="${o.quality === q ? "on" : ""}">${l}</button>`).join("")}<span class="small">&nbsp;lowers itself when the game runs too slowly</span></div>
       <h2>Resolution</h2><div class="row">${["auto", "0.5", "0.67", "0.85", "1"].map((v) => `<button data-res="${v}" class="${String(o.res) === v ? "on" : ""}">${v === "auto" ? "Auto" : Math.round(v * 100) + " %"}</button>`).join("")}${[30, 45, 60].map((t) => `<button data-target="${t}" class="${o.target === t ? "on" : ""}">${t} fps</button>`).join("")}</div>
+      ${g.canFull() ? `<h2>Screen</h2><div class="row"><button id="mFull" class="${g.isFull() ? "on" : ""}">Fullscreen</button><span class="small">&nbsp;also Alt + Enter</span></div>` : ""}
       <div class="row"><button id="volDown">Volume –</button><button id="volUp">Volume +</button><button id="musDown">Music –</button><button id="musUp">Music +</button><button id="sensDown">Mouse –</button><button id="sensUp">Mouse +</button><span class="small" id="optTxt"></span></div>
       ${inHunt ? "" : `<h2>Save</h2><div class="row"><button id="mExp">Export save file</button><button id="mImp">Import save file</button><button id="mNew">Start a new career</button></div><p class="small">Progress is saved in this browser automatically.</p>`}
       <h2>Controls</h2><table>
@@ -256,7 +257,8 @@ export class UI {
       <tr><td class="k">B (hold)</td><td>binoculars with range finder</td></tr>
       <tr><td class="k">E</td><td>use: time anchor, take a sample, lodge stations</td></tr>
       <tr><td class="k">T · G · X · H · Z</td><td>call · tree stand · flare · medical kit · anchor beacon</td></tr>
-      <tr><td class="k">M · F · Esc</td><td>map · frames per second · menu</td></tr></table>`, false);
+      <tr><td class="k">M · F · Esc</td><td>map · frames per second · menu</td></tr>
+      <tr><td class="k">Alt + Enter</td><td>fullscreen on and off</td></tr></table>`, false);
     const upd = () => { $("optTxt").textContent = `Volume ${Math.round(o.vol * 10)} · Music ${Math.round(o.music * 10)} · Mouse ${Math.round(o.sens * 10000) / 10}`; g.saveOpts(); };
     upd();
     this.on("[data-q]", (b) => { o.quality = +b.dataset.q; g.world.setQuality(o.quality); g.resize(); upd(); this.menu(inHunt); });
@@ -268,6 +270,7 @@ export class UI {
     $("musUp").onclick = () => { o.music = clamp(o.music + 0.1, 0, 1); g.audio.musicVol = o.music; upd(); };
     $("sensDown").onclick = () => { o.sens = clamp(o.sens - 0.0003, 0.0006, 0.006); upd(); };
     $("sensUp").onclick = () => { o.sens = clamp(o.sens + 0.0003, 0.0006, 0.006); upd(); };
+    if ($("mFull")) $("mFull").onclick = () => g.toggleFull();
     $("mRes").onclick = () => g.closePanel();
     if (inHunt) $("mAbort").onclick = () => g.endExpedition("abort");
     else {

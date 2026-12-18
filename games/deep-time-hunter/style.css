@@ -124,6 +124,8 @@ td.k { color: #f0c060; width: 34%; }
 #title .tt { font-size: clamp(34px, 6vw, 104px); letter-spacing: 0.06em; line-height: 1; white-space: nowrap; color: #f6e2b0;
   text-shadow: 0 4px 0 #3a2a10, 0 8px 24px rgba(0,0,0,0.8), 0 0 60px rgba(255,190,100,0.3); }
 #title .tag { font-size: clamp(17px, 1.9vw, 24px); color: #e8dcc0; letter-spacing: 0.18em; text-transform: uppercase; margin-top: 10px; text-shadow: 0 2px 6px #000; }
+#title .tfull { position: absolute; top: 18px; right: 20px; font-size: 16px; padding: 6px 14px; letter-spacing: 1px; background: rgba(20,18,10,0.55); border-color: rgba(220,190,120,0.45); }
+#title .tfull.on { background: #8a5a1c; border-color: #f0c060; }
 #title .tload { width: min(460px, 80vw); margin: 26px auto 0; }
 #title .bar { height: 5px; background: rgba(255,255,255,0.12); border-radius: 3px; margin: 0 0 8px; }
 #title .bar i { background: linear-gradient(90deg, #a8742a, #f2c878); box-shadow: 0 0 12px rgba(242,200,120,0.7); }

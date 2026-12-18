@@ -12,7 +12,7 @@ The game must be served by a web server (it loads models, textures and sounds), 
 
 (if port 8000 is taken, use another number such as 8123) then open http://localhost:8000/ in a current browser (Chrome, Edge, Firefox or Safari). A graphics card is strongly recommended. Press Esc in the lodge for the menu: three graphics levels, a render resolution (Auto, 50–100 %) and a target frame rate. With *Auto* the game lowers or raises the resolution by itself to hold the target frame rate.
 
-The title screen shows the loading progress; click to enter the lodge. Progress is saved in the browser automatically. The menu in the lodge exports the save to a file and imports it again.
+The title screen shows the loading progress; click to enter the lodge. The button in its top right corner, the menu (*Screen*) or Alt + Enter switch fullscreen on and off; the choice is remembered for the next start. Progress is saved in the browser automatically. The menu in the lodge exports the save to a file and imports it again.
 
 ## The lodge
 
@@ -52,6 +52,7 @@ Ten contracts lead through Hell Creek: photographing a herd, clean kills, stalki
 | E | time anchor, take a sample from a sleeping animal (hold), lodge stations |
 | T · G · X · H · Z | animal call · tree stand · signal flare · medical kit · anchor beacon |
 | M · F · Esc | map · frames per second · menu |
+| Alt + Enter | fullscreen on and off |
 
 ## Weapons and equipment
 
