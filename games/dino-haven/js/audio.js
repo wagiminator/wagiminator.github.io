@@ -40,21 +40,121 @@
   const SONGS = (A.SONGS = {});
 
 
+  function parsePart(p) {
+    const part = { chords: p.chords.split(" ").map(parseChord), melody: null, melLen: 1 };
+    if (p.mel) {
+      part.melody = new Map();
+      let pos = 0;
+      for (const tok of p.mel.trim().split(/\s+/)) {
+        const [n, d] = tok.split(":");
+        const dur = +d || 1;
+        if (n !== "r") part.melody.set(pos, { midi: noteToMidi(n), dur });
+        pos += dur;
+      }
+      part.melLen = pos;
+    }
+    part.bars = part.chords.length;
+    return part;
+  }
   function prepare(def) {
     const s = Object.assign({}, def);
-    s.chords = def.chords.split(" ").map(parseChord);
-    s.melody = new Map();
-    let pos = 0;
-    for (const tok of def.mel.trim().split(/\s+/)) {
-      const [n, d] = tok.split(":");
-      const dur = +d || 1;
-      if (n !== "r") s.melody.set(pos, { midi: noteToMidi(n), dur });
-      pos += dur;
-    }
-    s.melLen = pos;
     s.bar = def.bar || 16;
-    s.len = s.chords.length * s.bar;
+    s.parts = { A: parsePart(def) };
+    for (const k of ["B", "C"]) if (def[k]) s.parts[k] = parsePart(def[k]);
+    // songs with more than one part run through a long form; the others simply loop
+    s.form = (def.form || (def.B ? FORM : "A")).split(" ");
+    s.leads = def.leads || [def.lead];
+    const c0 = s.parts.A.chords[0];
+    s.key = c0.pc; s.scale = c0.iv[1] === 3 ? SCALE.min : SCALE.maj;
+    let lo = 127, hi = 0;
+    for (const e of s.parts.A.melody ? s.parts.A.melody.values() : []) { lo = Math.min(lo, e.midi); hi = Math.max(hi, e.midi); }
+    if (hi < lo) { lo = 76; hi = 91; }
+    if (hi - lo < 14) { lo = Math.round((lo + hi) / 2) - 7; hi = lo + 14; }
+    s.range = [lo, hi];
+    s.drumsAlt = def.drums2 || busier(def.drums);
+    s.bassAlt = def.bass2 || def.bass.split("").map((c, i) => (c === "." && i % 4 === 2 ? "O" : c)).join("");
     return s;
+  }
+
+  /* ---------- Arrangement: parts, breaks, solos and a key change, so a song takes minutes to come round ---------- */
+  // i intro (no tune) · A B C parts as written · A2 B2 same tune with another sound and a second voice ·
+  // h quiet break · s S new tunes made up over the chords of A or B (different on every pass) ·
+  // d drum break · ^ a whole tone higher
+  const FORM = "i A B A2 h C s B2 d S A^ A2^";
+  const SCALE = { maj: [0, 2, 4, 5, 7, 9, 11], min: [0, 2, 3, 5, 7, 8, 10] };
+  const NODRUMS = { k: "", s: "", h: "" };
+  const HALF = { k: "x.......x.......", s: "........x.......", h: "x...x...x...x..." };
+  function busier(d) {
+    const k = d.k.split(""), sn = d.s.split(""), h = d.h.split("");
+    if (k.length === 16 && k[10] === ".") k[10] = "x";
+    if (sn.length === 16 && sn[15] === "." && sn[14] === ".") sn[15] = "x";
+    for (let i = 0; i < h.length; i++) if (h[i] === "." && i % 2 === 0) h[i] = "x";
+    if (h.length) h[h.length - 2] = "o";
+    return Object.assign({}, d, { k: k.join(""), s: sn.join(""), h: h.join("") });
+  }
+  function makeSection(s, tok) {
+    const tr = tok.endsWith("^") ? 2 : 0; tok = tok.replace("^", "");
+    const P = s.parts, A0 = P.A, B0 = P.B || A0, C0 = P.C || B0;
+    const lead = (i) => s.leads[i % s.leads.length];
+    const half = (p) => Math.max(4, (p.bars / 2) | 0);
+    const sec = { tok, part: A0, bars: A0.bars, lead: "mel", kind: lead(0), harm: false, oct: 0, vol: 1,
+      drums: s.drums, bass: s.bass, arp: s.arp, pad: s.pad, tr };
+    switch (tok) {
+      case "i": sec.bars = half(A0); sec.lead = null; break;
+      case "B": sec.part = B0; sec.bars = B0.bars; break;
+      case "C": Object.assign(sec, { part: C0, bars: C0.bars, kind: lead(2), drums: s.bar === 16 ? HALF : s.drums, lead: C0.melody ? "mel" : "gen" }); break;
+      case "A2": Object.assign(sec, { kind: lead(1), harm: true, drums: s.drumsAlt }); break;
+      case "B2": Object.assign(sec, { part: B0, bars: B0.bars, kind: lead(1), harm: true, drums: s.drumsAlt }); break;
+      case "h": Object.assign(sec, { bars: half(A0), drums: NODRUMS, bass: "R" + ".".repeat(s.bar - 1), oct: -12, vol: 0.75 }); break;
+      case "s": Object.assign(sec, { lead: "gen", kind: lead(2), drums: s.drumsAlt, bass: s.bassAlt }); break;
+      case "S": Object.assign(sec, { part: B0, bars: B0.bars, lead: "gen", kind: lead(1), drums: s.drumsAlt, bass: s.bassAlt }); break;
+      case "d": Object.assign(sec, { bars: 4, lead: null, pad: false, arp: 0, drums: s.drumsAlt, bass: s.bassAlt }); break;
+    }
+    if (sec.lead === "gen") sec.mel = improvise(s, sec.part, sec.bars);
+    sec.len = sec.bars * s.bar;
+    return sec;
+  }
+  // pitch classes that fit a chord: its own tones, on weak steps also the scale tones that do not rub against them
+  function fits(s, ch, strong) {
+    const tones = ch.iv.map((i) => (ch.pc + i) % 12);
+    if (strong) return tones;
+    const out = tones.slice();
+    for (const d of s.scale) {
+      const pc = (s.key + d) % 12;
+      if (!out.includes(pc) && !tones.some((t) => (pc - t + 12) % 12 === 1 || (t - pc + 12) % 12 === 1)) out.push(pc);
+    }
+    return out;
+  }
+  function nearest(pcs, target, lo, hi, avoid) {
+    for (let d = 0; d < 24; d++) for (const m of [target + d, target - d]) {
+      if (m >= lo && m <= hi && pcs.includes(((m % 12) + 12) % 12) && m !== avoid) return m;
+    }
+    return target;
+  }
+  // a new tune over the chords: four-bar phrases, the rhythm of the first bar comes back in the third, long notes at the end
+  const RHY = [[4, 4, 4, 4], [2, 2, 4, 4, 4], [4, 2, 2, 8], [6, 2, 8], [2, 2, 2, 2, 4, 4], [3, 3, 2, 4, 4], [4, 4, 2, 2, 4], [6, 2, 4, 4], [2, 2, 4, 2, 2, 4], [4, 4, 8]];
+  const ENDR = [[8, 8], [12, 4], [4, 4, 8], [16]];
+  function improvise(s, part, bars) {
+    const BL = s.bar, k = BL / 16, rnd = Math.random, mel = new Map(), [lo, hi] = s.range;
+    let prev = Math.round((lo + hi) / 2), dir = rnd() < 0.5 ? 1 : -1, motif = null;
+    for (let b = 0; b < bars; b++) {
+      const ch = part.chords[b % part.chords.length], ph = b % 4, last = b === bars - 1;
+      const rh = ph === 3 || last ? ENDR[(rnd() * ENDR.length) | 0] : ph === 2 && motif && rnd() < 0.7 ? motif : RHY[(rnd() * RHY.length) | 0];
+      if (ph === 0) motif = rh;
+      let pos = 0;
+      rh.forEach((d, n) => {
+        const strong = pos % 8 === 0 || (pos % 4 === 0 && d >= 4);
+        if (rnd() < 0.22) dir = -dir;
+        let target = prev + dir * (strong ? 1 + ((rnd() * 4) | 0) : 1 + ((rnd() * 2) | 0));
+        if (target > hi - 1) { dir = -1; target = prev - 2; }
+        if (target < lo + 1) { dir = 1; target = prev + 2; }
+        let m = last && n === rh.length - 1 ? nearest([ch.pc], prev, lo, hi) : nearest(fits(s, ch, strong), target, lo, hi, rnd() < 0.7 ? prev : -1);
+        if (n > 0 && !strong && rnd() < 0.08) m = null; // a breath
+        if (m !== null) { mel.set(Math.round((b * 16 + pos) * k), { midi: m, dur: d * k }); prev = m; }
+        pos += d;
+      });
+    }
+    return mel;
   }
 
   /* ---------- Audio graph ---------- */
@@ -92,7 +192,8 @@
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     A.noiseBuf = nb;
     setInterval(tick, 25);
-    if (A.pendingSong) { const s = A.pendingSong; A.pendingSong = null; A.playSong(s); }
+    if (A.pendingList) { const l = A.pendingList; A.pendingList = null; A.list = null; A.playList(l[0], l[1]); }
+    else if (A.pendingSong) { const s = A.pendingSong; A.pendingSong = null; A.songName = null; A.playSong(s); }
   };
 
   A.setMusicVol = (v) => { A.musicVol = v; Store.set("musicVol", v); if (A.musicBus) A.musicBus.gain.value = v * 0.5; };
@@ -110,7 +211,7 @@
     g.gain.setTargetAtTime(sustain, t + a, hold * 0.3 + 0.01);
     g.gain.setTargetAtTime(0.0001, t + a + hold, rel);
   }
-  function voiceLead(t, midi, dur, kind) {
+  function voiceLead(t, midi, dur, kind, vol = 1) {
     const ctx = A.ctx, f = mtof(midi);
     const g = ctx.createGain();
     const flt = ctx.createBiquadFilter(); flt.type = "lowpass"; flt.Q.value = 2;
@@ -129,10 +230,10 @@
     if (kind === "koto") {
       o1.type = "triangle"; o2.type = "sawtooth"; o2.detune.value = 3;
       flt.frequency.setValueAtTime(5000, t); flt.frequency.exponentialRampToValueAtTime(700, t + 0.3);
-      lvl = 0.1;
+      lvl = 0.1 * vol;
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(lvl, t + 0.003);
       g.gain.setTargetAtTime(0.0001, t + 0.01, Math.min(0.5, dur * 0.6));
-    } else env(g, t, 0.008, lvl, dur * 0.9, 0.07, lvl * 0.75);
+    } else { lvl *= vol; env(g, t, 0.008, lvl, dur * 0.9, 0.07, lvl * 0.75); }
     o1.connect(flt); o2.connect(flt); flt.connect(g);
     g.connect(A.musicBus); g.connect(A.delay); g.connect(A.revIn);
     const end = t + dur + 0.6;
@@ -178,14 +279,14 @@
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
     o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.32);
   }
-  function snare(t, dest) {
+  function snare(t, dest, vol = 1) {
     const ctx = A.ctx, n = noiseSrc(t, 0.2), f = ctx.createBiquadFilter(), g = ctx.createGain();
     f.type = "bandpass"; f.frequency.value = 1900; f.Q.value = 0.8;
-    g.gain.setValueAtTime(0.32, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+    g.gain.setValueAtTime(0.32 * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
     n.connect(f); f.connect(g); g.connect(dest); g.connect(A.revIn);
     const o = ctx.createOscillator(), og = ctx.createGain();
     o.type = "triangle"; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(140, t + 0.08);
-    og.gain.setValueAtTime(0.25, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    og.gain.setValueAtTime(0.25 * vol, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
     o.connect(og); og.connect(dest); o.start(t); o.stop(t + 0.12);
   }
   function hat(t, dest, open) {
@@ -195,56 +296,105 @@
     n.connect(f); f.connect(g); g.connect(dest);
   }
 
-  function scheduleStep(s, step, t, sd) {
-    const BL = s.bar, st = step % BL, bar = Math.floor(step / BL) % s.chords.length, ch = s.chords[bar];
-    const bus = A.musicBus;
-    if (s.drums.k[st] === "x") kick(t, bus);
-    if (s.drums.s[st] === "x") snare(t, bus);
-    if (s.drums.h[st] === "x") hat(t, bus, false);
-    else if (s.drums.h[st] === "o") hat(t, bus, true);
-    const b = s.bass[st];
-    if (b !== ".") {
+  function scheduleStep(s, sec, ss, step, t, sd) {
+    const BL = s.bar, st = ss % BL, bar = Math.floor(ss / BL), ch = sec.part.chords[bar % sec.part.chords.length], tr = sec.tr;
+    const bus = A.musicBus, dr = sec.drums, fill = ss >= sec.len - 4 && dr.k && BL === 16;
+    if (ss === 0 && dr.h) hat(t, bus, true); // a cymbal-ish opening for each section
+    if (dr.k[st] === "x" || (fill && ss === sec.len - 4)) kick(t, bus);
+    if (fill) snare(t, bus, 0.5 + 0.17 * (ss - sec.len + 4));
+    else if (dr.s[st] === "x") snare(t, bus);
+    if (dr.h[st] === "x") hat(t, bus, false);
+    else if (dr.h[st] === "o") hat(t, bus, true);
+    const b = sec.bass[st];
+    if (b && b !== ".") {
       let root = 36 + ch.pc; if (root > 43) root -= 12;
       const m = b === "O" ? root + 12 : b === "5" ? root + 7 : b === "b" ? root + 6 : root;
-      voiceBass(t, m, sd * 1.5);
+      voiceBass(t, m + tr, sd * 1.5);
     }
-    if (s.arp) {
+    if (sec.arp) {
       const tones = ch.iv.concat([12]);
-      const per = s.arp === 2 ? 1 : 2; // notes per 16th
+      const per = sec.arp === 2 ? 1 : 2; // notes per 16th
       for (let k = 0; k < per; k++) {
         const idx = (step * per + k) % tones.length;
-        voiceArp(t + (k * sd) / per, 60 + ch.pc + tones[idx] + (ch.pc > 6 ? -12 : 0), sd / per);
+        voiceArp(t + (k * sd) / per, 60 + ch.pc + tones[idx] + (ch.pc > 6 ? -12 : 0) + tr, sd / per);
       }
     }
-    if (s.pad && st === 0) voicePad(t, ch.iv.slice(0, 3).map((i) => 48 + ch.pc + i), sd * BL);
-    const ev = s.melody.get(step % s.melLen);
-    if (ev && ev.midi != null) voiceLead(t, ev.midi, ev.dur * sd, s.lead);
-  }
-
-  function tick() {
-    if (!A.ctx || !A.song) return;
-    const ctx = A.ctx, s = A.song, sd = 60 / s.bpm / 4;
-    if (A.nextTime < ctx.currentTime - 0.25) A.nextTime = ctx.currentTime + 0.05; // tab was in the background
-    while (A.nextTime < ctx.currentTime + 0.15) {
-      scheduleStep(s, A.step, A.nextTime, sd);
-      A.nextTime += sd;
-      A.step++;
+    if (sec.pad && st === 0) voicePad(t, ch.iv.slice(0, 3).map((i) => 48 + ch.pc + i + tr), sd * BL);
+    const ev = sec.lead === "gen" ? sec.mel.get(ss) : sec.lead === "mel" && sec.part.melody ? sec.part.melody.get(ss % sec.part.melLen) : null;
+    if (ev && ev.midi != null) {
+      const m = ev.midi + sec.oct + tr;
+      voiceLead(t, m, ev.dur * sd, sec.kind, sec.vol);
+      if (sec.harm) { // a second voice a third to a sixth below, on a tone of the chord
+        const tones = ch.iv.map((i) => (ch.pc + i) % 12);
+        for (let h = ev.midi - 3; h >= ev.midi - 9; h--) if (tones.includes(h % 12)) { voiceLead(t, h + sec.oct + tr, ev.dur * sd, sec.kind, 0.45 * sec.vol); break; }
+      }
     }
   }
 
-  A.playSong = function (name) {
-    if (A.songName === name) return;
-    A.songName = name;
-    if (!A.ctx) { A.pendingSong = name; return; }
+  function nextSection() {
+    let s = A.song;
+    A.secIdx++;
+    if (A.secIdx >= s.form.length) {
+      A.secIdx = 0; A.cycle++;
+      // a playlist moves on to the next song after one pass through the form
+      if (A.list) {
+        const L = A.list;
+        if (++L.i >= L.order.length) { L.i = 0; shuffle(L.order, L.order[L.order.length - 1]); }
+        startSong(L.order[L.i], true); return;
+      }
+    }
+    if (A.cycle > 0 && s.form[A.secIdx] === "i" && s.form.length > 1) A.secIdx++;
+    A.sec = makeSection(s, s.form[A.secIdx]);
+    A.secStep = 0;
+    if (A.trace) A.trace(A.songName, A.sec);
+  }
+  function tick() {
+    if (!A.ctx || !A.song) return;
+    const ctx = A.ctx;
+    if (A.nextTime < ctx.currentTime - 0.25) A.nextTime = ctx.currentTime + 0.05; // tab was in the background
+    while (A.song && A.nextTime < ctx.currentTime + 0.15) {
+      const s = A.song, sd = 60 / s.bpm / 4;
+      scheduleStep(s, A.sec, A.secStep, A.step, A.nextTime, sd);
+      A.nextTime += sd;
+      A.step++;
+      if (++A.secStep >= A.sec.len) nextSection();
+    }
+  }
+  A._tick = tick; // for tests
+
+  function startSong(name, keepTime) {
     const def = SONGS[name];
+    A.songName = name;
     if (!def) { A.song = null; return; }
     if (!def._p) def._p = prepare(def);
     A.song = def._p;
-    A.step = 0;
-    A.nextTime = A.ctx.currentTime + 0.1;
+    A.secIdx = -1; A.cycle = 0; A.step = 0;
+    nextSection();
+    if (!keepTime) A.nextTime = A.ctx.currentTime + 0.1;
     A.delay.delayTime.value = (60 / def.bpm) * 0.75;
+  }
+  A.playSong = function (name) {
+    if (A.songName === name && !A.list) return;
+    A.list = null; A.pendingList = null;
+    if (!A.ctx) { A.songName = name; A.pendingSong = name; return; }
+    startSong(name);
   };
-  A.stopMusic = function () { A.song = null; A.songName = null; A.pendingSong = null; };
+  // shuffled; "notFirst" keeps the song that just played from coming straight back
+  function shuffle(a, notFirst) {
+    for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; }
+    if (a.length > 1 && a[0] === notFirst) [a[0], a[1]] = [a[1], a[0]];
+    return a;
+  }
+  // several songs one after another in a shuffled order; with "first" the first name always opens the list
+  A.playList = function (names, first) {
+    const key = names.join(",");
+    if (A.list && A.list.key === key) return;
+    const order = first ? [names[0]].concat(shuffle(names.slice(1))) : shuffle(names.slice());
+    A.list = { key, order, i: 0 };
+    if (!A.ctx) { A.pendingList = [names, first]; A.pendingSong = null; return; }
+    startSong(order[0]);
+  };
+  A.stopMusic = function () { A.song = null; A.songName = null; A.pendingSong = null; A.list = null; A.pendingList = null; };
 
   /* ---------- Sound effects ---------- */
   function osc(t, type, f0, f1, dur, vol, dest, curve) {

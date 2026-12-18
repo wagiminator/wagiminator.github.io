@@ -84,7 +84,14 @@
     G.intro = 2.4;
     G.banner = { text: "Ready…", t: 0 };
     A.say("Ready. Set. Plant!", { rate: 1.1 });
-    A.playSong(spec.boss ? "boss" : spec.mode === "mini" && !spec.survival ? "minigame" : G.A.song);
+    if (spec.boss) A.playSong("boss");
+    else if (spec.mode === "mini" && !spec.survival) A.playSong("minigame");
+    else G.areaMusic();
+  };
+  // the area's own song first, then the other songs of the same time of day
+  G.areaMusic = function () {
+    const own = G.A.song, group = G.A.night ? ["night", "fog"] : ["day", "pool", "roof"];
+    A.playList([own].concat(group.filter((n) => n !== own)), true);
   };
 
   // survival / last stand: next round of flags

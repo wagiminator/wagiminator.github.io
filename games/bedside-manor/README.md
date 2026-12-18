@@ -90,6 +90,6 @@ Open `index.html` in a browser, or serve the folder with any small web server (f
 
 ## Technology
 
-Plain JavaScript and one canvas, no libraries. Floors, walls, furniture and people share one 2:1 isometric projection; walls in front of a room are cut down so you can look inside. People walk with an eight-frame cycle and sit exactly on the painted seats of benches, sofas and chairs. Patients find their way with distance fields that are only recalculated when you build. Music and sound effects are synthesized with the Web Audio API; the hospital announcements run through a loudspeaker filter.
+Plain JavaScript and one canvas, no libraries. Floors, walls, furniture and people share one 2:1 isometric projection; walls in front of a room are cut down so you can look inside. People walk with an eight-frame cycle and sit exactly on the painted seats of benches, sofas and chairs. Patients find their way with distance fields that are only recalculated when you build. Music and sound effects are synthesized with the Web Audio API; the four ward songs play one after another and each runs through intro, verse, chorus, bridge, breaks, improvised solos (new on every pass) and a key change; the hospital announcements run through a loudspeaker filter.
 
 License: CC-BY-SA 3.0 – wagiminator.github.io

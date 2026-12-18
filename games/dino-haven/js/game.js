@@ -9,6 +9,7 @@
   const W = U.W, H = U.H;
   const FONT = "'Oswald', 'Arial Narrow', sans-serif", BODY = "Nunito, 'Segoe UI', Arial, sans-serif", OUT = "#10140c";
   const say = (s, o) => A.say(s, o);
+  const PARK = ["park", "park2", "park3", "park4"]; // the park music, one song after another
   const GOLD = "#f2c14e", SOFT = "#dfe8d4";
 
   /* ---------- theme for the shared screens ---------- */
@@ -112,7 +113,7 @@
       if (!Sim.S.over) saveGame(true);          // autosave every month
     };
     UI.go("play");
-    A.playSong("park");
+    A.playList(PARK);
     setTimeout(() => say(greeting), 400);
   }
 
@@ -678,8 +679,8 @@
       }
       if (S.storm > 0 && speed && Math.random() < dt * 0.25) { R.flash = 1; A.sfx("thunder"); }
       const loose = S.dinos.some((d) => d.escaped && d.state !== "crate" && d.state !== "sleep");
-      const want = loose ? "alarm" : S.month % 2 ? "park2" : "park";
-      if (want !== music) { music = want; A.playSong(want); }
+      const want = loose ? "alarm" : "park";
+      if (want !== music) { music = want; if (loose) A.playSong("alarm"); else A.playList(PARK); }
       if (S.over) { inGame = false; UI.go("islandover"); }
     },
     draw(ctx) {

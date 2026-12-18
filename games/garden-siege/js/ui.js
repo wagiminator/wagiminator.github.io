@@ -281,7 +281,7 @@
     },
     go() {
       Store.set("lastSeeds", this.picked);
-      if (this.round) { G.nextRound(this.picked.slice()); A.playSong(G.A.song); }
+      if (this.round) { G.nextRound(this.picked.slice()); G.areaMusic(); }
       else G.begin(this.picked.slice());
       setState("play", { keep: this.round });
     },
