@@ -950,6 +950,7 @@
     if (S.secT >= 1) {
       S.secT -= 1;
       rating();
+      S.value = parkValue();
       for (const g of S.guests) guestSenses(g);
       if (S.campaign && !S.won && !S.over) { const gs = goals(); S.goalState = gs; if (gs.length && gs.every((g) => g.done)) { S.won = true; S.over = "won"; } }
       for (const k in S.thoughts) { S.thoughts[k] *= 0.985; if (S.thoughts[k] < 0.2) delete S.thoughts[k]; }
@@ -969,7 +970,6 @@
     events(dt);
     if (S.guests.some((g) => g.st === "gone")) S.guests = S.guests.filter((g) => g.st !== "gone");
     for (const n of S.news) n.t += dt;
-    S.value = parkValue();
   }
   // the ferry: arrives, unloads new guests, takes the waiting ones home, sails off
   function ferry(dt, want) {
@@ -1242,11 +1242,12 @@
     S.staff = D.staff.map((p) => Object.assign({ dir: 0, ap: 0, t: 1, path: null, task: null, work: 0 }, p));
     Object.assign(S, { t: D.t, day: D.day, month: D.month, dayT: D.dayT, money: D.money === "inf" ? Infinity : D.money, fee: D.fee, sat: D.sat, incidents: D.incidents, guestsTotal: D.guestsTotal,
       nextId: D.nextId, fin: D.fin, lastFin: D.lastFin, thoughts: D.thoughts || {}, dna: D.dna, exped: D.exped, stepsDone: D.stepsDone, storm: D.storm || 0, vip: D.vip, won: D.won });
-    S.mapVer += 7; S.dirty = true; recalc();
+    S.mapVer += 7; S.dirty = true; recalc(); S.value = parkValue();
     S.cam = { i: S.entrance.i - 8, j: S.entrance.j - 4 };
     return S;
   }
   function score() {
+    S.value = parkValue();
     const money = S.money === Infinity ? 0 : S.money, left = S.campaign && S.won ? Math.max(0, S.monthsLimit - S.month) : 0;
     return Math.max(0, Math.round(money + S.value * 0.5 + S.stars * 10000 + S.guestsTotal * 10 + left * 5000));
   }
