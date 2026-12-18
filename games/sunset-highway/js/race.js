@@ -73,7 +73,7 @@
       else if (k < 0.82) addRoad(node, 30, len, 30, dir * 1.5, (rng() < 0.5 ? 1 : -1) * (30 + row * 10));
       else { for (let j = 0; j < 3; j++) addRoad(node, 12, 16, 12, 0, (j % 2 ? -1 : 1) * (14 + row * 5)); }
     }
-    function signs(c) { if (Math.abs(c) < 3.2) return; const i = R.segs.length; for (let k = 0; k < 4; k++) sprite(i - 30 + k * 8, c < 0 ? "curveR" : "curveL", c < 0 ? 1.15 : -1.15); }
+    function signs(c) { if (Math.abs(c) < 3.2) return; const i = R.segs.length; for (let k = 0; k < 4; k++) sprite(i - 30 + k * 8, c < 0 ? "curveL" : "curveR", c < 0 ? 1.15 : -1.15); } // positive curve = bend to the right; signs stand on the outside
     const bodyEnd = R.segs.length;
     // scenery
     const list = th.sprites, tot = list.reduce((a, b) => a + b[1], 0);
@@ -461,6 +461,9 @@
       painted.push(s);
       maxy = s.p2.screen.y;
     }
+    // behind a crest the road can end below the horizon: the far ground fills the gap up to the scenery
+    const far = painted[painted.length - 1] || base;
+    if (maxy > horizon + 1) { g.fillStyle = Gfx.THEMES[far.theme].ground[far.color]; g.fillRect(0, horizon + 1, LW, maxy - horizon); }
     for (let i = painted.length - 1; i >= 0; i--) drawGround(g, painted[i]);
     for (let layer = 0; layer < 3; layer++) for (let i = painted.length - 1; i >= 0; i--) drawRoad(g, painted[i], layer);
     // sprites, traffic and critters from back to front
