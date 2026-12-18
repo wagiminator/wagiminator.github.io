@@ -13,13 +13,40 @@
       mel: "e6:2 g6:2 c7:4 b6:2 a6:2 g6:4 e6:2 f6:2 a6:4 g6:2 f6:2 d6:4 f6:2 a6:2 b6:4 a6:2 g6:2 f6:4 " +
         "e6:2 g6:2 c7:4 d7:2 c7:2 a6:4 f6:2 a6:2 c7:4 b6:2 a6:2 g6:4 b5:2 d6:2 f6:2 g6:2 c6:8" },
     // light corridor music while you build
-    ward: { bpm: 104, drums: DR.shuffle, bass: "R...R.5.O...5...", arp: 2, pad: true, lead: "soft",
+    ward: { bpm: 104, drums: DR.shuffle, bass: "R...R.5.O...5...", arp: 2, pad: true, lead: "soft", leads: ["soft", "koto", "square"],
       chords: "F Dm Gm C F Dm Bb C",
-      mel: "a5:4 c6:2 f6:2 e6:4 d6:4 f6:2 a6:2 d6:4 c6:4 bb5:2 d6:2 g6:4 f6:2 e6:2 c6:8 " +
-        "a5:2 c6:2 f6:4 a6:2 g6:2 f6:4 d6:2 f6:2 a6:4 g6:2 f6:2 d6:4 bb5:2 d6:2 g6:4 e6:4 f6:8" },
-    ward2: { bpm: 100, drums: DR.shuffle, bass: "R...5...R..5O...", arp: 1, pad: true, lead: "koto",
+      mel: "a5:4 c6:2 f6:2 a6:4 g6:2 f6:2 d6:4 f6:2 e6:2 f6:4 a6:4 bb5:2 d6:2 g6:4 bb6:4 a6:2 g6:2 e6:4 g6:4 c6:8 " +
+        "a5:2 c6:2 f6:4 a6:2 g6:2 f6:4 d6:2 f6:2 a6:4 f6:4 d6:4 bb5:2 d6:2 f6:4 d6:4 bb5:4 g6:4 e6:4 c6:4 bb5:4",
+      B: { chords: "Bb C Am Dm Gm C F F",
+        mel: "d6:4 f6:2 bb6:2 f6:4 d6:4 e6:4 g6:2 c7:2 g6:4 e6:4 a6:4 e6:2 c6:2 e6:4 a6:4 f6:8 d6:8 " +
+          "bb6:2 a6:2 g6:2 f6:2 d6:4 g6:4 e6:2 f6:2 g6:2 bb6:2 c7:8 a6:4 c7:2 a6:2 f6:4 c6:4 f6:12 r:4" },
+      C: { chords: "Dm Dm Bb Bb Gm Gm C C" } },
+    ward2: { bpm: 100, drums: DR.shuffle, bass: "R...5...R..5O...", arp: 1, pad: true, lead: "koto", leads: ["koto", "soft", "square"],
       chords: "G Em Am D G Em C D",
-      mel: "d6:2 g6:2 b6:4 a6:2 g6:2 e6:4 c6:2 e6:2 a6:4 g6:2 f#6:2 d6:4 b5:2 d6:2 g6:4 e6:2 c6:2 a5:4 c6:2 e6:2 d6:4 f#6:4 g6:8" },
+      mel: "d6:2 g6:2 a6:4 b6:2 g6:2 d6:4 e6:2 g6:2 a6:4 b6:2 g6:2 e6:4 c6:2 e6:2 g6:4 a6:2 e6:2 c6:4 d6:4 f#6:4 a6:8 " +
+        "b6:2 a6:2 g6:4 d6:2 g6:2 b6:4 g6:2 e6:2 b5:4 e6:4 g6:4 e6:2 g6:2 a6:4 c7:2 b6:2 g6:4 f#6:4 a6:4 d6:8",
+      B: { chords: "C D Bm Em Am D G G",
+        mel: "g6:4 e6:2 c6:2 e6:4 g6:4 f#6:4 d6:2 a5:2 d6:4 f#6:4 f#6:2 d6:2 b5:4 d6:4 f#6:4 g6:8 b6:8 " +
+          "a6:2 g6:2 e6:4 c6:4 e6:4 d6:2 e6:2 f#6:4 a6:4 c7:4 b6:4 a6:2 g6:2 d6:4 g6:4 g6:16" },
+      C: { chords: "Am Am Em Em C C D D" } },
+    // brisk morning rounds
+    ward3: { bpm: 108, drums: DR.bounce, bass: "R..R5...R..R5.O.", arp: 1, pad: true, lead: "square", leads: ["square", "soft", "koto"],
+      chords: "D F#m G A D F#m Em A",
+      mel: "f#6:2 a6:2 d7:4 a6:4 f#6:4 c#7:4 a6:2 f#6:2 a6:4 c#7:4 b6:2 a6:2 g6:2 d6:2 g6:4 b6:4 a6:8 e6:4 c#6:4 " +
+        "d6:2 f#6:2 a6:2 c#7:2 d7:4 a6:4 f#6:4 a6:4 c#7:4 a6:4 g6:2 f#6:2 e6:2 b5:2 e6:4 g6:4 a6:4 c#7:4 e7:4 c#7:4",
+      B: { chords: "G G D D Em Em A A",
+        mel: "b6:4 d7:4 b6:2 a6:2 g6:4 d6:4 g6:4 b6:8 a6:4 f#6:4 a6:2 b6:2 a6:4 f#6:4 d6:4 a5:8 " +
+          "g6:4 b6:4 e7:4 d7:4 b6:2 a6:2 g6:2 e6:2 b5:8 c#6:2 e6:2 a6:2 c#7:2 e7:4 c#7:4 a6:4 g6:4 e6:4 c#6:4" },
+      C: { chords: "Bm Bm G G Em Em A A" } },
+    // the night shift: slow and a little moody
+    ward4: { bpm: 96, drums: DR.breaks, bass: "R.....R...5.....", arp: 2, pad: true, lead: "soft", leads: ["soft", "saw", "koto"],
+      chords: "Cm Ab Eb Bb Cm Ab Fm G",
+      mel: "g5:4 c6:4 eb6:4 d6:2 c6:2 c6:4 eb6:4 ab6:8 g6:2 f6:2 eb6:2 bb5:2 eb6:4 g6:4 f6:8 d6:4 bb5:4 " +
+        "c6:2 d6:2 eb6:2 g6:2 c7:4 bb6:4 ab6:4 g6:2 f6:2 eb6:4 c6:4 f6:2 ab6:2 c7:2 ab6:2 f6:4 c6:4 b5:4 d6:4 g6:4 f6:4",
+      B: { chords: "Ab Ab Bb Bb Gm Gm Cm Cm",
+        mel: "eb6:4 ab6:4 c7:4 ab6:4 ab6:2 g6:2 f6:2 g6:2 eb6:8 d6:4 f6:4 bb6:4 f6:4 bb6:2 ab6:2 g6:2 ab6:2 f6:8 " +
+          "g6:4 bb6:4 d7:4 bb6:4 d7:2 c7:2 bb6:2 a6:2 g6:8 eb6:4 g6:4 c7:4 g6:4 c7:12 r:4" },
+      C: { chords: "Fm Fm Cm Cm Ab Ab G G" } },
     over: { bpm: 100, drums: DR.calm, bass: "R...5...R...5...", arp: 2, pad: true, lead: "soft",
       chords: "C G Am F C G F C", mel: "e6:4 g6:4 c7:8 b6:4 g6:4 d6:8 c6:4 e6:4 a6:8 f6:4 a6:4 c7:8 e7:4 d7:4 c7:4 g6:4 a6:4 f6:4 g6:8 e6:4 d6:4 c6:16" },
   });

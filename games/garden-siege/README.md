@@ -20,7 +20,7 @@ Plants, zombies, items and the five yards are high-resolution painted sprites; t
 - **Survival**: every area with 5 flags and as a hard version with 10 flags (choose new plants after each flag), plus Endless Survival with a Top 10 high score table.
 - **Almanac** with all plants and zombies, **Gus's Garden Shop** for seed slots 7 to 10, upgrade plants, pool cleaners and roof cleaners, paid with the coins and diamonds the zombies drop.
 - Seed chooser with a preview of the zombies waiting on the street; progress, coins and options are saved in the browser.
-- Tracker-style soundtrack with a tune for every area, the seed chooser, the shop, the mini-games and the boss; many sound effects and short voice announcements (Web Speech API) that can be switched off.
+- Tracker-style soundtrack with a tune for every area, the seed chooser, the shop, the mini-games and the boss. In a level the songs run through intro, verse, chorus, bridge, breaks, improvised solos (new on every pass) and a key change, and the area's song is followed by the other songs of the same time of day; many sound effects and short voice announcements (Web Speech API) that can be switched off.
 - Mouse and touch, keyboard and gamepad controls, fullscreen mode (F); the screen stays awake while you play.
 
 Not included: the Zen Garden, the Imitater, the match-three and aquarium mini-games, and achievements.

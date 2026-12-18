@@ -653,7 +653,7 @@
     t: 0, paused: false,
     enter(arg) {
       if (!arg || !arg.resume) { centre(); }
-      A.playSong(Math.random() < 0.5 ? "ward" : "ward2"); XA.Main.setCursor(true);
+      A.playList(["ward", "ward2", "ward3", "ward4"]); XA.Main.setCursor(true);
     },
     pause() { if (!modal) modal = { kind: "menu", t: 0 }; },
     input(dt) { playInput(dt); },
