@@ -75,7 +75,7 @@
     for (let j = rc.j0; j <= rc.j1; j++) for (let i = rc.i0; i <= rc.i1; i++) if (test(idx(i, j), i, j)) diamond(lc, i, j, grow);
     lc.fill(); lc.setTransform(1, 0, 0, 1, 0, 0);
     const lb = document.createElement("canvas"); lb.width = lw; lb.height = lh;
-    const bc = lb.getContext("2d"); bc.filter = `blur(${blur}px)`; bc.drawImage(lo, 0, 0); bc.filter = "none";
+    const bc = lb.getContext("2d", { willReadFrequently: true }); bc.filter = `blur(${blur}px)`; bc.drawImage(lo, 0, 0); bc.filter = "none";
     const im = bc.getImageData(0, 0, lw, lh), d = im.data;
     for (let q = 3; q < d.length; q += 4) { const a = (d[q] / 255 - 0.5) * ramp + 0.5; d[q] = a <= 0 ? 0 : a >= 1 ? 255 : a * 255; d[q - 3] = d[q - 2] = d[q - 1] = 255; }
     bc.putImageData(im, 0, 0);
@@ -88,6 +88,22 @@
     mc.globalCompositeOperation = "source-in"; mc.fillStyle = fill; mc.translate(-rc.x, -rc.y); mc.fillRect(rc.x, rc.y, rc.w, rc.h);
     g.drawImage(m, rc.x, rc.y);
   }
+  // split a cache rectangle into pieces of at most PIECE pixels a side, each with the tiles that can reach into it
+  const PIECE = 1536;
+  function pieces(rc) {
+    if (rc.w <= PIECE && rc.h <= PIECE) return [rc];
+    const out = [];
+    for (let y = rc.y; y < rc.y + rc.h; y += PIECE) for (let x = rc.x; x < rc.x + rc.w; x += PIECE) {
+      const w = Math.min(PIECE, rc.x + rc.w - x), h = Math.min(PIECE, rc.y + rc.h - y);
+      // tile coordinates of the corners: u = i - j, v = i + j
+      const u0 = (x / CS - N * 32) / 32 - 1, u1 = ((x + w) / CS - N * 32) / 32 + 1, v0 = y / CS / 16 - 2, v1 = (y + h) / CS / 16 + 1;
+      const m = 7;
+      out.push({ x, y, w, h,
+        i0: Math.max(0, Math.floor((u0 + v0) / 2) - m), i1: Math.min(N - 1, Math.ceil((u1 + v1) / 2) + m),
+        j0: Math.max(0, Math.floor((v0 - u1) / 2) - m), j1: Math.min(N - 1, Math.ceil((v1 - u0) / 2) + m) });
+    }
+    return out;
+  }
   // cache rectangle (multiples of 4 px) around tiles i0..i1, j0..j1, and the tiles that can reach into it
   function rectOf(i0, j0, i1, j1) {
     i0 = Math.max(0, i0); j0 = Math.max(0, j0); i1 = Math.min(N - 1, i1); j1 = Math.min(N - 1, j1);
@@ -98,58 +114,87 @@
     const m = 6;   // tiles around that may blur into the rectangle
     return { x: x0, y: y0, w: Math.max(4, x1 - x0), h: Math.max(4, y1 - y0), i0: Math.max(0, i0 - m - (j1 - j0)), i1: Math.min(N - 1, i1 + m + (j1 - j0)), j0: Math.max(0, j0 - m - (i1 - i0)), j1: Math.min(N - 1, j1 + m + (i1 - i0)) };
   }
-  let base = null, snap = null;
-  function buildBase(S, dist, rc) {
-    if (!base) { base = document.createElement("canvas"); base.width = gc.width; base.height = gc.height; }
-    const g = base.getContext("2d");
-    g.save(); g.beginPath(); g.rect(rc.x, rc.y, rc.w, rc.h); g.clip();
-    g.clearRect(rc.x, rc.y, rc.w, rc.h);
-    // the ground textures (the water is drawn live under this layer)
+  let snap = null;
+  // the ground textures inside rc (the water is drawn live under this layer); the caller clips to rc
+  function terrainLayers(g, S, rc) {
+    g.save();
     layer(g, (k) => S.terr[k], pats ? pats.sand : "#d8c48c", 2.2, 0.05, 3.2, rc);
     layer(g, (k) => S.terr[k] === 1 || S.terr[k] === 3, pats ? pats.grass : "#5f9a3c", 2.4, 0.0, 2.2, rc);
     layer(g, (k) => S.terr[k] === 3, pats ? pats.soil : "#4a3a22", 2.6, -0.05, 1.6, rc);
-    const sh = g.createLinearGradient(0, 0, base.width, base.height);
+    const sh = g.createLinearGradient(0, 0, gc.width, gc.height);
     sh.addColorStop(0, "rgba(255,240,200,0.08)"); sh.addColorStop(1, "rgba(0,20,40,0.10)");
     g.globalCompositeOperation = "source-atop"; g.fillStyle = sh; g.fillRect(rc.x, rc.y, rc.w, rc.h);
     g.restore();
   }
-  // live water: one pixel per tile coloured by depth (stretched into the iso grid), foam bands and wet sand along the coast
-  function buildWater(S, dist) {
-    // the picture reaches WP tiles beyond the map, so the depth fades out smoothly into the open sea
+  // live water: one pixel per tile coloured by depth (stretched into the iso grid), foam bands and wet sand along the coast.
+  // The coast layers are blurred from the land outline at low resolution. A change of the land reaches only a few dozen
+  // low-res pixels, so after the first build only the neighbourhood of the changed tiles (ch) is worked out again.
+  let wl = null;
+  function buildWater(S, ch) {
+    // the depth picture reaches WP tiles beyond the map, so the depth fades out smoothly into the open sea (small: rebuilt whole)
     const WP = 8, EN = N + 2 * WP, de = new Uint8Array(EN * EN).fill(12), q = [];
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (S.terr[idx(i, j)]) { const e = (j + WP) * EN + i + WP; de[e] = 0; q.push(e); }
     for (let h = 0; h < q.length; h++) { const e = q[h], i = e % EN, j = (e / EN) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < EN && y < EN && de[y * EN + x] > de[e] + 1) { de[y * EN + x] = de[e] + 1; q.push(y * EN + x); } } }
-    const wc = document.createElement("canvas"); wc.width = wc.height = EN;
+    const wc = R.waterImg && R.waterImg.width === EN ? R.waterImg : document.createElement("canvas"); wc.width = wc.height = EN;
     const wx = wc.getContext("2d"), wim = wx.createImageData(EN, EN);
     const shallow = [70, 160, 150], deep = [24, 76, 104];
     for (let e = 0; e < EN * EN; e++) { const t = Math.min(1, Math.max(0, (de[e] - 1) / 5)); for (let c = 0; c < 3; c++) wim.data[e * 4 + c] = shallow[c] + (deep[c] - shallow[c]) * Math.sqrt(t); wim.data[e * 4 + 3] = 255; }
     wx.putImageData(wim, 0, 0);
     R.waterImg = wc; R.waterPad = WP;
-    // the land outline at low resolution, as the sand layer draws it
-    const lw = Math.ceil(gc.width * LO), lh = Math.ceil(gc.height * LO);
+    // the persistent coast layers at low resolution
+    const LW = Math.ceil(gc.width * LO), LH = Math.ceil(gc.height * LO);
+    if (!wl || wl.w !== LW || wl.h !== LH) {
+      wl = { w: LW, h: LH };
+      for (const n of ["foamA", "foamB", "shallowGlow", "wetSand"]) { const c = document.createElement("canvas"); c.width = LW; c.height = LH; wl[n] = c; }
+      ch = null;
+    }
+    // the region that can change (ox..), and the larger one the blurs have to see (x0..)
+    let ox0 = 0, oy0 = 0, ox1 = LW, oy1 = LH;
+    if (ch) {
+      const r = rectOf(ch.i0, ch.j0, ch.i1, ch.j1), R0 = 40;
+      ox0 = Math.max(0, Math.floor(r.x * LO) - R0); oy0 = Math.max(0, Math.floor(r.y * LO) - R0);
+      ox1 = Math.min(LW, Math.ceil((r.x + r.w) * LO) + R0); oy1 = Math.min(LH, Math.ceil((r.y + r.h) * LO) + R0);
+    }
+    const M = 48, x0 = Math.max(0, ox0 - M), y0 = Math.max(0, oy0 - M), x1 = Math.min(LW, ox1 + M), y1 = Math.min(LH, oy1 + M);
+    const lw = x1 - x0, lh = y1 - y0;
     const mk = () => { const c = document.createElement("canvas"); c.width = lw; c.height = lh; return c; };
     const land = mk(), lc = land.getContext("2d");
-    lc.setTransform(LO, 0, 0, LO, 0, 0); lc.fillStyle = "#fff"; lc.beginPath();
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (S.terr[idx(i, j)]) diamond(lc, i, j, 0.05);
+    lc.setTransform(LO, 0, 0, LO, -x0, -y0); lc.fillStyle = "#fff"; lc.beginPath();
+    const hw = 34 * CS * LO, th = 34 * CS * LO;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      if (!S.terr[idx(i, j)]) continue;
+      const cx = ((i - j) * 32 + N * 32) * CS * LO, cy = (i + j) * 16 * CS * LO;
+      if (cx + hw < x0 || cx - hw > x1 || cy + th < y0 || cy - 2 > y1) continue;
+      diamond(lc, i, j, 0.05);
+    }
     lc.fill(); lc.setTransform(1, 0, 0, 1, 0, 0);
-    const blurOf = (src, r) => { const c = mk(), x = c.getContext("2d"); x.filter = `blur(${r}px)`; x.drawImage(src, 0, 0); x.filter = "none"; return c; };
-    const sharpen = (c, ramp, cut = 0.5) => { const x = c.getContext("2d"), im = x.getImageData(0, 0, lw, lh), d = im.data; for (let q = 3; q < d.length; q += 4) { const a = (d[q] / 255 - cut) * ramp + 0.5; d[q] = a <= 0 ? 0 : a >= 1 ? 255 : a * 255; d[q - 3] = d[q - 2] = d[q - 1] = 255; } x.putImageData(im, 0, 0); return c; };
+    const blurOf = (src, r) => { const c = mk(), x = c.getContext("2d", { willReadFrequently: true }); x.filter = `blur(${r}px)`; x.drawImage(src, 0, 0); x.filter = "none"; return c; };
+    const sharpen = (c, ramp, cut = 0.5) => { const x = c.getContext("2d", { willReadFrequently: true }), im = x.getImageData(0, 0, lw, lh), d = im.data; for (let q = 3; q < d.length; q += 4) { const a = (d[q] / 255 - cut) * ramp + 0.5; d[q] = a <= 0 ? 0 : a >= 1 ? 255 : a * 255; d[q - 3] = d[q - 2] = d[q - 1] = 255; } x.putImageData(im, 0, 0); return c; };
     const L = sharpen(blurOf(land, 2.2), 3.2);
     const band = (r0, r1, col, gain = 1) => {       // halo outside the land between r0 and r1
-      const c = blurOf(L, r1), x = c.getContext("2d");
+      const c = blurOf(L, r1), x = c.getContext("2d", { willReadFrequently: true });
       if (gain !== 1) { const im = x.getImageData(0, 0, lw, lh), d = im.data; for (let q = 3; q < d.length; q += 4) d[q] = Math.min(255, d[q] * gain); x.putImageData(im, 0, 0); }
       x.globalCompositeOperation = "destination-out"; x.drawImage(r0 ? sharpen(blurOf(L, r0), 2.5, 0.35) : L, 0, 0);
       x.globalCompositeOperation = "source-in"; x.fillStyle = col; x.fillRect(0, 0, lw, lh);
       return c;
     };
-    R.foamA = band(0, 2.4, "#f4fffb", 2.6);          // the wave breaking on the sand
-    R.foamB = band(2.6, 6, "#e6fbf6", 2.2);          // the next wave further out
-    R.shallowGlow = band(0, 9, "rgba(190,240,225,1)");
+    const out = {
+      foamA: band(0, 2.4, "#f4fffb", 2.6),          // the wave breaking on the sand
+      foamB: band(2.6, 6, "#e6fbf6", 2.2),          // the next wave further out
+      shallowGlow: band(0, 9, "rgba(190,240,225,1)"),
+    };
     // wet sand: a band just inside the coastline
-    const wet = L, inner = sharpen(blurOf(L, 2.5), 3, 0.82), wc2 = mk(), w2 = wc2.getContext("2d");
-    w2.drawImage(wet, 0, 0); w2.globalCompositeOperation = "destination-out"; w2.drawImage(inner, 0, 0);
+    const inner = sharpen(blurOf(L, 2.5), 3, 0.82), wc2 = mk(), w2 = wc2.getContext("2d");
+    w2.drawImage(L, 0, 0); w2.globalCompositeOperation = "destination-out"; w2.drawImage(inner, 0, 0);
     w2.globalCompositeOperation = "source-in"; w2.fillStyle = "#5a4020"; w2.fillRect(0, 0, lw, lh);
-    R.wetSand = wc2;
+    out.wetSand = wc2;
+    // copy the part that can have changed into the persistent layers
+    const w = ox1 - ox0, h = oy1 - oy0;
+    for (const n in out) {
+      const g = wl[n].getContext("2d");
+      g.clearRect(ox0, oy0, w, h); g.drawImage(out[n], ox0 - x0, oy0 - y0, w, h, ox0, oy0, w, h);
+      R[n] = wl[n];
+    }
   }
   // shimmering highlights on the water, scrolled every frame
   let shimmer = null;
@@ -166,7 +211,7 @@
   }
   function buildGround() {
     const S = Sim.S;
-    if (gc && gc.mapN !== Sim.N) { gc = null; base = null; snap = null; pats = null; }
+    if (gc && gc.mapN !== Sim.N) { gc = null; snap = null; pats = null; wl = null; }
     if (!gc) { N = Sim.N; CS = Math.min(1.25, 8192 / (N * TW), Math.sqrt(24e6 / (N * TW * N * TH))); /* at most 8192 px wide and 24 megapixels */ gc = document.createElement("canvas"); gc.width = Math.ceil(N * TW * CS / 4) * 4; gc.height = Math.ceil((N * TH + 8) * CS / 4) * 4; gc.mapN = N; }
     const g = gc.getContext("2d");
     if (!pats && ground) pats = patterns(g);
@@ -187,18 +232,19 @@
     const dist = new Uint8Array(N * N).fill(9), q = [];
     for (let k = 0; k < N * N; k++) if (S.terr[k]) { dist[k] = 0; q.push(k); }
     for (let h = 0; h < q.length; h++) { const k = q[h], i = k % N, j = (k / N) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (inMap(x, y) && dist[idx(x, y)] > dist[k] + 1) { dist[idx(x, y)] = dist[k] + 1; q.push(idx(x, y)); } } }
-    if (ti1 >= 0) { buildBase(S, dist, full ? rectOf(0, 0, N - 1, N - 1) : rectOf(ti0 - 7, tj0 - 7, ti1 + 7, tj1 + 7)); buildWater(S, dist); }
+    if (ti1 >= 0) buildWater(S, full ? null : { i0: ti0, j0: tj0, i1: ti1, j1: tj1 });
     let ui0 = N, uj0 = N, ui1 = -1, uj1 = -1;
-    if (ti1 >= 0) { ui0 = ti0 - 7; uj0 = tj0 - 7; ui1 = ti1 + 7; uj1 = tj1 + 7; }
+    if (ti1 >= 0) { ui0 = ti0 - 4; uj0 = tj0 - 4; ui1 = ti1 + 4; uj1 = tj1 + 4; }
     if (oi1 >= 0) { ui0 = Math.min(ui0, oi0 - 2); uj0 = Math.min(uj0, oj0 - 2); ui1 = Math.max(ui1, oi1 + 2); uj1 = Math.max(uj1, oj1 + 2); }
     const rc = full ? rectOf(0, 0, N - 1, N - 1) : ui1 >= 0 ? rectOf(ui0, uj0, ui1, uj1) : null;
-    if (rc) {
-      g.save(); g.beginPath(); g.rect(rc.x, rc.y, rc.w, rc.h); g.clip();
-      g.clearRect(rc.x, rc.y, rc.w, rc.h);
-      g.drawImage(base, rc.x, rc.y, rc.w, rc.h, rc.x, rc.y, rc.w, rc.h);
-      layer(g, (k) => S.terr[k] && (S.occ[k] || S.fence[k]), "rgba(60,45,25,0.22)", 1, 0.05, 1, rc);
-      layer(g, (k) => S.path[k] && S.terr[k], "rgba(70,50,30,0.5)", 1, 0.16, 1.2, rc);
-      layer(g, (k) => S.path[k] && S.terr[k], pats ? pats.path : "#b08c5c", 0.7, 0.04, 2, rc);
+    // big rectangles (a full build) are drawn in pieces, so the temporary masks stay small
+    if (rc) for (const pc of pieces(rc)) {
+      g.save(); g.beginPath(); g.rect(pc.x, pc.y, pc.w, pc.h); g.clip();
+      g.clearRect(pc.x, pc.y, pc.w, pc.h);
+      terrainLayers(g, S, pc);
+      layer(g, (k) => S.terr[k] && (S.occ[k] || S.fence[k]), "rgba(60,45,25,0.22)", 1, 0.05, 1, pc);
+      layer(g, (k) => S.path[k] && S.terr[k], "rgba(70,50,30,0.5)", 1, 0.16, 1.2, pc);
+      layer(g, (k) => S.path[k] && S.terr[k], pats ? pats.path : "#b08c5c", 0.7, 0.04, 2, pc);
       g.restore();
     }
     R.prof = { all: performance.now() - T0, full };
@@ -345,6 +391,17 @@
   R.groundCanvas = () => gc;
   R.rebuildGround = () => { snap = null; buildGround(); };
 
+  // draw a big cached layer stretched over (dx, dy, dw, dh), but only the part of it that is on the screen
+  function blit(c, img, dx, dy, dw, dh) {
+    const x0 = Math.max(0, dx), y0 = Math.max(0, dy), x1 = Math.min(W, dx + dw), y1 = Math.min(H, dy + dh);
+    if (x1 <= x0 || y1 <= y0) return;
+    const kx = img.width / dw, ky = img.height / dh;
+    // whole source pixels, so that the picture does not shimmer while the view moves
+    const sx0 = Math.max(0, Math.floor((x0 - dx) * kx)), sy0 = Math.max(0, Math.floor((y0 - dy) * ky));
+    const sx1 = Math.min(img.width, Math.ceil((x1 - dx) * kx)), sy1 = Math.min(img.height, Math.ceil((y1 - dy) * ky));
+    c.drawImage(img, sx0, sy0, sx1 - sx0, sy1 - sy0, dx + sx0 / kx, dy + sy0 / ky, (sx1 - sx0) / kx, (sy1 - sy0) / ky);
+  }
+
   /* ---------- frame ---------- */
   R.draw = function (c, t, opt = {}) {
     const S = Sim.S, cam = R.cam, z = cam.z;
@@ -356,15 +413,15 @@
     c.imageSmoothingQuality = "high";
     // water with depth, moving highlights, waves rolling onto the beach
     if (R.waterImg) { c.save(); c.translate(ox, oy); c.transform(32 * z, 16 * z, -32 * z, 16 * z, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(R.waterImg, -R.waterPad, -R.waterPad); c.restore(); }
-    if (R.shallowGlow) { c.globalAlpha = 0.32; c.drawImage(R.shallowGlow, gx, oy, gw, gh); }
+    if (R.shallowGlow) { c.globalAlpha = 0.32; blit(c, R.shallowGlow, gx, oy, gw * R.shallowGlow.width / (gc.width * LO), gh * R.shallowGlow.height / (gc.height * LO)); }
     if (!shimmer) shimmer = shimmerPattern(c);
     for (const [sp, sc, a, ph] of [[9, 1, 0.13, 0], [-6, 1.6, 0.09, 2]]) {
       shimmer.setTransform(new DOMMatrix().translateSelf(((t * sp) % 512) * z + ox, ((t * sp * 0.35 + ph * 40) % 512) * z + oy).scaleSelf(z * sc, z * sc * 0.55));
       c.globalAlpha = a * (0.75 + 0.25 * Math.sin(t * 0.7 + ph)); c.fillStyle = shimmer; c.fillRect(0, 0, W, H);
     }
     const wave = t * 0.9, inA = Math.max(0, Math.sin(wave)), inB = Math.max(0, Math.sin(wave + 1.4));
-    if (R.foamB) { c.globalAlpha = 0.15 + 0.55 * inB; c.drawImage(R.foamB, gx, oy, gw, gh); }
-    if (R.foamA) { c.globalAlpha = 0.25 + 0.6 * inA; c.drawImage(R.foamA, gx, oy, gw, gh); }
+    if (R.foamB) { c.globalAlpha = 0.15 + 0.55 * inB; blit(c, R.foamB, gx, oy, gw * R.foamB.width / (gc.width * LO), gh * R.foamB.height / (gc.height * LO)); }
+    if (R.foamA) { c.globalAlpha = 0.25 + 0.6 * inA; blit(c, R.foamA, gx, oy, gw * R.foamA.width / (gc.width * LO), gh * R.foamA.height / (gc.height * LO)); }
     c.globalAlpha = 1;
     // sparkles on the water
     if (R.waterTiles && R.waterTiles.length) {
@@ -379,8 +436,8 @@
         c.beginPath(); c.moveTo(x - 5 * z, y); c.lineTo(x + 5 * z, y); c.stroke();
       }
     }
-    c.drawImage(gc, gx, oy, gw, gh);
-    if (R.wetSand) { c.globalAlpha = 0.14 + 0.3 * Math.max(0, Math.sin(wave - 0.7)); c.drawImage(R.wetSand, gx, oy, gw, gh); c.globalAlpha = 1; }
+    blit(c, gc, gx, oy, gw, gh);
+    if (R.wetSand) { c.globalAlpha = 0.14 + 0.3 * Math.max(0, Math.sin(wave - 0.7)); blit(c, R.wetSand, gx, oy, gw * R.wetSand.width / (gc.width * LO), gh * R.wetSand.height / (gc.height * LO)); c.globalAlpha = 1; }
     // litter on the paths
     if (S.litter) {
       const [a0] = R.toTile(0, 0), [, b0] = R.toTile(W, 0), [a1] = R.toTile(W, H), [, b1] = R.toTile(0, H);
