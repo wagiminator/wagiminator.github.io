@@ -23,7 +23,7 @@ const ZONE = { head: "head shot", heart: "heart shot", body: "body shot", leg: "
 
 class Game {
   constructor() {
-    this.opts = { time: 0.28, sens: 0.0022, vol: 0.8, music: 0.5, quality: 1, res: "auto", target: 50 };
+    this.opts = { time: 0.28, sens: 0.0022, vol: 0.8, music: 0.5, quality: 1, res: "auto", target: 50, full: false };
     try { Object.assign(this.opts, JSON.parse(localStorage.getItem("dth.opts") || "{}")); } catch (e) { /* no storage */ }
     // no multisampling on the low level: it costs much on weak graphics chips
     this.world = new World($("view"), this.opts.quality !== 0);
@@ -71,14 +71,31 @@ class Game {
     $("loadtxt").textContent = "";
     $("tprofile").textContent = p.stats.expeditions ? `${rank(p).name} · ${totalStars(p)} ★ · ${p.money.toLocaleString("en-US")} Cr` : "A new hunting licence is waiting for you";
     $("title").classList.add("ready");
+    // fullscreen from the title screen, before the lodge
+    const fb = $("fullBtn");
+    if (this.canFull()) { fb.classList.remove("hidden"); fb.onclick = () => this.toggleFull(); }
     $("startBtn").onclick = () => {
       this.ensureAudio();
+      if (this.opts.full) this.setFull(true);      // taken up again from the last time
       $("title").classList.add("gone");
       this.enterLodge(true);
       if (!this.panelOpen) this.lock();
     };
   }
 
+  // fullscreen: the whole page with HUD and menus; the choice is remembered and taken up again with the next start
+  canFull() { const d = document; return !!(d.fullscreenEnabled || d.webkitFullscreenEnabled); }
+  isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  setFull(on) {
+    const d = document, el = d.documentElement;
+    try {
+      let p = null;
+      if (on && !this.isFull()) p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : el.webkitRequestFullscreen && el.webkitRequestFullscreen();
+      else if (!on && this.isFull()) p = d.exitFullscreen ? d.exitFullscreen() : d.webkitExitFullscreen && d.webkitExitFullscreen();
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) { /* not allowed here */ }
+  }
+  toggleFull() { const on = !this.isFull(); this.opts.full = on; this.saveOpts(); this.setFull(on); }
   saveOpts() { try { localStorage.setItem("dth.opts", JSON.stringify(this.opts)); } catch (e) { /* no storage */ } }
   setProfile(p) { this.profile = p; saveProfile(p); this.plan = null; this.refreshLodge(); }
 
@@ -348,6 +365,7 @@ class Game {
     const c = $("view");
     addEventListener("keydown", (e) => {
       this.keys.add(e.code);
+      if (e.code === "Enter" && e.altKey) { e.preventDefault(); if (this.canFull()) this.toggleFull(); return; }
       if (this.state === "hunt" && !this.panelOpen) {
         const P = this.player, X = this.exp;
         if (e.code === "KeyR") P.reload();
@@ -372,6 +390,9 @@ class Game {
     });
     addEventListener("keyup", (e) => { this.keys.delete(e.code); if (e.code === "KeyE") this.sampling = null; });
     addEventListener("blur", () => this.keys.clear());
+    // the buttons show whether the page is in fullscreen (it can also be left with Esc or the browser)
+    const onFull = () => { const on = this.isFull(); for (const id of ["fullBtn", "mFull"]) { const b = $(id); if (b) b.classList.toggle("on", on); } };
+    document.addEventListener("fullscreenchange", onFull); document.addEventListener("webkitfullscreenchange", onFull);
     document.addEventListener("pointerlockchange", () => {
       if (document.pointerLockElement) return;
       if (this.state === "hunt" && !this.panelOpen) this.pause();
