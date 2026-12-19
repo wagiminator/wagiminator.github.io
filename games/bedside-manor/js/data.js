@@ -11,8 +11,9 @@
      wall: true = wants to stand with its back against a wall */
   D.OBJ = {
     // corridor
-    reception:   { name: "Reception Desk", spr: "reception", fw: 3, fh: 1, cost: 1000, corridor: true, wall: false,
-                   use: { s: [[1, -0.8], "stand"], p: [[1, 1], "stand"] }, staffDraw: 0.55, info: "Patients register here. Needs a receptionist." },
+    // the counter is drawn facing the viewer, so it stands on a 2 x 2 square: receptionist at the back corner, patients at the front corner
+    reception:   { name: "Reception Desk", spr: "reception", fw: 2, fh: 2, cost: 1000, corridor: true, wall: false,
+                   use: { s: [[-1, -1], "stand"], p: [[2, 2], "stand"] }, staffDraw: [1.05, 1.05], info: "Patients register here. Needs a receptionist." },
     bench:       { name: "Bench", spr: "bench", fw: 2, fh: 1, cost: 80, corridor: true, inRooms: true, seats: [[0.17, 0.5], [0.5, 0.5], [0.83, 0.5]], seatPx: [[-58, -56], [-30, -46], [-3, -35]], info: "Waiting patients sit here." },
     drinks:      { name: "Drinks Machine", spr: "drinks", fw: 1, fh: 1, cost: 300, corridor: true, use: { p: [[0, 1], "stand"] }, price: 20, info: "Thirsty patients buy a can – $20 a drink." },
     cooler:      { name: "Water Cooler", spr: "cooler", fw: 1, fh: 1, cost: 150, corridor: true, inRooms: true, use: { p: [[0, 1], "stand"] }, info: "Free water for thirsty patients." },
