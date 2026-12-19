@@ -718,11 +718,11 @@ See `games/helix-diver/README.md`.
 
 ### Bedside Manor
 
-Isometric hospital management game in the spirit of Theme Hospital: a crumbling country manor in Little Mumbling becomes a hospital for the strangely ailing. Painted comic look, every doctor, nurse and patient walks, sits and works on screen, with announcements over the tannoy.
+Isometric hospital management game in the spirit of Theme Hospital: three hospitals, each bigger and harder than the last, are turned into homes for the strangely ailing. Painted comic look; every doctor, nurse, receptionist and handyman visibly works, patients walk, sit and queue, with announcements over the tannoy.
 
-- Draw rooms, place their equipment yourself – desk, couch, scanner, cubicles – and decorate with plants, benches and drinks machines; GP's office, examination room, Brain-o-Scope, pharmacy, psychiatry, Sunlamp Studio, Snoot Shrinker, toilets and staff room.
-- Hire doctors, nurses, receptionists and handymen; they tire, rest in the staff room and work faster with skill. Patients queue, get thirsty, need the toilet and give up when kept waiting too long.
-- Eight odd ailments that arrive one after another, from Polka Pox and Echo Ears to Personal Raincloud, Bulb Nose and Disco Fever; one level with goals for cures, reputation and money.
+- Draw rooms and place their equipment yourself – desk, couch, scanner, cubicles – and decorate with plants, benches, radiators and drinks machines; GP's office, examination room, Brain-o-Scope, pharmacy, psychiatry, Sunlamp Studio, Snoot Shrinker, toilets, staff room and a Research Lab that invents locked rooms and better treatments.
+- Hire doctors, nurses, receptionists and handymen in several looks; they tire, lose morale, ask for pay rises, go on courses and rise from junior doctor to consultant. Bank loans, prices, a guessing and break policy.
+- Faxes bring emergencies, visiting dignitaries, epidemics to declare or cover up and earthquakes; twelve odd ailments from Polka Pox to Honking Hooter; three difficulty levels.
 
 See `games/bedside-manor/README.md`.
 

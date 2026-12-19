@@ -82,7 +82,7 @@
 
   /* ---------- the public address: recorded announcements through the hospital loudspeaker ---------- */
   // plain audio elements, so it also works when index.html is opened straight from the disk
-  const clips = {}, PA_KEYS = ["welcome", "needGP", "needRecep", "needRoom", "breakdown", "queue", "cured", "litter", "vip", "month"];
+  const clips = {}, PA_KEYS = ["welcome", "needGP", "needRecep", "needRoom", "breakdown", "queue", "cured", "litter", "vip", "month", "emergency", "epidemic", "quake", "raise"];
   let paPlaying = null;
   A.paClip = function (key) {
     if (!PA_KEYS.includes(key)) return false;

@@ -291,6 +291,8 @@
     return true;
   };
   Sim.buildRoom = function (type, i0, j0, w, h, door, manual) {
+    if (!Sim.roomOffered(type)) return { ok: false, why: "Not available at this hospital" };
+    if (Sim.roomLocked(type)) return { ok: false, why: "Has to be researched first" };
     const c = Sim.checkRoom(type, i0, j0, w, h);
     if (!c.ok) return c;
     if (!Sim.doorOk({ i0, j0, w, h }, door.side, door.i, door.j)) return { ok: false, why: "The door must open onto the corridor" };
@@ -450,7 +452,7 @@
   };
   Sim.hire = function (c) {
     const p = { id: S.nextId++, kind: "staff", role: c.role, name: c.name, skill: c.skill, psych: c.psych, wage: c.wage, spr: c.spr,
-      x: S.spawn.i + 0.5, y: S.spawn.j + 0.5, dir: 0, flip: false, path: null, state: "idle", job: 0, fatigue: 0, t: 0, walk: 0, speed: D.STAFF[c.role].speed, hired: S.day };
+      x: S.spawn.i + 0.5, y: S.spawn.j + 0.5, dir: 0, flip: false, path: null, state: "idle", job: 0, fatigue: 0, t: 0, walk: 0, speed: D.STAFF[c.role].speed, hired: S.day, morale: 0.8 };
     S.people.push(p);
     const list = S.cands[c.role]; const k = list.indexOf(c); if (k >= 0) list.splice(k, 1);
     return p;
@@ -463,8 +465,8 @@
   // ailments that have turned up so far
   function knownDiseases() { const L = D.LEVELS[S.level]; return L.diseases.filter((k) => !L.unlock || (L.unlock[k] || 0) <= S.day); }
   Sim.knownDiseases = knownDiseases;
-  function spawnPatient() {
-    const dk = U.pick(knownDiseases());
+  function spawnPatient(force) {
+    const dk = force || U.pick(knownDiseases());
     const spr = U.pick(D.PATIENT_SPRITES);
     const p = { id: S.nextId++, kind: "patient", name: rname(spr), spr, disease: dk,
       x: S.spawn.i + 0.5, y: S.spawn.j + 0.2 + Math.random() * 0.6, dir: 0, flip: false, path: null,
@@ -557,6 +559,16 @@
   }
   function face(p, x, y) { setDir(p, x - p.x, y - p.y); }
 
+  /* ---------- level, difficulty, prices ---------- */
+  const LV = () => D.LEVELS[S.level];
+  const DF = () => D.DIFF[S.diff] || D.DIFF.normal;
+  Sim.level = LV; Sim.diffSet = DF;
+  // can this kind of room be built at all here, and is it still waiting for research?
+  Sim.roomLocked = (type) => (LV().locked || []).includes(type) && !S.research.done[type];
+  Sim.roomOffered = (type) => (LV().rooms || D.ROOM_ORDER).includes(type);
+  const fee = (v) => Math.round(v * S.charge);
+  Sim.fee = fee;
+
   /* ---------- queues and waiting ---------- */
   function roomsOf(type) { return S.rooms.filter((r) => r.type === type && !r.building); }
   Sim.roomsOf = roomsOf;
@@ -569,7 +581,7 @@
     const s = r.staff && S.people.find((q) => q.id === r.staff);
     return !!(s && s.state === "duty");
   }
-  function joinQueue(p, type) {
+  function joinQueue(p, type, front) {
     const rs = roomsOf(type);
     if (!rs.length) return false;
     // the shortest queue, rooms with staff first
@@ -579,9 +591,22 @@
       const sc = r.queue.length * 3 + staffed + dist(p, r.door.i, r.door.j) * 0.05;
       if (sc < bs) { bs = sc; best = r; }
     }
-    best.queue.push(p.id); p.queueRoom = best.id; p.state = "queue"; dropWait(p); p.seat = null;
+    // emergencies and patients the player moved up go to the front (behind others who were moved up)
+    if (front || p.emergency) { let k = 0; while (k < best.queue.length) { const q = S.people.find((x) => x.id === best.queue[k]); if (!q || !(q.emergency || q.urgent)) break; k++; } best.queue.splice(k, 0, p.id); }
+    else best.queue.push(p.id);
+    p.queueRoom = best.id; p.state = "queue"; dropWait(p); p.seat = null;
     return true;
   }
+  // the player moves a waiting patient to the front of the queue
+  Sim.treatFirst = function (p) {
+    const r = p.queueRoom && roomById(p.queueRoom);
+    if (!r || p.state !== "queue" || p.called) return false;
+    const k = r.queue.indexOf(p.id); if (k < 0) return false;
+    r.queue.splice(k, 1); p.urgent = true;
+    let n = 0; while (n < r.queue.length) { const q = S.people.find((x) => x.id === r.queue[n]); if (!q || !(q.emergency || q.urgent)) break; n++; }
+    r.queue.splice(n, 0, p.id); dropWait(p);
+    return true;
+  };
   function leaveQueue(p) {
     if (!p.queueRoom) return;
     const r = roomById(p.queueRoom);
@@ -630,6 +655,7 @@
 
   /* ---------- patients ---------- */
   function sendHome(p, why, angry) {
+    if (p.kind === "patient") { const w = (S.stats.why = S.stats.why || {}); w[why] = (w[why] || 0) + 1; }
     leaveQueue(p); freeSeat(p);
     const rk = S.regQueue.indexOf(p.id); if (rk >= 0) S.regQueue.splice(rk, 1);
     // a room that had called this patient is free again
@@ -653,7 +679,11 @@
     const diags = ["scope", "exam"].filter((t) => hasRoom(t) && !p.seen[t]);
     if (diags.length && joinQueue(p, diags[0])) return;
     if (p.gpVisits < 3 && joinQueue(p, "gp")) return;
-    // no more ideas: try the cure with what is known
+    // no more ideas: guess the cure if the doctors are sure enough (the hospital policy), otherwise send the patient home
+    if (p.cert < S.policy.guess && !p.emergency) {
+      S.stats.left++; repAdd(-3); news(`${p.name} could not be diagnosed and was sent home.`, "bad");
+      sendHome(p, "not diagnosed", true); return;
+    }
     p.known = true;
     if (joinQueue(p, dd.cure)) return;
     p.state = "needRoom"; p.need = dd.cure; p.needSince = S.day;
@@ -667,21 +697,24 @@
     const st = r.staff ? S.people.find((q) => q.id === r.staff) : null, skill = st ? st.skill : 3;
     if (def.kind === "gp") {
       p.gpVisits++;
-      p.cert = Math.min(1, p.cert + (0.45 + skill * 0.05) * (1 - dd.diff * 0.4) * (1 + 0.08 * perk(r, "smart")) / p.gpVisits ** 0.4);
-      earn(80, "treatment"); fxText(p.x, p.y, "+$80", "#9fe08a");
+      p.cert = Math.min(1, p.cert + (0.45 + skill * 0.05) * (1 - dd.diff * 0.4) * (1 + 0.08 * perk(r, "smart") + S.research.diag) / p.gpVisits ** 0.4);
+      payFee(p, fee(80));
       p.seen.gp = true;
     } else if (def.kind === "diag") {
-      p.cert = Math.min(1, p.cert + def.diag * (0.75 + skill * 0.08) * (1 - dd.diff * 0.3) * (1 + 0.08 * perk(r, "smart")));
-      const fee = r.type === "scope" ? 300 : 120; earn(fee, "treatment"); fxText(p.x, p.y, "+$" + fee, "#9fe08a");
+      p.cert = Math.min(1, p.cert + def.diag * (0.75 + skill * 0.08) * (1 - dd.diff * 0.3) * (1 + 0.08 * perk(r, "smart") + S.research.diag));
+      payFee(p, fee(r.type === "scope" ? 300 : 120));
       p.seen[r.type] = true;
       if (def.machine) wearOut(r);
     } else if (def.kind === "cure") {
       if (def.machine) wearOut(r);
       if (dd.cure !== r.type) { failCure(p, "the wrong treatment"); return; }
-      const chance = 0.5 + 0.38 * p.cert + skill * 0.035 + 0.03 * perk(r, "clean");
+      const chance = 0.5 + 0.38 * p.cert + skill * 0.035 + 0.03 * perk(r, "clean") + S.research.cure;
       if (Math.random() < chance) {
-        earn(dd.fee, "treatment"); fxText(p.x, p.y, "+$" + U.fmt(dd.fee), "#ffe070");
-        S.stats.cured++; S.month.cured++; repAdd(6 + Math.round(p.happy * 4));
+        const f = fee(dd.fee); earn(f, "treatment"); fxText(p.x, p.y, "+$" + U.fmt(f), "#ffe070");
+        // high prices make people grumble about the bill, low ones make them sing the hospital's praises
+        S.stats.cured++; S.month.cured++; repAdd((6 + p.happy * 4) * U.clamp(1.6 - 0.6 * S.charge, 0.3, 1.4) * DF().rep);
+        if (p.emergency && S.emerg) S.emerg.cured++;
+        if (p.infected) { p.infected = false; if (S.epi) S.epi.cured++; }
         p.cured = true; if (Sim.onCure) Sim.onCure(p, r);
         sendHome(p, "cured", false);
         if (S.stats.cured % 10 === 0) pa("cured");
@@ -694,6 +727,10 @@
     p.room = 0;
     if (p.queueBack) { const qb = p.queueBack; p.queueBack = null; const r2 = roomById(qb); if (r2) { r2.queue.splice(Math.min(r2.queue.length, 1), 0, p.id); p.queueRoom = r2.id; p.state = "queue"; dropWait(p); return; } }
     nextStep(p);
+  }
+  function payFee(p, v) {
+    earn(v, "treatment"); fxText(p.x, p.y, "+$" + U.fmt(v), "#9fe08a");
+    if (S.charge > 1.2) p.happy = Math.max(0, p.happy - (S.charge - 1.2) * 0.12);
   }
   function failCure(p, why) {
     S.stats.failed++; repAdd(-10);
@@ -721,12 +758,20 @@
         mood -= p.sitting ? 0.008 : 0.03;
         // nobody waits for ever: after a while (a bit longer with a seat) one gives up
         p.waitDays = (p.waitDays || 0) + days * (p.sitting ? 0.8 : 1);
-        if (!p.patience) p.patience = 9 + Math.random() * 5;
+        if (!p.patience) p.patience = (9 + Math.random() * 5) * DF().patience * (p.emergency ? 3 : 1);
         if (p.waitDays > p.patience && !p.called) { S.stats.left++; repAdd(-5); news(`${p.name} was tired of waiting and went home.`, "bad"); sendHome(p, "fed up", true); return; }
         mood -= p.thirst > 0.8 ? 0.03 : 0; mood -= p.bladder > 0.9 ? 0.05 : 0;
       } else if (p.state === "inRoom") p.waitDays = 0;
       if (p.state === "inRoom") mood += 0.02 * perk(roomById(p.room), "cosy");
       mood += S.near(p, "plant") * 0.012 + S.near(p, "magazines") * 0.02 + S.near(p, "radiator") * 0.008 - S.litterNear(p) * 0.02;
+      // winter: a radiator nearby keeps people happy, a cold corridor does not
+      if (winter()) mood += S.near(p, "radiator") ? 0.01 : -0.012;
+      // very unhappy or very ill people are sick on the floor now and then
+      if ((p.happy < 0.25 || p.health < 0.3) && p.state !== "inRoom" && Math.random() < days * 0.12 && S.inside[idx(Math.floor(p.x), Math.floor(p.y))] && !S.room[idx(Math.floor(p.x), Math.floor(p.y))]) {
+        S.litter.push({ i: p.x + U.rand(-0.2, 0.2), j: p.y + 0.3, id: S.nextId++, rot: Math.random() * 6, kind: "sick" });
+        for (const q of S.people) if (q !== p && q.kind === "patient" && Math.abs(q.x - p.x) + Math.abs(q.y - p.y) < 3) q.happy = Math.max(0, q.happy - 0.05);
+        if (Sim.onSick) Sim.onSick(p);
+      }
       p.happy = U.clamp(p.happy + mood * days, 0, 1);
       if (p.happy <= 0.08 && p.state !== "toReception") { S.stats.left++; repAdd(-6); news(`${p.name} got fed up with waiting and went home.`, "bad"); sendHome(p, "fed up", true); return; }
       if (p.health <= 0) { S.stats.collapsed++; repAdd(-12); news(`${p.name} collapsed and was rushed to St. Elsewhere.`, "bad"); if (Sim.onCollapse) Sim.onCollapse(p); sendHome(p, "collapsed", true); p.carried = true; return; }
@@ -921,7 +966,17 @@
     }
     // tired: off to the staff room (not in the middle of a treatment)
     const busy = p.job && (() => { const r = roomById(p.job); return r && r.patient && S.people.some((q) => q.id === r.patient && q.state === "inRoom"); })();
-    if (p.state !== "rest" && p.fatigue > 0.72 && hasRoom("staff") && !busy && !p.task) {
+    if (p.state === "course") {
+      // off on a course: walk out, stay away, come back cleverer
+      if (!p.away) { if (!p.path) goTo(p, S.exit.i + 0.5, S.exit.j + 0.5); if (stepWalk(p, dt) || (Math.floor(p.x) === S.exit.i && Math.floor(p.y) === S.exit.j)) { p.away = true; p.path = null; } return; }
+      if (S.day >= p.courseUntil) {
+        p.away = false; p.state = "idle"; p.x = S.spawn.i + 0.5; p.y = S.spawn.j + 0.5; p.fatigue = 0; p.morale = Math.min(1, (p.morale || 0.7) + 0.2);
+        if (p.course === "psych") { p.psych = true; news(`${p.name} is back from the course – a fully trained psychiatrist now.`, "good"); }
+        else { p.skill = Math.min(5, p.skill + 1); p.wage = Math.round(p.wage * 1.12 / 10) * 10; news(`${p.name} is back from the course – now ${Sim.rank(p)}, skill ${p.skill} of 5.`, "good"); }
+      }
+      return;
+    }
+    if (p.state !== "rest" && p.fatigue > 1 - S.policy.rest && hasRoom("staff") && !busy && !p.task) {
       unassign(p); p.state = "rest"; p.restAt = null;
     }
     if (p.state === "rest") {
@@ -965,6 +1020,7 @@
         else p.pose = null;
       } else {
         p.fatigue = Math.min(1, p.fatigue + dt * (hasRoom("staff") ? 0.0035 : 0.0018));
+        if (r && r.type === "research") research(p, r, dt);
         if (Math.abs(p.x - sp.x) + Math.abs(p.y - sp.y) > 0.05) { p.state = "toJob"; p.path = null; }
       }
       return;
@@ -1014,9 +1070,9 @@
   }
   // every second: free staff take free jobs
   function assignJobs() {
-    const free = (role, psych) => S.people.filter((q) => q.kind === "staff" && q.role === role && !q.job && q.state !== "rest" && q.state !== "leave" && (!psych || q.psych) && q.fatigue < 0.72);
-    const order = ["gp", "pharmacy", "psych", "sunlamp", "shrinker", "scope", "exam"];
-    const rooms = S.rooms.filter((r) => ROOMS[r.type].staff && !r.staff && !r.building).sort((a, b) => b.queue.length - a.queue.length || order.indexOf(a.type) - order.indexOf(b.type));
+    const free = (role, psych) => S.people.filter((q) => q.kind === "staff" && q.role === role && !q.job && q.state !== "rest" && q.state !== "leave" && q.state !== "course" && (!psych || q.psych) && q.fatigue < 1 - S.policy.rest);
+    const order = ["gp", "pharmacy", "psych", "sunlamp", "shrinker", "scope", "exam", "research"];
+    const rooms = S.rooms.filter((r) => ROOMS[r.type].staff && !r.staff && !r.building).sort((a, b) => (a.type === "research") - (b.type === "research") || b.queue.length - a.queue.length || order.indexOf(a.type) - order.indexOf(b.type));
     for (const r of rooms) {
       const def = ROOMS[r.type];
       let cands = free(def.staff, def.psych);
@@ -1100,16 +1156,241 @@
     else stepWalk(p, dt);
   }
 
+  /* ---------- running the hospital: bank, prices, policy, courses ---------- */
+  function defaults(S) {
+    S.charge = S.charge || 1;
+    S.policy = S.policy || { guess: 0.6, rest: 0.28 };
+    S.research = S.research || { pts: 0, done: {}, cure: 0, diag: 0, steps: 0 };
+    S.loan = S.loan || 0;
+    S.fax = S.fax || [];
+    S.next = S.next || {};
+    S.diff = S.diff || "normal";
+    for (const p of S.people || []) if (p.kind === "staff" && p.morale === undefined) p.morale = 0.75;
+  }
+  Sim.rank = (p) => p.role !== "doctor" ? D.STAFF[p.role].name : p.skill >= 5 ? "Consultant" : p.skill >= 3 ? "Doctor" : "Junior Doctor";
+  Sim.borrow = function (v) { const room = LV().loanMax - S.loan; v = Math.min(v, room); if (v <= 0) return 0; S.loan += v; earn(v, "loan"); return v; };
+  Sim.repay = function (v) { v = Math.min(v, S.loan, Math.max(0, S.money)); if (v <= 0) return 0; S.loan -= v; pay(v, "repay"); return v; };
+  Sim.courseCost = (p, kind) => kind === "psych" ? 2500 : 600 * p.skill;
+  Sim.canCourse = (p, kind) => (p.role === "doctor" || p.role === "nurse") && p.state !== "course" && !p.fired &&
+    (kind === "psych" ? p.role === "doctor" && !p.psych && p.skill >= 3 : p.skill < 5);
+  Sim.sendCourse = function (p, kind) {
+    if (!Sim.canCourse(p, kind)) return false;
+    pay(Sim.courseCost(p, kind), "training");
+    unassign(p); p.state = "course"; p.course = kind; p.courseUntil = S.day + (kind === "psych" ? 12 : 8); p.path = null; p.pose = null; p.restAt = null;
+    return true;
+  };
+
+  /* ---------- research: rooms first, then better cures and diagnosis ---------- */
+  function researchGoal() {
+    const lock = (LV().locked || []).find((t) => !S.research.done[t]);
+    if (lock) return { kind: "room", type: lock, need: D.RESEARCH[lock] || 20 };
+    if (S.research.steps < 10) return { kind: S.research.steps % 2 ? "diag" : "cure", need: D.IMPROVE };
+    return null;
+  }
+  Sim.researchGoal = researchGoal;
+  function research(p, r, dt) {
+    const g = researchGoal(); if (!g) return;
+    S.research.pts += (dt / DAY) * (0.5 + p.skill * 0.22) * (1 + 0.1 * perk(r, "smart")) * (1 - 0.3 * p.fatigue);
+    if (S.research.pts < g.need) return;
+    S.research.pts = 0;
+    if (g.kind === "room") { S.research.done[g.type] = true; news(`Research: the ${ROOMS[g.type].name} can be built now!`, "good"); if (Sim.onResearch) Sim.onResearch(g); }
+    else { S.research.steps++; S.research[g.kind] = Math.round((S.research[g.kind] + 0.04) * 100) / 100; news(g.kind === "cure" ? "Research: all treatments work a little better." : "Research: diagnosis is a little quicker now.", "good"); }
+  }
+
+  /* ---------- staff morale and pay rises ---------- */
+  function fairWage(p) { const d = D.STAFF[p.role]; return d.wage[0] + (d.wage[1] - d.wage[0]) * ((p.skill - 1) / 4) + (p.psych ? 250 : 0); }
+  function morale() {
+    const rest = hasRoom("staff");
+    for (const p of S.people) {
+      if (p.kind !== "staff" || p.state === "leave" || p.state === "course") continue;
+      let m = 0.012;
+      if (p.fatigue > 0.85) m -= 0.05;
+      if (!rest) m -= 0.012;
+      if (p.wage < fairWage(p) * 0.95) m -= 0.01;
+      if (p.wage > fairWage(p) * 1.1) m += 0.01;
+      p.morale = U.clamp((p.morale === undefined ? 0.75 : p.morale) + m, 0, 1);
+      // fed up for too long: hands in the notice
+      if (p.morale <= 0.02 && Math.random() < 0.15) { news(`${p.name} has had enough and quits.`, "bad"); Sim.fire(p); }
+    }
+  }
+  function demands() {
+    const p = S.people.find((q) => q.kind === "staff" && q.state !== "leave" && q.state !== "course" && q.morale < 0.4 && !(q.asked > S.day - 60));
+    if (!p) return;
+    p.asked = S.day;
+    const ask = Math.round(Math.max(60, p.wage * U.rand(0.1, 0.2)) / 10) * 10;
+    fax({ kind: "raise", id: p.id, ask, title: "A WORD ABOUT MONEY", text: `${p.name} (${Sim.rank(p)}) is unhappy and asks for $${U.fmt(ask)} more a month. Refuse, and ${D.FEMALE[p.spr] ? "she" : "he"} may well leave.`, yes: `Pay $${U.fmt(ask)} more`, no: "Refuse" });
+    pa("raise");
+  }
+
+  /* ---------- the fax: news that needs an answer ---------- */
+  function fax(f) { S.fax.push(f); if (Sim.onFax) Sim.onFax(f); }
+  Sim.answerFax = function (yes) {
+    const f = S.fax.shift(); if (!f) return;
+    if (f.kind === "raise") {
+      const p = S.people.find((q) => q.id === f.id); if (!p) return;
+      if (yes) { p.wage += f.ask; p.morale = Math.min(1, p.morale + 0.45); }
+      else { p.morale = Math.max(0, p.morale - 0.1); if (Math.random() < 0.5) { news(`${p.name} did not get the rise and walked out.`, "bad"); Sim.fire(p); } }
+    } else if (f.kind === "emergency") { if (yes) startEmergency(f); }
+    else if (f.kind === "epidemic") {
+      if (yes) { const n = infected().length; pay(f.fine, "fines"); repAdd(-25); news(`Epidemic declared: fine of $${U.fmt(f.fine)} paid. The infected patients are treated in peace.`, "bad"); S.epi.declared = true; S.epi.until = S.day + 9999; void n; }
+      else news(`Cover-up! Cure every ${DIS[S.epi.dis].name} case before the inspector comes.`, "need");
+    }
+  };
+
+  /* ---------- events: emergencies, visitors, epidemics, earthquakes ---------- */
+  function due(kind, first) {
+    const every = LV().events[kind]; if (!every) return false;
+    if (S.next[kind] === undefined) S.next[kind] = first + every * U.rand(0.6, 1.1);
+    if (S.day < S.next[kind]) return false;
+    S.next[kind] = S.day + every * U.rand(0.8, 1.25);
+    return true;
+  }
+  function events(d) {
+    if (S.emerg && S.day > S.emerg.until) endEmergency();
+    if (S.epi && !S.epi.declared && S.day > S.epi.until) inspector();
+    if (S.epi && infected().length === 0 && (S.epi.declared || S.epi.cured > 0)) { if (!S.epi.declared) { earn(2000, "bonus"); repAdd(10); news("The epidemic is over before anyone found out. Well done – $2,000 from a grateful council.", "good"); } else news("The epidemic is over.", "good"); S.epi = null; }
+    const running = S.rooms.some((r) => !r.building && r.type === "gp") && S.objs.some((o) => o.type === "reception");
+    if (!running) return;
+    if (!S.emerg && due("emergency", 40)) offerEmergency();
+    if (!S.vip && due("vip", 60)) startVip();
+    if (!S.epi && due("epidemic", 70)) startEpidemic();
+    if (due("quake", 90)) quake();
+  }
+  // emergencies: a group of patients with one known ailment, a time limit and a bonus
+  function offerEmergency() {
+    const ks = knownDiseases(), ok = ks.filter((k) => hasRoom(DIS[k].cure));
+    const dk = U.pick(ok.length ? ok : ks); if (!dk) return;
+    const n = U.randi(3, 4 + Math.min(4, Math.floor(S.day / 90))), days = 7 + n, bonus = Math.round(DIS[dk].fee * n * 0.9 / 100) * 100;
+    fax({ kind: "emergency", dis: dk, n, days, bonus, title: "EMERGENCY!", text: `A coach of ${n} day-trippers has come down with ${DIS[dk].name}. Can Bedside Manor take them? Cure them all within ${days} days and the county pays a bonus of $${U.fmt(bonus)}.` + (hasRoom(DIS[dk].cure) ? "" : ` You will need a ${ROOMS[DIS[dk].cure].name}!`), yes: "Bring them in", no: "Turn them away" });
+    pa("emergency");
+  }
+  function startEmergency(f) {
+    S.emerg = { dis: f.dis, n: f.n, cured: 0, until: S.day + f.days, bonus: f.bonus };
+    for (let k = 0; k < f.n; k++) {
+      spawnPatient(f.dis);
+      const p = S.people[S.people.length - 1];
+      p.emergency = true; p.cert = 1; p.known = true; p.x = S.ent.i + 0.5 + U.rand(-0.4, 0.4); p.y = S.bld.j1 + 0.6 + k * 0.3;
+      if (!joinQueue(p, DIS[f.dis].cure, true)) { p.state = "needRoom"; p.need = DIS[f.dis].cure; p.needSince = S.day; }
+    }
+    news(`The emergency patients are here: ${f.n} cases of ${DIS[f.dis].name}.`, "need");
+  }
+  function endEmergency() {
+    const e = S.emerg; S.emerg = null;
+    const left = S.people.filter((p) => p.emergency && p.state !== "home");
+    for (const p of left) { p.emergency = false; S.stats.left++; sendHome(p, "taken elsewhere", true); }
+    if (e.cured >= e.n) { earn(e.bonus, "bonus"); repAdd(20); news(`Emergency handled: all ${e.n} patients cured! Bonus $${U.fmt(e.bonus)}.`, "good"); }
+    else { repAdd(-6 * (e.n - e.cured)); news(`Emergency over: only ${e.cured} of ${e.n} patients were cured in time.`, "bad"); }
+  }
+  // a very important visitor walks round and gives the hospital marks
+  function startVip() {
+    const name = U.pick(D.VIPS);
+    const p = { id: S.nextId++, kind: "vip", name, spr: U.pick(["pat9", "pat6", "pat2"]), x: S.spawn.i + 0.5, y: S.spawn.j + 0.5, dir: 0, flip: false, path: null,
+      state: "visit", stops: [], t: 0, walk: 0, speed: 1.5, seen: { litter: 0, broken: 0, wilted: 0, queue: 0, mood: 0, rooms: 0, looks: 0 } };
+    const rs = S.rooms.filter((r) => !r.building);
+    for (const r of U.shuffle ? U.shuffle(rs.slice()) : rs.slice().sort(() => Math.random() - 0.5)) { if (p.stops.length >= 7) break; const f = doorFront(r); p.stops.push({ i: f.i, j: f.j, r: r.id }); }
+    p.stops.push({ i: S.ent.i, j: S.ent.j - 2 });
+    S.people.push(p); S.vip = { id: p.id, name };
+    news(`${name} has come to look round the hospital. Make a good impression!`, "need"); pa("vip");
+  }
+  function vipUpdate(p, dt) {
+    if (p.state === "home") {
+      if (!p.path) goTo(p, S.exit.i + 0.5, S.exit.j + 0.5);
+      if (stepWalk(p, dt) || (Math.floor(p.x) === S.exit.i && Math.floor(p.y) === S.exit.j)) p.gone = true;
+      return;
+    }
+    if (!p.path && !p.looking) {
+      const st = p.stops.shift();
+      if (!st) { vipVerdict(p); p.state = "home"; return; }
+      goTo(p, st.i + 0.5, st.j + 0.5); p.at = st;
+    }
+    if (p.looking) {
+      p.t += dt; if (p.t < 2.2) return;
+      p.looking = false; const v = p.seen;
+      v.litter += S.litter.filter((l) => Math.abs(l.i - p.x) < 5 && Math.abs(l.j - p.y) < 5).length;
+      v.mood += S.people.filter((q) => q.kind === "patient" && Math.abs(q.x - p.x) < 6 && Math.abs(q.y - p.y) < 6 && q.state !== "home").reduce((a, q) => a + (q.happy - 0.5), 0);
+      if (p.at && p.at.r) { const r = roomById(p.at.r); if (r) { v.rooms++; v.queue += Math.max(0, r.queue.length - 4); const m = mainObj(r); if (m && m.broken) v.broken++; v.looks += Math.min(2, Sim.roomObjs(r).length - ROOMS[r.type].need.length); } }
+      return;
+    }
+    if (stepWalk(p, dt)) { p.path = null; p.looking = true; p.t = 0; }
+  }
+  function vipVerdict(p) {
+    const v = p.seen, plants = S.objs.filter((o) => o.type === "plant");
+    const wilted = plants.filter((o) => o.water < 0.3).length;
+    let sc = 52 + v.rooms * 2 + v.looks * 2 + v.mood * 4 - v.litter * 3 - v.broken * 10 - v.queue * 2 - wilted * 4 + Math.min(8, plants.length) + Math.min(6, S.objs.filter((o) => o.type === "bench").length);
+    sc = Math.round(U.clamp(sc, 0, 100));
+    const name = p.name; S.vip = null;
+    let text;
+    if (sc >= 72) { const b = Math.round(sc * 60 / 100) * 100; earn(b, "bonus"); repAdd(25); text = `${name} was delighted: ${sc} out of 100. "Spotless, cheerful and remarkably odd." A donation of $${U.fmt(b)} arrives.`; }
+    else if (sc >= 48) { repAdd(6); text = `${name} gave the hospital ${sc} out of 100. "Perfectly adequate." No money, but no harm done.`; }
+    else { repAdd(-25); text = `${name} was not impressed: ${sc} out of 100. "Litter, queues and broken machines!" The local paper loves it.`; }
+    fax({ kind: "info", title: "THE VISITOR'S VERDICT", text, yes: "OK" });
+  }
+  // epidemics: a catching ailment spreads among the waiting patients; declare it or hide it from the inspector
+  const infected = () => S.people.filter((p) => p.kind === "patient" && p.infected && p.state !== "home");
+  Sim.infected = infected;
+  function startEpidemic() {
+    const ks = D.CATCHING.filter((k) => knownDiseases().includes(k));
+    const pats = S.people.filter((p) => p.kind === "patient" && p.state !== "home" && !p.emergency && ks.includes(p.disease));
+    if (!pats.length) return;
+    const dk = U.pick(pats).disease, first = pats.filter((p) => p.disease === dk).slice(0, 3);
+    for (const p of first) p.infected = true;
+    S.epi = { dis: dk, until: S.day + 12, cured: 0, fine: 0, declared: false };
+    const fine = 1500 + 600 * first.length; S.epi.fine = fine;
+    fax({ kind: "epidemic", fine, title: "EPIDEMIC!", text: `${DIS[dk].name} is spreading among your patients! The health inspector comes in 12 days. Declare it now and pay a fine of $${U.fmt(fine)} – or cover it up: cure every infected patient before the inspector arrives (use "Treat first").`, yes: "Declare it", no: "Cover it up" });
+    pa("epidemic");
+  }
+  function spread(dt) {
+    if (Math.random() > dt * 0.25) return;
+    const inf = infected();
+    for (const p of inf) {
+      if (p.state === "inRoom") continue;
+      for (const q of S.people) {
+        if (q.kind !== "patient" || q.infected || q.emergency || q.state === "home" || q.state === "inRoom" || q.cured) continue;
+        if (Math.abs(q.x - p.x) + Math.abs(q.y - p.y) > 1.8 || Math.random() > 0.08) continue;
+        if (q.disease !== S.epi.dis) { leaveQueueSafe(q); q.disease = S.epi.dis; q.cert *= 0.5; q.known = false; }
+        q.infected = true;
+      }
+    }
+  }
+  function leaveQueueSafe(q) { if (q.state === "queue" && !q.called) { leaveQueue(q); q.state = "decide"; } }
+  function inspector() {
+    const n = infected().length;
+    if (!n) { earn(2000, "bonus"); repAdd(15); news("The health inspector found nothing at all. $2,000 bonus!", "good"); }
+    else { const f = 5000 + 1500 * n; pay(f, "fines"); repAdd(-60); news(`The health inspector found ${n} infected patients! A fine of $${U.fmt(f)} and a scandal.`, "bad"); for (const p of infected()) p.infected = false; }
+    S.epi = null;
+  }
+  // earthquakes shake the machines; a machine that is already broken blows up
+  function quake() {
+    if (Sim.onQuake) Sim.onQuake();
+    pa("quake"); news("Earthquake! Every machine has taken a knock.", "bad");
+    for (const o of S.objs.slice()) {
+      if (!OBJ[o.type].machine) continue;
+      const r = roomById(o.room);
+      if (o.broken || o.wear > 0.9) {
+        // boom
+        removeObj(o); if (r) { r.building = true; for (const p of S.people) if (p.queueRoom === r.id || p.room === r.id) { if (p.state === "inRoom" || p.state === "leaving") { p.room = 0; p.pose = null; p.useObj = 0; } leaveQueue(p); if (p.kind === "patient" && p.state !== "home") p.state = "decide"; } r.patient = 0; r.users = []; if (r.staff) { const st = S.people.find((q) => q.id === r.staff); if (st) unassign(st); } }
+        pay(Math.round(ROOMS[r ? r.type : "scope"].cost * 0.35), "build"); repAdd(-15);
+        news(`The ${OBJ[o.type].name} exploded! The room needs a new one (furnish it again).`, "bad");
+        if (Sim.onBoom) Sim.onBoom(o);
+        S.mapVer++;
+        continue;
+      }
+      o.wear = Math.min(1, o.wear + U.rand(0.25, 0.45));
+      if (o.wear >= 1 && !o.broken) { o.broken = true; pa("breakdown"); }
+    }
+  }
+
   /* ---------- the game ---------- */
-  Sim.newGame = function (level = 0) {
-    const L = D.LEVELS[level];
+  Sim.newGame = function (level = 0, diff = "normal") {
+    const L = D.LEVELS[level], df = D.DIFF[diff] || D.DIFF.normal;
     S = Sim.S = {
-      level, money: L.money, rep: L.rep, day: 0, mapVer: 0, nextId: 1, nextRoom: 1,
+      level, diff, money: Math.round(L.money * df.money / 1000) * 1000, rep: L.rep, day: 0, mapVer: 0, nextId: 1, nextRoom: 1,
       rooms: [], objs: [], people: [], litter: [], regQueue: [], seatTaken: {},
       news: [], newsSeen: {}, paSeen: {}, spawnAcc: 0, secAcc: 0,
       stats: { arrived: 0, registered: 0, cured: 0, failed: 0, left: 0, collapsed: 0 },
       month: { in: {}, out: {}, cured: 0 }, history: [], won: false, lost: false, cands: {},
     };
+    defaults(S);
     newMap(L);
     for (const r of Object.keys(D.STAFF)) S.cands[r] = Sim.candidates(r);
     S.cam = { i: S.ent.i - 4, j: S.ent.j - 6 };
@@ -1117,7 +1398,9 @@
   };
   // helpers the mood needs: things of a kind within 3 tiles, litter within 3 tiles
   function near(p, type) { let n = 0; for (const o of S.objs) if (o.type === type && Math.abs(o.i + 0.5 - p.x) < 3.5 && Math.abs(o.j + 0.5 - p.y) < 3.5 && (type !== "plant" || o.water > 0.3)) n++; return Math.min(n, 2); }
-  function litterNear(p) { let n = 0; for (const l of S.litter) if (Math.abs(l.i - p.x) < 3 && Math.abs(l.j - p.y) < 3) n++; return Math.min(n, 4); }
+  function litterNear(p) { let n = 0; for (const l of S.litter) if (Math.abs(l.i - p.x) < 3 && Math.abs(l.j - p.y) < 3) n += l.kind === "sick" ? 2 : 1; return Math.min(n, 6); }
+  function winter() { const m = Math.floor(S.day / MONTH) % 12; return m >= 10 || m <= 1; }
+  Sim.winter = winter;
 
   Sim.update = function (dt) {
     if (!S || S.won || S.lost) return;
@@ -1133,12 +1416,13 @@
     if (S.objs.some((o) => o.type === "reception") || S.day > 6) {
       // word gets round slowly: few patients at first, the full stream after about six weeks
       const ramp = U.clamp(0.25 + S.day / 45, 0.25, 1);
-      const rate = (0.45 + S.rep / 500) * ramp;                        // per day
+      const rate = (0.45 + S.rep / 500) * ramp * DF().rate * U.clamp(1.2 - 0.2 * S.charge, 0.7, 1.15);   // per day
       const crowd = S.people.filter((p) => p.kind === "patient" && p.state !== "home").length;
       if (crowd < Math.min(45, 12 + S.day * 0.8)) S.spawnAcc += (dt / DAY) * rate;
       while (S.spawnAcc >= 1) { S.spawnAcc -= 1; spawnPatient(); }
     }
-    for (const p of S.people) { if (p.kind === "patient") patientUpdate(p, dt); else staffUpdate(p, dt); }
+    for (const p of S.people) { if (p.kind === "patient") patientUpdate(p, dt); else if (p.kind === "vip") vipUpdate(p, dt); else staffUpdate(p, dt); }
+    if (S.epi) spread(dt);
     if (S.people.some((p) => p.gone)) {
       for (const p of S.people) if (p.gone) { if (p.kind === "patient") { leaveQueue(p); freeSeat(p); const k = S.regQueue.indexOf(p.id); if (k >= 0) S.regQueue.splice(k, 1); } }
       S.people = S.people.filter((p) => !p.gone);
@@ -1159,6 +1443,11 @@
     // wages and upkeep are paid daily, the report comes monthly
     for (const p of S.people) if (p.kind === "staff") pay(p.wage / MONTH, "wages");
     for (const r of S.rooms) pay(r.cost * 0.006 / MONTH * 30 / MONTH, "upkeep");
+    // heating in winter, interest on the loan
+    if (winter()) pay(S.objs.filter((o) => o.type === "radiator").length * 15 / MONTH, "heating");
+    if (S.loan > 0) pay(S.loan * 0.012 / MONTH, "interest");
+    morale();
+    events(d);
     checkGoals();
     if (d % MONTH === 0) newMonth();
   }
@@ -1167,6 +1456,7 @@
     S.history.push({ m: S.history.length, in: m.in, out: m.out, cured: m.cured, rep: S.rep, money: Math.round(S.money) });
     S.month = { in: {}, out: {}, cured: 0 };
     for (const r of Object.keys(D.STAFF)) S.cands[r] = Sim.candidates(r);
+    if (LV().events.demands) demands();
     if (Sim.onMonth) Sim.onMonth(S.history[S.history.length - 1]);
     const L = D.LEVELS[S.level];
     if (S.history.length >= L.months && !S.won) { S.lost = true; S.lostWhy = "The year is over and the goals were not reached."; if (Sim.onEnd) Sim.onEnd(false); }
@@ -1175,6 +1465,7 @@
     const g = D.LEVELS[S.level].goals;
     if (S.money < -10000) { S.lost = true; S.lostWhy = "The hospital is bankrupt."; if (Sim.onEnd) Sim.onEnd(false); return; }
     if (S.rep < 100 && S.day > 30) { S.lost = true; S.lostWhy = "Nobody trusts Bedside Manor any more."; if (Sim.onEnd) Sim.onEnd(false); return; }
+    if (S.stats.collapsed > LV().maxCollapse) { S.lost = true; S.lostWhy = `More than ${LV().maxCollapse} patients collapsed in the corridors. The health authority has closed the hospital.`; if (Sim.onEnd) Sim.onEnd(false); return; }
     if (S.stats.cured >= g.cured && S.rep >= g.rep && S.money >= g.money) { S.won = true; if (Sim.onEnd) Sim.onEnd(true); }
   }
   Sim.goals = () => { const g = D.LEVELS[S.level].goals; return [["Patients cured", S.stats.cured, g.cured], ["Reputation", Math.round(S.rep), g.rep], ["Bank balance", Math.round(S.money), g.money]]; };
@@ -1191,7 +1482,7 @@
     const o = JSON.parse(json);
     for (const k of ["inside", "path", "eH", "eV"]) o[k] = Uint8Array.from(o[k]);
     o.room = Int16Array.from(o.room); o.block = Int32Array.from(o.block);
-    S = Sim.S = o; S.mapVer++;
+    S = Sim.S = o; S.mapVer++; defaults(S);
     for (const p of S.people) { p.path = null; p.goingIn = false; p.goingDesk = false; p.working = false; }
     return S;
   };
