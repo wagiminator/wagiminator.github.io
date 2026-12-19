@@ -10,10 +10,11 @@
 
   /* ---------- sprites ---------- */
   const SP = XA.SPRITES, F = SP.frames;
-  let atlas = null, floors = null;
+  let atlas = null, floors = null; const pages = [];
   const R = (XA.R = { cam: { x: 0, y: 0, z: 1 }, fx: [], hover: null });
   (function load() {
-    const a = new Image(); a.onload = () => { atlas = a; }; a.src = SP.atlases[0];
+    let left = SP.atlases.length;
+    SP.atlases.forEach((src, n) => { const a = new Image(); a.onload = () => { pages[n] = a; if (--left === 0) atlas = pages[0]; }; a.src = src; });
     const f = new Image(); f.onload = () => { floors = f; floorVer = -1; }; f.src = SP.floors;
     const t = new Image(); t.onload = () => { R.title = t; }; t.src = SP.title;
   })();
@@ -22,7 +23,7 @@
     if (!f || !atlas) return false;
     c.save(); c.translate(x, y); c.scale(flip ? -s : s, s);
     if (alpha !== 1) c.globalAlpha *= alpha;
-    c.drawImage(atlas, f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]);
+    c.drawImage(pages[f[0]], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]);
     c.restore();
     return true;
   }
@@ -30,7 +31,7 @@
   R.icon = function (c, key, x, y, size) {
     const f = F[key]; if (!f || !atlas) return;
     const s = Math.min(size / f[7], size / f[8]);
-    c.drawImage(atlas, f[1], f[2], f[3], f[4], x - (f[7] * s) / 2, y - (f[8] * s) / 2, f[7] * s, f[8] * s);
+    c.drawImage(pages[f[0]], f[1], f[2], f[3], f[4], x - (f[7] * s) / 2, y - (f[8] * s) / 2, f[7] * s, f[8] * s);
   };
 
   /* ---------- coordinates ---------- */
@@ -216,8 +217,19 @@
   // doctors and nurses visibly at work while a patient is being seen to in their room
   let clock = 0;
   function working(p) {
-    if (p.kind !== "staff" || p.state !== "duty" || (p.role !== "doctor" && p.role !== "nurse")) return false;
-    const r = Sim.roomById(p.job); if (!r || !r.patient) return false;
+    if (p.kind !== "staff") return false;
+    // the handyman with his spanner at a machine
+    if (p.role === "handyman") return !!(p.working && p.task && p.task.kind === "fix");
+    if (p.state !== "duty") return false;
+    // the receptionist stamps and writes while somebody stands at the desk, and now and then in between
+    if (p.role === "receptionist") {
+      const S = Sim.S, q = S.regQueue.length && S.people.find((x) => x.id === S.regQueue[0]);
+      return (q && q.atDesk) || Math.sin(clock * 0.45 + p.id) > 0.55;
+    }
+    if (p.role !== "doctor" && p.role !== "nurse") return false;
+    const r = Sim.roomById(p.job); if (!r) return false;
+    if (r.type === "research") return true;    // the researcher types all day
+    if (!r.patient) return false;
     const q = Sim.S.people.find((x) => x.id === r.patient);
     return !!q && q.state === "inRoom" && q.room === r.id && !q.path;
   }
@@ -232,7 +244,8 @@
     if (p.pose === "sit" || p.pose === "lie" || p.pose === "in") fr = "s";
     else if (p.moving) fr = String(Math.floor(p.walk * 7.2) % 8);   // one full stride (both legs) every 1.1 tiles
     else if (p.kind === "staff" && p.role === "nurse" && p.state === "duty") fr = "c";
-    return `${p.spr}_${side}${fr}`;
+    const k = `${p.spr}_${side}${fr}`;
+    return F[k] ? k : `${p.spr}_${side}i`;
   }
   function shadow(c, x, y, rx, ry, a = 0.25) { c.fillStyle = `rgba(30,20,40,${a})`; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, U.TAU); c.fill(); }
   // where a sitting person's seat is on the screen: the painted seat of a bench, sofa or chair
@@ -298,11 +311,24 @@
     const f = F[key];
     if (!f) return;
     c.save(); c.translate(x + ox, y + oy); c.scale((flip ? -1 : 1) * sx * z, z);
-    if (atlas) c.drawImage(atlas, f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]);
+    if (atlas) c.drawImage(pages[f[0]], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]);
     c.restore();
     if (dd && R.showFx) diseaseFx(c, p, dd, x + ox, y + oy, -f[6] * z, t, z);
     if (p.kind === "patient" && p.happy < 0.3 && p.state !== "home" && Math.floor(t * 2 + p.id) % 4 === 0) spr(c, "steam", x + 10 * z, y - (f ? -f[6] : 50) * z - 4 * z, z * 0.8);
     if (p.kind === "patient" && p.cured && p.state === "home") spr(c, "heart", x, y - (-f[6] + 10) * z - Math.sin(t * 4) * 2 * z, z * 0.8);
+    const top = y - (-f[6] + 8) * z;
+    if (p.kind === "vip") {
+      // a gold star over the visitor
+      c.fillStyle = "#ffd84a"; c.strokeStyle = "rgba(90,60,0,0.8)"; c.lineWidth = 1.2 * z; c.beginPath();
+      for (let n = 0; n < 10; n++) { const a = -Math.PI / 2 + n * Math.PI / 5 + t, r = (n % 2 ? 3.2 : 7.5) * z; c.lineTo(x + Math.cos(a) * r * 0.9, top - 6 * z + Math.sin(a) * r * 0.6); }
+      c.closePath(); c.fill(); c.stroke();
+    }
+    if (p.emergency && p.state !== "home") { c.fillStyle = "#e8453c"; c.beginPath(); c.arc(x, top - 6 * z, 6 * z, 0, U.TAU); c.fill(); c.fillStyle = "#fff"; c.font = `900 ${10 * z}px Nunito, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("!", x, top - 5.5 * z); }
+    if (p.infected && p.state !== "home") {
+      c.fillStyle = "rgba(120,220,90,0.75)";
+      for (let n = 0; n < 4; n++) { const k = (t * 0.7 + n / 4 + p.id * 0.1) % 1; c.globalAlpha = 1 - k; c.beginPath(); c.arc(x + Math.sin(n * 2 + t * 2) * 9 * z, top + 6 * z - k * 16 * z, (1.5 + k * 2) * z, 0, U.TAU); c.fill(); }
+      c.globalAlpha = 1;
+    }
     if (p.kind === "staff" && p.fatigue > 0.72) { c.fillStyle = "rgba(255,255,255,0.9)"; c.font = `800 ${12 * z}px Nunito, sans-serif`; c.textAlign = "center"; c.fillText("z", x + 10 * z, y - (-f[6] + 4 - Math.sin(t * 3) * 3) * z); }
   }
   // the visible signs of each disease
@@ -332,6 +358,20 @@
         break;
       }
       case "spark": if (Math.floor(t * 6 + p.id) % 3 === 0) spr(c, "spark", x + (U.hash(Math.floor(t * 6) + p.id) - 0.5) * 10 * z, head - 4 * z, z * 0.6); break;
+      case "fog": {
+        // grey fog drifting round the head
+        for (let n = 0; n < 5; n++) { const a = t * 0.8 + n * 1.3 + p.id; c.fillStyle = `rgba(190,195,205,${0.35 + 0.15 * Math.sin(a * 2)})`; c.beginPath(); c.ellipse(x + Math.cos(a) * 9 * z, head - 2 * z + Math.sin(a * 1.3) * 3 * z, 7 * z, 4.5 * z, 0, 0, U.TAU); c.fill(); }
+        break;
+      }
+      case "spoon": {
+        // a little silver spoon circling above the head
+        const a = t * 2 + p.id, sx2 = x + Math.cos(a) * 10 * z, sy2 = head - 14 * z + Math.sin(a) * 3 * z;
+        c.save(); c.translate(sx2, sy2); c.rotate(Math.sin(a) * 0.6);
+        c.fillStyle = "#dfe6ee"; c.strokeStyle = "#5c6878"; c.lineWidth = 0.8 * z;
+        c.beginPath(); c.ellipse(0, -3 * z, 2.6 * z, 3.6 * z, 0, 0, U.TAU); c.fill(); c.stroke();
+        c.fillRect(-0.8 * z, 0, 1.6 * z, 7 * z); c.restore();
+        break;
+      }
       case "note": { const k = (t * 0.7 + p.id * 0.3) % 1; spr(c, "note", x + (8 + k * 8) * z * -dir, head - k * 18 * z, z * 0.7, false, 1 - k); break; }
       case "mirror": if (!p.back) spr(c, "mirror", x + dir * 8 * z, head + 14 * z, z * 0.7); break;
     }
@@ -392,6 +432,7 @@
     }
     for (const l of S.litter) list.push({ k: l.i + l.j - 0.2, kind: 3, l });
     for (const p of S.people) {
+      if (p.away) continue;
       let k = tileKey(p.x, p.y);
       if (p.pose === "in" || p.pose === "lie") { const o = Sim.objById(p.useObj); if (o) k = objKey(o) + (OBJ[o.type].spr === "sunlamp" || o.type === "cubicle" ? -0.01 : 0.01); }
       if (p.pose === "in" && p.useObj && Sim.objById(p.useObj) && Sim.objById(p.useObj).type === "cubicle") continue;
@@ -425,7 +466,15 @@
     for (const it of list) {
       if (it.kind === 0) wallDraw(c, it.e, z, t);
       else if (it.kind === 1) objDraw(c, it.o, t, z, opt.fade && opt.fade(it.o) ? 0.45 : 1);
-      else if (it.kind === 3) { const [x, y] = R.toScreen(it.l.i, it.l.j); spr(c, "can", x, y, z * 0.9); }
+      else if (it.kind === 3) {
+        const [x, y] = R.toScreen(it.l.i, it.l.j);
+        if (it.l.kind === "sick") {
+          // a sorry little puddle
+          c.fillStyle = "rgba(150,190,60,0.85)";
+          for (let n = 0; n < 5; n++) { const a = U.hash(it.l.id * 5 + n) - 0.5, b = U.hash(it.l.id * 3 + n) - 0.5; c.beginPath(); c.ellipse(x + a * 16 * z, y + b * 6 * z, (5 + U.hash(it.l.id + n) * 5) * z, (2.5 + U.hash(it.l.id + n * 7) * 2) * z, 0, 0, U.TAU); c.fill(); }
+          c.fillStyle = "rgba(220,240,140,0.6)"; c.beginPath(); c.ellipse(x - 3 * z, y - 1 * z, 3 * z, 1.4 * z, 0, 0, U.TAU); c.fill();
+        } else spr(c, "can", x, y, z * 0.9);
+      }
       else if (it.kind === 4) { const [x, y] = R.toScreen(it.sp.x, it.sp.y); spr(c, OBJ[it.o.type].chair, x, y, z, it.o.turn, opt.fade && opt.fade(it.o) ? 0.45 : 1); }
       else { const p = it.p; p.moving = !!p.path || !!p.stepOff; personDraw(c, p, t, z, opt.sel === p); }
     }
@@ -450,6 +499,7 @@
     const S = Sim.S, z = R.cam.z;
     let best = null, bd = 1e9;
     for (const p of S.people) {
+      if (p.away) continue;
       if (p.pose === "in" && p.useObj && Sim.objById(p.useObj) && Sim.objById(p.useObj).type === "cubicle") continue;
       const x = p._sx !== undefined ? p._sx : R.toScreen(p.x, p.y)[0], y = p._sy !== undefined ? p._sy : R.toScreen(p.x, p.y)[1];
       const f = F[p._key || personKey(p)]; if (!f) continue;

@@ -1,16 +1,18 @@
 # BEDSIDE MANOR
 
-An isometric hospital management game for the browser in the spirit of Theme Hospital: turn an empty old manor into a cottage hospital, hire a crew of doctors, nurses and handymen and cure the village of Little Mumbling of its very strange ailments.
+An isometric hospital management game for the browser in the spirit of Theme Hospital: turn empty old buildings into hospitals, hire a crew of doctors, nurses, receptionists and handymen and cure three towns of their very strange ailments.
 
-## The level
+## The hospitals
 
-**Little Mumbling** – start with $50,000 and a reputation of 300. Within twelve months reach all three goals:
+Three hospitals, each one bigger and harder than the last. Winning one opens the next; *New game* lets you pick any hospital you have reached and the difficulty (*Easy*, *Normal*, *Hard* – start money, patience of the patients, prices and the stream of patients).
 
-- 130 patients cured
-- a reputation of 600
-- a bank balance of $110,000
+| Hospital | Start | Goals | Months | New |
+|---|---|---|---|---|
+| **Little Mumbling** | $50,000 · rep. 300 | 130 cured · rep. 600 · $110,000 | 12 | emergencies, a visitor |
+| **Upper Wobbling** | $45,000 · rep. 300 | 180 cured · rep. 650 · $120,000 | 12 | Research Lab (Brain-o-Scope and Sunlamp have to be invented), epidemics, pay demands, three new ailments |
+| **Muddlecombe** | $40,000 · rep. 250 | 260 cured · rep. 700 · $150,000 | 15 | four rooms to research, earthquakes that blow up worn machines, one more ailment |
 
-You lose if the bank balance drops below –$10,000, if the reputation falls under 100 after the first month, or if the twelve months run out.
+You lose if the bank balance drops below –$10,000, if the reputation falls under 100 after the first month, if too many patients collapse (30, 25 and 20) or if the time runs out.
 
 ## How to play
 
@@ -22,7 +24,23 @@ You lose if the bank balance drops below –$10,000, if the reputation falls und
 - **Hire staff** in the HIRE STAFF window. New applicants arrive every month; wages are paid daily.
 - **Waiting patients** want benches, drinks, plants, magazines, warmth and toilets. Long queues, litter and a missing room make them grumpy; very ill patients can collapse.
 - **Staff get tired.** A staff room lets them put their feet up – without one they slow down.
-- **Machines** wear out with every treatment. A handyman repairs them (and waters the plants and picks up the litter). A worn machine smokes, a broken one stops.
+- **Machines** wear out with every treatment. A handyman repairs them (and waters the plants and cleans up cans and the puddles of patients who felt sick). A worn machine smokes, a broken one stops.
+- **Winter** (November to February): radiators keep the patients happy, but they cost heating money.
+
+## Running the hospital
+
+- **Faxes** need an answer: take in an **emergency** (a group of patients with one ailment, a time limit and a bonus), deal with an **epidemic** (declare it and pay a fine, or cover it up and cure every infected patient before the health inspector arrives), or decide on a member of staff's **pay rise** (refuse and they may leave).
+- A **very important visitor** looks round now and then and gives marks for clean floors, watered plants, working machines, short queues and happy patients – a good mark brings a donation, a bad one a scandal.
+- **Treat first** in a patient's window moves them to the front of the queue.
+- The **HOSPITAL** window has four pages: the overview with goals and the month's money; **bank and prices** (a loan of up to $30,000–$50,000 at 1.2 % a month; prices from 50 % to 200 % – more money, but fewer patients and less praise); the **policy** (how sure the doctors must be before they guess a cure, and when staff take their break); and the **research**.
+- **Research Lab** (Upper Wobbling and Muddlecombe): a doctor at the desk invents the locked rooms first, then makes treatments and diagnosis better, five steps each.
+- **Staff** have energy and morale. Overwork, a missing staff room and low pay make them unhappy. Doctors and nurses can go on a **course** (8 days away, one skill star more); doctors with three stars can train as psychiatrists. Doctors are juniors, doctors or consultants by their skill.
+
+## Staff
+
+Every role comes in several looks (four doctors, four nurses, two receptionists, two handymen), and ten different patients come through the door.
+
+
 
 ## Rooms
 
@@ -31,12 +49,13 @@ You lose if the bank balance drops below –$10,000, if the reputation falls und
 | GP's Office | $2,500 | 4 × 4 | doctor | first visit, diagnosis |
 | Examination Room | $2,000 | 4 × 4 | doctor | better diagnosis |
 | Brain-o-Scope | $6,000 | 5 × 5 | doctor | much better diagnosis |
-| Pharmacy | $3,500 | 4 × 4 | nurse | Polka Pox, Echo Ears, Jelly Knees, Static Hair |
-| Psychiatry | $4,000 | 5 × 4 | doctor (psychiatrist) | Disco Fever, Mirror Mania |
-| Sunlamp Studio | $5,000 | 5 × 5 | doctor | Personal Raincloud |
-| Snoot Shrinker | $6,500 | 5 × 5 | doctor | Bulb Nose |
+| Pharmacy | $3,500 | 4 × 4 | nurse | Polka Pox, Echo Ears, Jelly Knees, Static Hair, Grumble Tummy |
+| Psychiatry | $4,000 | 5 × 4 | doctor (psychiatrist) | Disco Fever, Mirror Mania, Teaspoon Syndrome |
+| Sunlamp Studio | $5,000 | 5 × 5 | doctor | Personal Raincloud, Foggy Noggin |
+| Snoot Shrinker | $6,500 | 5 × 5 | doctor | Bulb Nose, Honking Hooter |
 | Toilets | $1,500 | 3 × 4 | – | for everybody |
 | Staff Room | $2,000 | 4 × 4 | – | tired staff rest here |
+| Research Lab | $5,000 | 4 × 4 | doctor | invents rooms, better treatments (not in the first hospital) |
 
 ## Room equipment
 
@@ -56,18 +75,24 @@ You lose if the bank balance drops below –$10,000, if the reputation falls und
 
 ## Ailments
 
-Word of the new hospital gets round slowly: only a few patients come in the first weeks, and the stranger ailments – the ones that need special rooms – only turn up later in the year.
+Word of a new hospital gets round slowly: only a few patients come in the first weeks, and the stranger ailments – the ones that need special rooms – only turn up later in the year.
 
 | Ailment | Symptom | Cure |
 |---|---|---|
 | Personal Raincloud | a small, very personal rain cloud follows the patient | Sunlamp Studio |
 | Bulb Nose | a glowing nose the size of a pear | Snoot Shrinker |
-| Polka Pox | bright green polka dots, not contagious, just loud | Pharmacy |
+| Polka Pox | bright green polka dots – usually just loud | Pharmacy |
 | Echo Ears | everything is heard twice | Pharmacy |
 | Jelly Knees | knees wobble like a pudding on a train | Pharmacy |
 | Static Hair | hair on end, crackling | Pharmacy |
 | Disco Fever | cannot stop dancing | Psychiatry |
 | Mirror Mania | cannot stop looking at the mirror | Psychiatry |
+| Grumble Tummy | a stomach that growls back | Pharmacy |
+| Teaspoon Syndrome | believes they are a teaspoon | Psychiatry |
+| Foggy Noggin | grey fog round the head | Sunlamp Studio |
+| Honking Hooter | a nose that honks like a goose | Snoot Shrinker |
+
+Polka Pox, Echo Ears, Static Hair and Grumble Tummy are catching during an epidemic.
 
 ## Controls
 

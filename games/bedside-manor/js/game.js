@@ -36,9 +36,9 @@
     controls: [
       ["MOUSE", [["left click", "build · select"], ["left drag", "draw a room"], ["right drag", "move the view"], ["right click", "cancel"], ["wheel", "zoom"]]],
       ["KEYBOARD", [["W A S D / arrows", "move the view"], ["Q / E", "zoom"], ["Space · 1 2 3", "pause · speed"], ["R", "turn an object"], ["Esc", "cancel · menu"], ["F5", "save"]]],
-      ["HOSPITAL", [["reception", "+ receptionist"], ["GP's office", "+ doctor"], ["diagnosis", "exam · scope"], ["cures", "pharmacy & co."], ["staff room", "tired staff"]]],
+      ["HOSPITAL", [["reception", "+ receptionist"], ["GP's office", "+ doctor"], ["diagnosis", "exam · scope"], ["cures", "pharmacy & co."], ["research lab", "new rooms"], ["HOSPITAL window", "bank · prices"]]],
     ],
-    howto: "Patients come in through the front door and register at the reception. A doctor in the GP's office finds out what is wrong – if they are not sure, they send them to a diagnosis room first. Then they need the right treatment room. Build rooms by dragging a rectangle and clicking a wall for the door; the furniture comes with it. Hire staff in the STAFF window. Benches, drinks, plants and toilets keep the waiting patients happy.",
+    howto: "Patients register at the reception, see the GP, go on to a diagnosis room if the doctor is not sure, then need the right treatment room. Drag a rectangle for a room, click a wall for the door and place its equipment. Faxes bring emergencies, visitors, epidemics and pay demands; the HOSPITAL window holds the bank, the prices, the policy and the research. Three hospitals, each harder than the last.",
     start() { UI.go("intro"); },
     back(ctx, t, kind) { backdrop(ctx, t, kind); },
     logo(ctx, t, y) { logo(ctx, t, y); },
@@ -72,7 +72,7 @@
   }
 
   /* ---------- state of the interface ---------- */
-  let tool = null, cat = null, sel = null, speed = 1, paused = false, modal = null, toastMsg = null, hoverTile = null;
+  let tool = null, cat = null, sel = null, speed = 1, paused = false, modal = null, toastMsg = null, hoverTile = null, quakeT = 0;
   let drag = null, pan = null, lastMsg = null, hireRole = "doctor";
   const SPEEDS = [0, 1, 2, 3];
   function toast(s) { toastMsg = { s, t: 0 }; }
@@ -86,7 +86,11 @@
   Sim.onCure = (p, r) => { A.sfx("cure"); if (r.type === "sunlamp" || r.type === "scope") A.sfx("zap"); if (r.type === "shrinker") A.sfx("boing"); };
   Sim.onDrink = () => A.sfx("can");
   Sim.onMonth = (h) => { A.sfx("month"); const net = sum(h.in) - sum(h.out); ticker(`Month report: ${h.cured} cured, ${net >= 0 ? "+" : "-"}$${U.fmt(Math.abs(net))}`); saveGame(true); };
-  Sim.onEnd = (won) => { modal = { kind: won ? "won" : "lost", t: 0 }; A.jingle(won ? "clear" : "gameover"); if (won) G.run = { score: score(), cheated: G.cheat }; };
+  Sim.onEnd = (won) => { modal = { kind: won ? "won" : "lost", t: 0 }; A.jingle(won ? "clear" : "gameover"); if (won) { G.run = { score: score(), cheated: G.cheat }; unlock(Sim.S.level + 1); } };
+  Sim.onFax = () => A.sfx("news");
+  Sim.onQuake = () => { quakeT = 2.2; A.sfx("bad"); };
+  Sim.onBoom = () => A.sfx("bad");
+  Sim.onResearch = () => A.sfx("cure");
   Sim.onCollapse = () => A.sfx("bad");
   const sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
   function score() { const S = Sim.S; return Math.max(0, Math.round(S.money + S.rep * 60 + S.stats.cured * 800 - Sim.date().m * 2000)); }
@@ -110,7 +114,7 @@
       for (const k of extra) out.push({ k, kind: "obj", label: OBJ[k].name, cost: OBJ[k].cost, icon: OBJ[k].spr });
       return out.slice(0, 11);
     }
-    if (cat === "rooms") return D.ROOM_ORDER.map((k) => ({ k, kind: "room", label: ROOMS[k].short, cost: ROOMS[k].cost, icon: OBJ[ROOMS[k].main].spr }));
+    if (cat === "rooms") return D.ROOM_ORDER.filter((k) => Sim.roomOffered(k)).map((k) => ({ k, kind: "room", label: ROOMS[k].short, cost: ROOMS[k].cost, icon: OBJ[ROOMS[k].main].spr, locked: Sim.roomLocked(k) }));
     if (cat === "corridor") return D.CORRIDOR.map((k) => ({ k, kind: "obj", label: OBJ[k].name, cost: OBJ[k].cost, icon: OBJ[k].spr }));
     if (cat === "equip") return D.EQUIP.map((k) => ({ k, kind: "obj", label: OBJ[k].name, cost: OBJ[k].cost, icon: OBJ[k].spr }));
     return [];
@@ -191,12 +195,13 @@
       c.fillStyle = "rgba(18,30,46,0.88)"; c.beginPath(); c.roundRect(r0.x - 6, r0.y - 6, r1.x + r1.w - r0.x + 12, r0.h + 12, 12); c.fill();
       its.forEach((it, n) => {
         const r = itemRect(n), on = tool && tool.type === it.k, hov = inRect(I.mouse, r.x, r.y, r.w, r.h);
-        const afford = it.need || Sim.S.money >= it.cost || G.cheat;
+        const afford = !it.locked && (it.need || Sim.S.money >= it.cost || G.cheat);
         c.fillStyle = on ? "rgba(59,179,168,0.9)" : hov ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.08)"; c.beginPath(); c.roundRect(r.x, r.y, r.w, r.h, 10); c.fill();
         R.icon(c, it.icon, r.x + r.w / 2, r.y + 36, 58);
         c.globalAlpha = afford ? 1 : 0.5;
         bodyText(c, it.label.length > 14 ? it.label.slice(0, 13) + "…" : it.label, r.x + r.w / 2, r.y + 70, 13, "#ffffff");
         if (it.need) bodyText(c, it.left ? `${it.left} to place` : "✔ placed", r.x + r.w / 2, r.y + 84, 13, it.left ? "#ffd27a" : "#8fd8a8");
+        else if (it.locked) bodyText(c, "Research first", r.x + r.w / 2, r.y + 84, 13, "#ff9a8a");
         else bodyText(c, `$${U.fmt(it.cost)}`, r.x + r.w / 2, r.y + 84, 13, GOLD);
         c.globalAlpha = 1;
         if (it.need && it.left) { c.strokeStyle = "#ffd27a"; c.lineWidth = 2; c.beginPath(); c.roundRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, 10); c.stroke(); }
@@ -206,7 +211,7 @@
         const r = itemRect(n);
         if (!inRect(I.mouse, r.x, r.y, r.w, r.h)) return;
         const od = OBJ[it.k];
-        const info = it.kind === "room" ? ROOMS[it.k].info + (ROOMS[it.k].staff ? ` Needs a ${STAFF[ROOMS[it.k].staff].name.toLowerCase()}${ROOMS[it.k].psych ? " with psychiatry training" : ""}.` : "")
+        const info = it.kind === "room" ? (it.locked ? "Not invented yet – build a Research Lab and let a doctor work on it. " : "") + ROOMS[it.k].info + (ROOMS[it.k].staff ? ` Needs a ${STAFF[ROOMS[it.k].staff].name.toLowerCase()}${ROOMS[it.k].psych ? " with psychiatry training" : ""}.` : "")
           : it.need ? `Needed in the ${ROOMS[building().type].name} – included in its price.` + (od.info ? " " + od.info : "")
           : od.info + (od.rooms ? ` For: ${od.rooms.map((k) => ROOMS[k].short).join(", ")}.` : od.inRooms ? " Fits in the hall and in rooms." : "");
         const tw = 360, tx = Math.min(W - tw - 10, r.x), ty = r.y - 104;
@@ -239,8 +244,20 @@
     STEPS.forEach(([s], n) => { bodyText(c, (done[n] ? "✔ " : "• ") + s, x + 12, y + 38 + n * 21, 13, done[n] ? "#8fd8a8" : "#ffffff", "left"); });
   }
   function drawGoals(c) {
-    const x = W - 280, y = TOP + 10;
+    const x = W - 280, y = TOP + 10, S = Sim.S;
     c.fillStyle = "rgba(20,34,50,0.82)"; c.beginPath(); c.roundRect(x, y, 270, 98, 10); c.fill();
+    // what is going on right now: emergency, epidemic, visitor
+    const ev = [];
+    if (S.emerg) ev.push([`EMERGENCY ${S.emerg.cured}/${S.emerg.n} ${DIS[S.emerg.dis].name}`, `${Math.max(0, Math.ceil(S.emerg.until - S.day))} days left`, "#ff8a80"]);
+    if (S.epi) ev.push([`EPIDEMIC: ${Sim.infected().length} infected`, S.epi.declared ? "declared" : `inspector in ${Math.max(0, Math.ceil(S.epi.until - S.day))} days`, "#9fe08a"]);
+    if (S.vip) ev.push([`VISITOR: ${S.vip.name}`, "is looking round", GOLD]);
+    if (Sim.winter()) ev.push(["Winter", "radiators keep people happy", "#a9d4ff"]);
+    // shown side by side at the top of the view
+    ev.forEach(([a, b, col], n) => {
+      const xx = Math.max(S.stepsDone ? 10 : 310, W / 2 - (ev.length * 236) / 2) + n * 236, yy = TOP + 8;
+      c.fillStyle = "rgba(20,34,50,0.82)"; c.beginPath(); c.roundRect(xx, yy, 228, 40, 10); c.fill();
+      bodyText(c, a, xx + 10, yy + 13, 13, col, "left", 210); bodyText(c, b, xx + 10, yy + 29, 12, SOFT, "left", 210);
+    });
     const d = Sim.date();
     bodyText(c, `GOALS · month ${d.m + 1} of ${D.LEVELS[Sim.S.level].months}`, x + 12, y + 16, 14, GOLD, "left");
     Sim.goals().forEach(([label, v, g], n) => {
@@ -284,28 +301,37 @@
     let h = 200;
     if (sel.p) {
       const p = sel.p; if (!S.people.includes(p)) { sel = null; return; }
-      h = p.kind === "patient" ? 250 : 222;
+      h = p.kind === "patient" ? 250 : p.kind === "vip" ? 160 : 268;
       panel(c, PX, PY, PW, h);
       R.icon(c, `${p.spr}_fi`, PX + 34, PY + 44, 64);
       bodyText(c, p.name, PX + 70, PY + 22, 19, "#ffffff", "left", PW - 114);
-      if (p.kind === "patient") {
+      if (p.kind === "vip") {
+        bodyText(c, "Very important visitor", PX + 70, PY + 46, 15, GOLD, "left", PW - 84);
+        wrap(c, "Looks round the hospital and gives it marks: clean floors, watered plants, working machines, short queues and happy patients count.", PX + 14, PY + 92, PW - 28, 18, 14, "#dfe8ee");
+      } else if (p.kind === "patient") {
         const dd = DIS[p.disease];
-        bodyText(c, p.known || p.cured ? dd.name : `Not diagnosed yet · ${Math.round(p.cert * 100)}% sure`, PX + 70, PY + 46, 15, p.known ? PINK : SOFT, "left", PW - 84);
+        const tag = p.emergency || p.infected;
+        bodyText(c, p.known || p.cured ? dd.name : `Not diagnosed yet · ${Math.round(p.cert * 100)}% sure`, PX + 70, PY + 46, 15, p.known ? PINK : SOFT, "left", PW - (tag ? 170 : 84));
         bodyText(c, patientStatus(p), PX + 70, PY + 68, 14, GOLD, "left", PW - 84);
         bar(c, PX + 14, PY + 92, PW - 28, p.health, p.health > 0.4 ? "#6ad08a" : "#e85d5d", "Health");
         bar(c, PX + 14, PY + 114, PW - 28, p.happy, p.happy > 0.4 ? "#ffd36b" : "#e85d5d", "Mood");
         bar(c, PX + 14, PY + 136, PW - 28, 1 - p.thirst, "#6ab8ff", "Thirst");
         bar(c, PX + 14, PY + 158, PW - 28, 1 - p.bladder, "#b48cff", "Toilet");
+        if (tag) bodyText(c, p.emergency ? "EMERGENCY" : "CONTAGIOUS", PX + PW - 14, PY + 46, 13, p.emergency ? "#ff8a80" : "#9fe08a", "right");
         if (p.known || p.cured) wrap(c, dd.text, PX + 14, PY + 186, PW - 28, 17, 13, "#dfe8ee");
+        if (p.state === "queue" && !p.called) btn(c, PX + 14, PY + h - 38, 116, "Treat first", () => { if (Sim.treatFirst(p)) toast(`${p.name} goes to the front of the queue`); });
         if (p.state !== "home") btn(c, PX + PW - 130, PY + h - 38, 116, "Send home", () => { Sim.repAdd(-2); p.state = "home"; p.path = null; if (p.queueRoom) { const r = Sim.roomById(p.queueRoom); if (r) r.queue = r.queue.filter((x) => x !== p.id); } sel = null; });
       } else {
-        bodyText(c, `${STAFF[p.role].name}${p.psych ? " · Psychiatrist" : ""}`, PX + 70, PY + 46, 15, PINK, "left", PW - 84);
+        bodyText(c, `${Sim.rank(p)}${p.psych ? " · Psychiatrist" : ""}`, PX + 70, PY + 46, 15, PINK, "left", PW - 84);
         bodyText(c, p.role === "doctor" || p.role === "nurse" ? stars(p.skill) : `Skill ${stars(p.skill)}`, PX + 70, PY + 68, 15, GOLD, "left", PW - 84);
-        const job = p.job ? (p.role === "receptionist" ? "At the reception" : Sim.roomById(p.job) ? `Works in the ${ROOMS[Sim.roomById(p.job).type].name}` : "") : p.state === "rest" ? "Having a break" : p.task ? ({ fix: "Repairing a machine", water: "Watering a plant", litter: "Picking up litter" })[p.task.kind] : "Looking for work";
+        const job = p.state === "course" ? `On a course – back in ${Math.max(1, Math.ceil(p.courseUntil - Sim.S.day))} days` : p.job ? (p.role === "receptionist" ? "At the reception" : Sim.roomById(p.job) ? `Works in the ${ROOMS[Sim.roomById(p.job).type].name}` : "") : p.state === "rest" ? "Having a break" : p.task ? ({ fix: "Repairing a machine", water: "Watering a plant", litter: "Cleaning up" })[p.task.kind] : "Looking for work";
         bodyText(c, job, PX + 14, PY + 96, 15, "#ffffff", "left", PW - 28);
         bar(c, PX + 14, PY + 118, PW - 28, 1 - p.fatigue, p.fatigue < 0.7 ? "#6ad08a" : "#e85d5d", "Energy");
-        bodyText(c, `Wage $${U.fmt(p.wage)} a month`, PX + 14, PY + 148, 15, SOFT, "left", PW - 28);
-        if (p.job && p.role !== "handyman") btn(c, PX + 14, PY + h - 38, 130, "Free to move", () => { Sim.unassign(p); p.state = "idle"; p.noJobUntil = Sim.S.day + 0.3; });
+        bar(c, PX + 14, PY + 140, PW - 28, p.morale === undefined ? 0.75 : p.morale, (p.morale || 0) > 0.4 ? "#ffd36b" : "#e85d5d", "Morale");
+        bodyText(c, `Wage $${U.fmt(p.wage)} a month`, PX + 14, PY + 170, 15, SOFT, "left", PW - 28);
+        if (Sim.canCourse(p, "skill")) btn(c, PX + 14, PY + 186, 136, `Course $${U.fmt(Sim.courseCost(p, "skill"))}`, () => { if (Sim.S.money < Sim.courseCost(p, "skill") && !G.cheat) { A.sfx("deny"); toast("Not enough money"); return; } Sim.sendCourse(p, "skill"); toast(`${p.name} is off on a course for 8 days`); });
+        if (Sim.canCourse(p, "psych")) btn(c, PX + 156, PY + 186, 136, `Psychiatry $${U.fmt(Sim.courseCost(p, "psych"))}`, () => { if (Sim.S.money < Sim.courseCost(p, "psych") && !G.cheat) { A.sfx("deny"); toast("Not enough money"); return; } Sim.sendCourse(p, "psych"); toast(`${p.name} learns psychiatry – 12 days away`); });
+        if (p.job && p.role !== "handyman" && p.state !== "course") btn(c, PX + 14, PY + h - 38, 130, "Free to move", () => { Sim.unassign(p); p.state = "idle"; p.noJobUntil = Sim.S.day + 0.3; });
         btn(c, PX + PW - 100, PY + h - 38, 86, "Fire", () => { Sim.fire(p); sel = null; A.sfx("demolish"); }, "rgba(200,80,80,0.9)");
       }
     } else if (sel.r) {
@@ -360,6 +386,7 @@
         c.fillStyle = "rgba(255,255,255,0.08)"; c.beginPath(); c.roundRect(cx, cy, 250, 300, 12); c.fill();
         R.icon(c, `${cd.spr}_fi`, cx + 125, cy + 72, 120);
         bodyText(c, cd.name, cx + 125, cy + 150, 18, "#ffffff", "center", 230);
+        if (cd.role === "doctor") bodyText(c, Sim.rank(cd), cx + 125, cy + 128, 14, PINK);
         bodyText(c, stars(cd.skill), cx + 125, cy + 176, 20, GOLD);
         if (cd.psych) bodyText(c, "Psychiatrist", cx + 125, cy + 200, 15, PINK);
         bodyText(c, `$${U.fmt(cd.wage)} a month`, cx + 125, cy + 226, 16, SOFT);
@@ -378,48 +405,88 @@
         const yy = y + 70 + n * 30;
         if (n % 2 === 0) { c.fillStyle = "rgba(255,255,255,0.05)"; c.fillRect(x + 16, yy - 13, w - 32, 28); }
         bodyText(c, p.name, x + 30, yy, 15, "#ffffff", "left", 190);
-        bodyText(c, STAFF[p.role].name + (p.psych ? " (psy)" : ""), x + 230, yy, 15, PINK, "left", 150);
+        bodyText(c, Sim.rank(p) + (p.psych ? " (psy)" : ""), x + 230, yy, 15, PINK, "left", 150);
         bodyText(c, stars(p.skill), x + 390, yy, 15, GOLD, "left");
-        const where = p.state === "rest" ? "Break" : p.job ? (p.role === "receptionist" ? "Reception" : Sim.roomById(p.job) ? ROOMS[Sim.roomById(p.job).type].short : "") : p.role === "handyman" ? (p.task ? "Working" : "Idle") : "Free";
+        const where = p.state === "course" ? "Course" : p.state === "rest" ? "Break" : p.job ? (p.role === "receptionist" ? "Reception" : Sim.roomById(p.job) ? ROOMS[Sim.roomById(p.job).type].short : "") : p.role === "handyman" ? (p.task ? "Working" : "Idle") : "Free";
         bodyText(c, where, x + 500, yy, 15, SOFT, "left", 132);
-        bodyText(c, `${Math.round((1 - p.fatigue) * 100)}%`, x + 640, yy, 15, p.fatigue > 0.7 ? "#ff9a8a" : "#8fd8a8", "left");
+        bodyText(c, `${Math.round((1 - p.fatigue) * 100)}%`, x + 612, yy, 15, p.fatigue > 0.7 ? "#ff9a8a" : "#8fd8a8", "left");
+        bodyText(c, p.morale < 0.4 ? "☹" : p.morale > 0.7 ? "☺" : "–", x + 668, yy, 17, p.morale < 0.4 ? "#ff9a8a" : "#8fd8a8", "left");
         bodyText(c, `$${U.fmt(p.wage)}`, x + 700, yy, 15, SOFT, "left");
         btn(c, x + w - 80, yy - 12, 56, "Find", () => { sel = { p }; R.centerOn(p.x, p.y); modal = null; }, "rgba(255,255,255,0.16)", 24);
       });
       close(x + w - 44, y + 12);
     } else if (modal.kind === "hospital") {
-      const x = W / 2 - 430, y = 70, w = 860, h = 560;
+      const x = W / 2 - 430, y = 62, w = 860, h = 580, L = Sim.level();
       panel(c, x, y, w, h);
-      txt(c, "BEDSIDE MANOR", W / 2, y + 32, 32, GOLD);
-      const L = D.LEVELS[S.level];
-      bodyText(c, `${L.name} · ${S.history.length} of ${L.months} months`, W / 2, y + 64, 17, SOFT);
-      // goals
-      bodyText(c, "GOALS", x + 40, y + 100, 18, GOLD, "left");
-      Sim.goals().forEach(([label, v, g], n) => {
-        const yy = y + 130 + n * 28, ok = v >= g, money = label === "Bank balance";
-        bodyText(c, (ok ? "✔ " : "• ") + label, x + 40, yy, 16, ok ? "#8fd8a8" : "#ffffff", "left");
-        bodyText(c, `${money ? "$" : ""}${U.fmt(v)} / ${money ? "$" : ""}${U.fmt(g)}`, x + 380, yy, 16, SOFT, "right");
-      });
-      // statistics
-      const st = S.stats;
-      bodyText(c, "PATIENTS", x + 40, y + 230, 18, GOLD, "left");
-      [["Arrived", st.arrived], ["Cured", st.cured], ["Treatment failed", st.failed], ["Gave up and left", st.left], ["Collapsed", st.collapsed]].forEach(([l, v], n) => {
-        bodyText(c, l, x + 40, y + 260 + n * 26, 16, "#ffffff", "left"); bodyText(c, U.fmt(v), x + 380, y + 260 + n * 26, 16, SOFT, "right");
-      });
-      // money this month and last month
-      bodyText(c, "MONEY THIS MONTH", x + 470, y + 100, 18, GOLD, "left");
-      const mi = S.month.in, mo = S.month.out;
-      const rows = [["Treatments", mi.treatment || 0], ["Drinks", mi.drinks || 0], ["Building", -(mo.build || 0)], ["Wages", -(mo.wages || 0)], ["Upkeep", -(mo.upkeep || 0)]];
-      rows.forEach(([l, v], n) => { bodyText(c, l, x + 470, y + 130 + n * 26, 16, "#ffffff", "left"); bodyText(c, `${v < 0 ? "-" : "+"}$${U.fmt(Math.abs(v))}`, x + 820, y + 130 + n * 26, 16, v < 0 ? "#ff9a8a" : "#8fd8a8", "right"); });
-      const net = rows.reduce((a, r) => a + r[1], 0);
-      bodyText(c, "Balance", x + 470, y + 270, 16, GOLD, "left"); bodyText(c, `${net < 0 ? "-" : "+"}$${U.fmt(Math.abs(net))}`, x + 820, y + 270, 16, net < 0 ? "#ff9a8a" : "#8fd8a8", "right");
-      if (S.history.length) {
-        const hm = S.history[S.history.length - 1];
-        bodyText(c, `Last month: ${hm.cured} cured, ${sum(hm.in) - sum(hm.out) >= 0 ? "+" : "-"}$${U.fmt(Math.abs(sum(hm.in) - sum(hm.out)))}`, x + 470, y + 310, 15, SOFT, "left");
+      txt(c, "BEDSIDE MANOR", W / 2, y + 30, 30, GOLD);
+      bodyText(c, `${L.name} · ${D.DIFF[S.diff].name} · ${S.history.length} of ${L.months} months`, W / 2, y + 58, 16, SOFT);
+      const TABS = [["overview", "OVERVIEW"], ["money", "BANK & PRICES"], ["policy", "POLICY"], ["research", "RESEARCH"]];
+      TABS.forEach(([k, label], n) => btn(c, x + 40 + n * 196, y + 76, 186, label, () => { modal.tab = k; }, modal.tab === k ? "rgba(59,179,168,0.95)" : "rgba(255,255,255,0.14)", 30));
+      const ty = y + 126;
+      if (modal.tab === "overview") {
+        bodyText(c, "GOALS", x + 40, ty, 18, GOLD, "left");
+        Sim.goals().forEach(([label, v, g], n) => {
+          const yy = ty + 28 + n * 26, ok = v >= g, money = label === "Bank balance";
+          bodyText(c, (ok ? "✔ " : "• ") + label, x + 40, yy, 16, ok ? "#8fd8a8" : "#ffffff", "left");
+          bodyText(c, `${money ? "$" : ""}${U.fmt(v)} / ${money ? "$" : ""}${U.fmt(g)}`, x + 380, yy, 16, SOFT, "right");
+        });
+        bodyText(c, `Lost if more than ${L.maxCollapse} patients collapse (${S.stats.collapsed} so far)`, x + 40, ty + 112, 14, S.stats.collapsed > L.maxCollapse * 0.7 ? "#ff9a8a" : SOFT, "left", 360);
+        const st = S.stats;
+        bodyText(c, "PATIENTS", x + 40, ty + 150, 18, GOLD, "left");
+        [["Arrived", st.arrived], ["Cured", st.cured], ["Treatment failed", st.failed], ["Gave up and left", st.left], ["Collapsed", st.collapsed]].forEach(([l, v], n) => {
+          bodyText(c, l, x + 40, ty + 178 + n * 25, 16, "#ffffff", "left"); bodyText(c, U.fmt(v), x + 380, ty + 178 + n * 25, 16, SOFT, "right");
+        });
+        bodyText(c, "MONEY THIS MONTH", x + 470, ty, 18, GOLD, "left");
+        const mi = S.month.in, mo = S.month.out;
+        const rows = [["Treatments", mi.treatment || 0], ["Drinks", mi.drinks || 0], ["Bonuses", mi.bonus || 0], ["Building", -(mo.build || 0)], ["Wages", -(mo.wages || 0)], ["Upkeep", -(mo.upkeep || 0)],
+          ["Heating", -(mo.heating || 0)], ["Courses", -(mo.training || 0)], ["Interest & fines", -((mo.interest || 0) + (mo.fines || 0))]];
+        rows.forEach(([l, v], n) => { bodyText(c, l, x + 470, ty + 28 + n * 24, 15, "#ffffff", "left"); bodyText(c, `${v < 0 ? "-" : "+"}$${U.fmt(Math.abs(v))}`, x + 820, ty + 28 + n * 24, 15, v < 0 ? "#ff9a8a" : "#8fd8a8", "right"); });
+        const net = rows.reduce((a, r) => a + r[1], 0);
+        bodyText(c, "Balance", x + 470, ty + 28 + rows.length * 24, 16, GOLD, "left"); bodyText(c, `${net < 0 ? "-" : "+"}$${U.fmt(Math.abs(net))}`, x + 820, ty + 28 + rows.length * 24, 16, net < 0 ? "#ff9a8a" : "#8fd8a8", "right");
+        if (S.history.length) { const hm = S.history[S.history.length - 1]; bodyText(c, `Last month: ${hm.cured} cured, ${sum(hm.in) - sum(hm.out) >= 0 ? "+" : "-"}$${U.fmt(Math.abs(sum(hm.in) - sum(hm.out)))}`, x + 470, ty + 300, 15, SOFT, "left"); }
+        bodyText(c, "AILMENTS SO FAR", x + 470, ty + 336, 18, GOLD, "left");
+        Sim.knownDiseases().forEach((k, n) => { const dd = DIS[k]; bodyText(c, `${dd.name} → ${ROOMS[dd.cure].short}`, x + 470 + (n % 2) * 195, ty + 362 + Math.floor(n / 2) * 21, 13, Sim.roomOffered(dd.cure) && !Sim.roomLocked(dd.cure) ? "#ffffff" : "#ff9a8a", "left", 188); });
+      } else if (modal.tab === "money") {
+        bodyText(c, "THE BANK", x + 40, ty, 18, GOLD, "left");
+        wrap(c, `The bank lends up to $${U.fmt(L.loanMax)} at 1.2 % interest a month. Interest is paid every day.`, x + 40, ty + 30, 360, 20, 15, "#ffffff");
+        bodyText(c, `Loan: $${U.fmt(S.loan)} of $${U.fmt(L.loanMax)}`, x + 40, ty + 100, 18, S.loan ? "#ffd27a" : SOFT, "left");
+        btn(c, x + 40, ty + 124, 170, "Borrow $5,000", () => { const v = Sim.borrow(5000); if (v) { A.sfx("coin"); toast(`Borrowed $${U.fmt(v)}`); } else { A.sfx("deny"); toast("The bank says no more"); } }, undefined, 34);
+        btn(c, x + 220, ty + 124, 170, "Repay $5,000", () => { const v = Sim.repay(5000); if (v) { A.sfx("tool"); toast(`Repaid $${U.fmt(v)}`); } else { A.sfx("deny"); toast("Nothing to repay"); } }, "rgba(255,255,255,0.16)", 34);
+        bodyText(c, "PRICES", x + 470, ty, 18, GOLD, "left");
+        wrap(c, "What patients pay for every visit and treatment. Higher prices bring in more money but fewer patients, and cured patients praise the hospital less.", x + 470, ty + 30, 350, 20, 15, "#ffffff");
+        bodyText(c, `${Math.round(S.charge * 100)} % of the usual price`, x + 645, ty + 130, 22, S.charge > 1.25 ? "#ff9a8a" : S.charge < 0.85 ? "#8fd8a8" : GOLD);
+        btn(c, x + 470, ty + 116, 50, "–", () => { S.charge = Math.max(0.5, Math.round((S.charge - 0.1) * 10) / 10); }, "rgba(255,255,255,0.16)", 30);
+        btn(c, x + 770, ty + 116, 50, "+", () => { S.charge = Math.min(2, Math.round((S.charge + 0.1) * 10) / 10); }, "rgba(255,255,255,0.16)", 30);
+        bodyText(c, "SOME PRICES AT THIS LEVEL", x + 470, ty + 190, 16, GOLD, "left");
+        Sim.knownDiseases().slice(0, 10).forEach((k, n) => { bodyText(c, DIS[k].name, x + 470, ty + 218 + n * 21, 14, "#ffffff", "left", 220); bodyText(c, `$${U.fmt(Sim.fee(DIS[k].fee))}`, x + 820, ty + 218 + n * 21, 14, GOLD, "right"); });
+        bodyText(c, `GP visit $${Sim.fee(80)} · Examination $${Sim.fee(120)} · Brain-o-Scope $${Sim.fee(300)}`, x + 40, ty + 200, 15, SOFT, "left", 380);
+      } else if (modal.tab === "policy") {
+        bodyText(c, "GUESSING THE CURE", x + 40, ty, 18, GOLD, "left");
+        wrap(c, "When there is nothing left to examine, the doctors guess the cure if they are at least this sure. Below that the patient is sent home.", x + 40, ty + 30, 380, 20, 15, "#ffffff");
+        bodyText(c, `${Math.round(S.policy.guess * 100)} % sure`, x + 230, ty + 130, 22, GOLD);
+        btn(c, x + 40, ty + 116, 50, "–", () => { S.policy.guess = Math.max(0.3, Math.round((S.policy.guess - 0.05) * 100) / 100); }, "rgba(255,255,255,0.16)", 30);
+        btn(c, x + 370, ty + 116, 50, "+", () => { S.policy.guess = Math.min(0.95, Math.round((S.policy.guess + 0.05) * 100) / 100); }, "rgba(255,255,255,0.16)", 30);
+        bodyText(c, "BREAKS", x + 470, ty, 18, GOLD, "left");
+        wrap(c, "Staff go to the staff room when their energy falls below this. Earlier breaks keep them fresh and happy, later ones keep the rooms open.", x + 470, ty + 30, 350, 20, 15, "#ffffff");
+        bodyText(c, `below ${Math.round(S.policy.rest * 100)} % energy`, x + 645, ty + 130, 22, GOLD);
+        btn(c, x + 470, ty + 116, 50, "–", () => { S.policy.rest = Math.max(0.1, Math.round((S.policy.rest - 0.05) * 100) / 100); }, "rgba(255,255,255,0.16)", 30);
+        btn(c, x + 770, ty + 116, 50, "+", () => { S.policy.rest = Math.min(0.6, Math.round((S.policy.rest + 0.05) * 100) / 100); }, "rgba(255,255,255,0.16)", 30);
+        wrap(c, "Tip: patients in a queue can be moved to the front with \"Treat first\" in their window – handy in an emergency or an epidemic.", x + 40, ty + 220, w - 80, 22, 16, SOFT);
+      } else if (modal.tab === "research") {
+        const g = Sim.researchGoal(), rs = S.research;
+        bodyText(c, "RESEARCH LAB", x + 40, ty, 18, GOLD, "left");
+        const lab = Sim.roomOffered("research");
+        if (!lab) wrap(c, "There is no research at this hospital – everything it needs is already known.", x + 40, ty + 34, w - 80, 22, 17, "#ffffff");
+        else {
+          const has = Sim.roomsOf("research").length;
+          wrap(c, has ? "A doctor in the Research Lab works through the list below. Skilled doctors and a bookshelf in the lab speed things up." : "Build a Research Lab and send a doctor there. Rooms that are not invented yet are worked out first, then the treatments get better.", x + 40, ty + 34, w - 80, 22, 16, "#ffffff");
+          bodyText(c, g ? (g.kind === "room" ? `Now: inventing the ${ROOMS[g.type].name}` : g.kind === "cure" ? "Now: better treatments (+4 %)" : "Now: quicker diagnosis (+4 %)") : "Everything has been researched.", x + 40, ty + 96, 18, GOLD, "left");
+          if (g) bar(c, x + 40, ty + 116, 400, Math.min(1, rs.pts / g.need), "#6ab8ff", `${Math.floor(rs.pts)} / ${g.need}`);
+          bodyText(c, "INVENTED", x + 40, ty + 170, 16, GOLD, "left");
+          (L.locked || []).forEach((t, n) => bodyText(c, (rs.done[t] ? "✔ " : "• ") + ROOMS[t].name, x + 40 + (n % 2) * 220, ty + 198 + Math.floor(n / 2) * 24, 15, rs.done[t] ? "#8fd8a8" : "#ffffff", "left"));
+          bodyText(c, `Treatments: +${Math.round(rs.cure * 100)} % · Diagnosis: +${Math.round(rs.diag * 100)} %`, x + 470, ty + 198, 16, SOFT, "left");
+        }
       }
-      // diseases seen so far
-      bodyText(c, "DISEASES", x + 470, y + 360, 18, GOLD, "left");
-      Sim.knownDiseases().forEach((k, n) => { const dd = DIS[k]; bodyText(c, `${dd.name} → ${ROOMS[dd.cure].short}`, x + 470 + (n % 2) * 195, y + 390 + Math.floor(n / 2) * 24, 13, "#ffffff", "left", 188); });
       close(x + w - 44, y + 12);
     } else if (modal.kind === "menu") {
       const x = W / 2 - 180, y = 200, w = 360, h = 300;
@@ -430,25 +497,73 @@
       btn(c, x + 40, y + 172, w - 80, "Options", () => { modal = null; UI.go("options", { back: "play" }); }, undefined, 38);
       btn(c, x + 40, y + 220, w - 80, "Save and quit", () => { saveGame(true); modal = null; UI.go("title"); }, "rgba(200,80,80,0.9)", 38);
     } else if (modal.kind === "won" || modal.kind === "lost") {
-      const x = W / 2 - 360, y = 140, w = 720, h = 420, won = modal.kind === "won";
+      const x = W / 2 - 360, y = 140, w = 720, h = 420, won = modal.kind === "won", L = Sim.level(), next = D.LEVELS[S.level + 1];
       panel(c, x, y, w, h);
       txt(c, won ? "LEVEL COMPLETE!" : "THE HOSPITAL IS CLOSED", W / 2, y + 50, 42, won ? GOLD : "#ff9a8a");
-      wrap(c, won ? `The village of ${D.LEVELS[S.level].name} is healthier than it has been for years. The board of trustees is delighted.` : S.lostWhy, x + 40, y + 110, w - 80, 26, 20, "#ffffff");
+      wrap(c, won ? `The people of ${L.name} are healthier than they have been for years. The board of trustees is delighted.` + (next ? ` They have bought a bigger place in ${next.name}.` : " You have run every hospital in the county – a legend!") : S.lostWhy, x + 40, y + 104, w - 80, 26, 20, "#ffffff");
       [["Patients cured", S.stats.cured], ["Reputation", Math.round(S.rep)], ["Bank balance", "$" + U.fmt(S.money)], ["Score", U.fmt(score())]].forEach(([l, v], n) => {
         bodyText(c, l, x + 140, y + 200 + n * 32, 19, SOFT, "left"); bodyText(c, String(v), x + w - 140, y + 200 + n * 32, 19, "#ffffff", "right");
       });
-      btn(c, x + 60, y + h - 64, 260, won ? "Keep playing" : "Try again", () => { if (won) { modal = null; Sim.S.won = false; Sim.S.endless = true; } else { Sim.newGame(0); R.invalidate(); centre(); modal = { kind: "intro", t: 0 }; } }, undefined, 40);
-      btn(c, x + w - 320, y + h - 64, 260, won ? "Highscore and title" : "Back to the title", () => { modal = null; try { localStorage.removeItem(SAVE); } catch (e) { /* storage */ } if (won && G.run) UI.finishRun(); else UI.go("title"); }, "rgba(255,255,255,0.18)", 40);
+      if (won) {
+        btn(c, x + 30, y + h - 64, 210, "Keep playing", () => { modal = null; Sim.S.won = false; Sim.S.endless = true; }, "rgba(255,255,255,0.18)", 40);
+        if (next) btn(c, x + 255, y + h - 64, 210, `On to ${next.name}`, () => { startLevel(S.level + 1, S.diff); }, undefined, 40);
+        btn(c, x + w - 240, y + h - 64, 210, "Highscore", () => { modal = null; try { localStorage.removeItem(SAVE); } catch (e) { /* storage */ } if (G.run) UI.finishRun(); else UI.go("title"); }, "rgba(255,255,255,0.18)", 40);
+      } else {
+        btn(c, x + 60, y + h - 64, 260, "Try again", () => { startLevel(S.level, S.diff); }, undefined, 40);
+        btn(c, x + w - 320, y + h - 64, 260, "Back to the title", () => { modal = null; try { localStorage.removeItem(SAVE); } catch (e) { /* storage */ } UI.go("title"); }, "rgba(255,255,255,0.18)", 40);
+      }
     } else if (modal.kind === "intro") {
-      const L = D.LEVELS[S.level], x = W / 2 - 400, y = 110, w = 800, h = 480;
+      const L = Sim.level(), x = W / 2 - 400, y = 100, w = 800, h = 500;
       panel(c, x, y, w, h);
       txt(c, L.name.toUpperCase(), W / 2, y + 44, 40, GOLD);
-      wrap(c, L.intro, x + 40, y + 96, w - 80, 26, 19, "#ffffff");
-      bodyText(c, `GOALS – within ${L.months} months:`, x + 40, y + 236, 19, GOLD, "left");
-      Sim.goals().forEach(([label, , g], n) => bodyText(c, `• ${label}: ${label === "Bank balance" ? "$" : ""}${U.fmt(g)}`, x + 60, y + 268 + n * 28, 18, "#ffffff", "left"));
-      bodyText(c, `Starting money: $${U.fmt(L.money)}`, x + 40, y + 368, 17, SOFT, "left");
-      btn(c, W / 2 - 130, y + h - 66, 260, "Open the doors", () => { modal = null; say("welcome"); }, undefined, 44);
+      wrap(c, L.intro, x + 40, y + 92, w - 80, 25, 18, "#ffffff");
+      bodyText(c, `GOALS – within ${L.months} months:`, x + 40, y + 258, 19, GOLD, "left");
+      Sim.goals().forEach(([label, , g], n) => bodyText(c, `• ${label}: ${label === "Bank balance" ? "$" : ""}${U.fmt(g)}`, x + 60, y + 288 + n * 27, 17, "#ffffff", "left"));
+      bodyText(c, `Starting money: $${U.fmt(S.money)} · ${D.DIFF[S.diff].name}`, x + 40, y + 380, 16, SOFT, "left");
+      const ev = L.events, on = [ev.emergency && "emergencies", ev.vip && "visitors", ev.epidemic && "epidemics", ev.quake && "earthquakes", ev.demands && "pay demands", L.locked.length && "research"].filter(Boolean);
+      bodyText(c, `Expect: ${on.join(", ")}. The hospital closes if more than ${L.maxCollapse} patients collapse.`, x + 40, y + 406, 15, SOFT, "left", w - 80);
+      btn(c, W / 2 - 130, y + h - 62, 260, "Open the doors", () => { modal = null; say("welcome"); }, undefined, 44);
+    } else if (modal.kind === "fax") {
+      const f = S.fax[0]; if (!f) { modal = null; return; }
+      const x = W / 2 - 330, y = 170, w = 660, h = 330;
+      panel(c, x, y, w, h);
+      c.fillStyle = "rgba(255,255,255,0.06)"; c.fillRect(x + 24, y + 70, w - 48, 170);
+      txt(c, f.title, W / 2, y + 40, 32, f.kind === "info" ? GOLD : "#ff9a8a");
+      wrap(c, f.text, x + 44, y + 98, w - 88, 25, 18, "#ffffff");
+      if (f.no) {
+        btn(c, x + 50, y + h - 66, 260, f.yes, () => { Sim.answerFax(true); modal = null; }, undefined, 42);
+        btn(c, x + w - 310, y + h - 66, 260, f.no, () => { Sim.answerFax(false); modal = null; }, "rgba(255,255,255,0.18)", 42);
+      } else btn(c, W / 2 - 130, y + h - 66, 260, f.yes || "OK", () => { Sim.answerFax(true); modal = null; }, undefined, 42);
+    } else if (modal.kind === "newgame") {
+      const x = W / 2 - 470, y = 70, w = 940, h = 560, top = unlocked();
+      panel(c, x, y, w, h);
+      txt(c, "CHOOSE A HOSPITAL", W / 2, y + 40, 36, GOLD);
+      D.LEVELS.forEach((L, n) => {
+        const cx = x + 30 + n * 300, cy = y + 80, open = n <= top, on = modal.level === n;
+        c.fillStyle = on ? "rgba(59,179,168,0.35)" : "rgba(255,255,255,0.07)"; c.beginPath(); c.roundRect(cx, cy, 280, 300, 12); c.fill();
+        if (on) { c.strokeStyle = TEAL; c.lineWidth = 3; c.stroke(); }
+        c.globalAlpha = open ? 1 : 0.45;
+        bodyText(c, `${n + 1}. ${L.name}`, cx + 140, cy + 28, 22, open ? GOLD : SOFT, "center", 260);
+        const g = L.goals;
+        [`Cure ${g.cured} patients`, `Reputation ${g.rep}`, `Bank balance $${U.fmt(g.money)}`, `${L.months} months`, `${L.diseases.length} ailments`, L.locked.length ? `${L.locked.length} rooms to research` : "No research needed",
+          [L.events.epidemic && "epidemics", L.events.quake && "earthquakes"].filter(Boolean).join(" & ") || "gentle start"].forEach((t, k) => bodyText(c, t, cx + 140, cy + 70 + k * 28, 16, "#ffffff", "center", 260));
+        c.globalAlpha = 1;
+        if (!open) bodyText(c, "Finish the hospital before", cx + 140, cy + 272, 15, "#ff9a8a");
+        buttons.push({ x: cx, y: cy, w: 280, h: 300, act: () => { if (open) modal.level = n; else A.sfx("deny"); } });
+      });
+      bodyText(c, "DIFFICULTY", W / 2, y + 410, 18, GOLD);
+      ["easy", "normal", "hard"].forEach((k, n) => btn(c, W / 2 - 300 + n * 205, y + 428, 190, D.DIFF[k].name, () => { modal.diff = k; }, modal.diff === k ? "rgba(59,179,168,0.95)" : "rgba(255,255,255,0.14)", 34));
+      btn(c, x + 40, y + h - 64, 200, "Back", () => { modal = null; UI.go("title"); }, "rgba(255,255,255,0.18)", 42);
+      btn(c, x + w - 300, y + h - 64, 260, "Start", () => { startLevel(modal.level, modal.diff); }, undefined, 42);
     }
+  }
+
+  // levels: the highest one the player may start, and starting one
+  function unlocked() { try { return Math.min(D.LEVELS.length - 1, +(localStorage.getItem(SAVE + ".levels") || 0)); } catch (e) { return 0; } }
+  function unlock(n) { try { if (n > unlocked()) localStorage.setItem(SAVE + ".levels", String(Math.min(D.LEVELS.length - 1, n))); } catch (e) { /* storage */ } }
+  function startLevel(level, diff) {
+    Sim.newGame(level, diff); R.invalidate(); centre();
+    modal = { kind: "intro", t: 0 }; tool = null; cat = "corridor"; sel = null; speed = 1; paused = false; tick = [];
   }
 
   /* ---------- the world: hover, ghosts, room drafts ---------- */
@@ -515,9 +630,11 @@
   function overUI(m) {
     if (m.y < TOP || m.y > H - BAR) return true;
     const its = items(); if (its.length) { const r0 = itemRect(0), r1 = itemRect(its.length - 1); if (inRect(m, r0.x - 6, r0.y - 6, r1.x + r1.w - r0.x + 12, r0.h + 12)) return true; }
-    if (sel && inRect(m, PX, PY, PW, 260)) return true;
+    if (sel && inRect(m, PX, PY, PW, 280)) return true;
     if (!Sim.S.stepsDone && inRect(m, 10, TOP + 10, 290, 200)) return true;
     if (inRect(m, W - 280, TOP + 10, 270, 98)) return true;
+    const S = Sim.S, nev = (S.emerg ? 1 : 0) + (S.epi ? 1 : 0) + (S.vip ? 1 : 0) + (Sim.winter() ? 1 : 0);
+    if (nev && inRect(m, Math.max(S.stepsDone ? 10 : 310, W / 2 - nev * 118), TOP + 8, nev * 236, 40)) return true;
     if (building() && inRect(m, 6, H - BAR - 96 - 74, 620, 60)) return true;
     return false;
   }
@@ -577,7 +694,7 @@
     const m = I.mouse, S = Sim.S;
     if (I.pressed.has("F5")) { saveGame(); }
     if (modal) {
-      if (I.hit("back") && modal.kind !== "intro" && modal.kind !== "won" && modal.kind !== "lost") modal = null;
+      if (I.hit("back") && !["intro", "won", "lost", "fax", "newgame"].includes(modal.kind)) modal = null;
       if (m.clicked) for (const b of buttons) if (inRect(m, b.x, b.y, b.w, b.h)) { A.sfx("menuOk"); b.act(); break; }
       return;
     }
@@ -607,7 +724,7 @@
     if (m.clicked) {
       for (const b of buttons) if (inRect(m, b.x, b.y, b.w, b.h)) { A.sfx("menuOk"); b.act(); return; }
       for (const b of SPEEDBTN) if (inRect(m, b.x, b.y, b.w, b.h)) { if (b.s === 0) paused = !paused; else { speed = b.s; paused = false; } A.sfx("tool"); return; }
-      for (const b of TOPBTN) if (inRect(m, b.x, b.y, b.w, b.h)) { A.sfx("menuOk"); modal = { kind: b.k, t: 0 }; return; }
+      for (const b of TOPBTN) if (inRect(m, b.x, b.y, b.w, b.h)) { A.sfx("menuOk"); modal = { kind: b.k, t: 0, tab: "overview" }; return; }
       for (let n = 0; n < CATS.length; n++) {
         const r = catRect(n);
         if (inRect(m, r.x, r.y, r.w, r.h)) {
@@ -623,6 +740,7 @@
         if (inRect(m, r.x, r.y, r.w, r.h)) {
           const it = its[n], br = building();
           if (it.kind === "room" && br) { A.sfx("deny"); toast(`Finish the ${ROOMS[br.type].name} first`); return; }
+          if (it.locked) { A.sfx("deny"); toast(`The ${ROOMS[it.k].name} has to be researched first`); return; }
           setTool(it.kind === "room" ? { kind: "room", type: it.k, phase: "rect" } : { kind: "obj", type: it.k, turn: false, room: br ? br.id : 0 }); return;
         }
       }
@@ -660,11 +778,16 @@
     update(dt) {
       this.t += dt;
       if (toastMsg) { toastMsg.t += dt; if (toastMsg.t > 2.6) toastMsg = null; }
+      if (!modal && Sim.S.fax && Sim.S.fax.length) modal = { kind: "fax", t: 0 };
+      if (quakeT > 0) quakeT -= dt;
       if (modal || paused) return;
       for (let n = 0; n < speed; n++) Sim.update(dt);
     },
     draw(c) {
+      const shake = quakeT > 0 ? Math.min(1, quakeT) * 7 : 0;
+      if (shake) { c.save(); c.translate(U.rand(-shake, shake), U.rand(-shake, shake)); }
       R.draw(c, this.t, { sel: sel && sel.p, under, over: (cc) => over(cc, this.t), fade: (o) => tool && tool.kind === "room" && tool.phase === "door" && false });
+      if (shake) c.restore();
       drawSteps(c); drawGoals(c);
       buttons = [];
       drawTop(c, this.t); drawBar(c, this.t); drawPanel(c);
@@ -676,7 +799,7 @@
   };
   // a new game opens with the level's introduction
   States.intro = {
-    enter() { Sim.newGame(0); R.invalidate(); modal = { kind: "intro", t: 0 }; tool = null; cat = "corridor"; sel = null; speed = 1; paused = false; tick = []; UI.go("play"); },
+    enter() { Sim.newGame(0); R.invalidate(); modal = { kind: "newgame", t: 0, level: unlocked(), diff: "normal" }; tool = null; cat = null; sel = null; speed = 1; paused = false; tick = []; UI.go("play"); },
   };
 
   /* ---------- title menu ---------- */

@@ -68,8 +68,13 @@
                 items: ["cubicle*", "handbasin"], main: "cubicle", need: ["cubicle", "cubicle", "handbasin"], info: "Everybody has to go sometime." },
     staff:    { name: "Staff Room", short: "Staff Room", cost: 2000, w: 4, h: 4, kind: "rest", floor: 3, wall: "#f0dccc", time: 0,
                 items: ["sofa", "coffee", "table"], main: "sofa", need: ["sofa"], info: "Tired staff put their feet up here." },
+    research: { name: "Research Lab", short: "Research", cost: 5000, w: 4, h: 4, staff: "doctor", kind: "research", floor: 2, wall: "#dfe6cf", time: 0,
+                items: ["gpdesk", "bookshelf", "cabinet"], main: "gpdesk", need: ["gpdesk", "bookshelf"], info: "A doctor works out new rooms and better treatments here. The cleverer the doctor, the faster it goes." },
   };
-  D.ROOM_ORDER = ["gp", "exam", "scope", "pharmacy", "psych", "sunlamp", "shrinker", "toilets", "staff"];
+  D.ROOM_ORDER = ["gp", "exam", "scope", "pharmacy", "psych", "sunlamp", "shrinker", "toilets", "staff", "research"];
+  // research points a room needs before it can be built (where a level keeps it locked)
+  D.RESEARCH = { scope: 18, sunlamp: 22, shrinker: 26, psych: 16 };
+  D.IMPROVE = 24;        // points for each step of better cures and better diagnosis (+4 % each, five steps)
 
   /* ---------- diseases ---------- */
   D.DISEASES = {
@@ -89,32 +94,69 @@
                  text: "The patient cannot stop dancing. The music is only in their head." },
     mirror:    { name: "Mirror Mania", cure: "psych", fee: 1000, diff: 0.55, fx: "mirror",
                  text: "Utterly fascinated by their own reflection. Has not looked away since Tuesday." },
+    grumble:   { name: "Grumble Tummy", cure: "pharmacy", fee: 650, diff: 0.3, fx: "note",
+                 text: "The stomach growls like a small dog. Lately it has started to answer back." },
+    teaspoon:  { name: "Teaspoon Syndrome", cure: "psych", fee: 1050, diff: 0.5, fx: "spoon",
+                 text: "Firmly believes they are a teaspoon and refuses to be put away in a drawer." },
+    foggy:     { name: "Foggy Noggin", cure: "sunlamp", fee: 1250, diff: 0.45, fx: "fog",
+                 text: "A thick grey fog hangs around the head. Thoughts wander off into it and get lost." },
+    honker:    { name: "Honking Hooter", cure: "shrinker", fee: 1400, diff: 0.4, fx: "nose",
+                 text: "The nose has grown to twice its size and honks like a goose at every sneeze." },
   };
+  // ailments that can spread from patient to patient
+  D.CATCHING = ["polkapox", "echoears", "statichair", "grumble"];
 
   /* ---------- staff ---------- */
   D.STAFF = {
-    doctor:       { name: "Doctor", sprites: ["doc1", "doc2"], wage: [900, 2300], speed: 2.2 },
-    nurse:        { name: "Nurse", sprites: ["nurse1", "nurse2"], wage: [600, 1100], speed: 2.2 },
-    handyman:     { name: "Handyman", sprites: ["handy"], wage: [450, 600], speed: 2.0 },
-    receptionist: { name: "Receptionist", sprites: ["recep"], wage: [400, 550], speed: 2.0 },
+    doctor:       { name: "Doctor", sprites: ["doc1", "doc2", "doc3", "doc4"], wage: [900, 2300], speed: 2.2 },
+    nurse:        { name: "Nurse", sprites: ["nurse1", "nurse2", "nurse3", "nurse4"], wage: [600, 1100], speed: 2.2 },
+    handyman:     { name: "Handyman", sprites: ["handy", "handy2"], wage: [450, 600], speed: 2.0 },
+    receptionist: { name: "Receptionist", sprites: ["recep", "recep2"], wage: [400, 550], speed: 2.0 },
   };
   // first names follow the figure: women get women's names, men get men's names
   D.FIRST_F = ["Ada", "Cora", "Edna", "Gwen", "Iris", "Kitty", "Mabel", "Olive", "Queenie", "Sybil", "Ursula", "Winnie", "Yolanda", "Dot", "Hattie", "Peggy", "Rosalind", "Bunty"];
   D.FIRST_M = ["Basil", "Dexter", "Felix", "Hector", "Jasper", "Lionel", "Nigel", "Percy", "Rupert", "Theo", "Vernon", "Xander", "Zeb", "Cyril", "Monty", "Reggie", "Wilf", "Ambrose"];
-  D.FEMALE = { doc2: 1, nurse1: 1, recep: 1, pat1: 1, pat3: 1, pat5: 1 };
+  D.FEMALE = { doc2: 1, doc4: 1, nurse1: 1, nurse3: 1, recep: 1, handy2: 1, pat1: 1, pat3: 1, pat5: 1, pat6: 1, pat8: 1 };
   D.LAST = ["Pockett", "Fumble", "Bandage", "Snodgrass", "Wobble", "Pillbury", "Plaster", "Sneezby", "Quill", "Murmur", "Splint", "Pottle", "Hiccup", "Bramble", "Tweedle", "Gauze", "Muddle", "Crumpet", "Fizzwick", "Noodle"];
-  D.PATIENT_SPRITES = ["pat0", "pat1", "pat2", "pat3", "pat4", "pat5"];
+  D.PATIENT_SPRITES = ["pat0", "pat1", "pat2", "pat3", "pat4", "pat5", "pat6", "pat7", "pat8", "pat9"];
 
-  /* ---------- the level ---------- */
+  /* ---------- the levels ----------
+     rooms: what can be built; locked: rooms that need research first; events: how often (in days) things happen, 0 = never;
+     maxCollapse: the hospital closes when more patients than this collapse */
   D.LEVELS = [
-    { name: "Little Mumbling", money: 50000, rep: 300, months: 12,
+    { name: "Little Mumbling", money: 50000, rep: 300, months: 12, loanMax: 30000, maxCollapse: 30,
       map: { W: 34, H: 28, b: [5, 5, 24, 18], door: 16 },
       goals: { cured: 130, rep: 600, money: 110000 },
+      rooms: ["gp", "exam", "scope", "pharmacy", "psych", "sunlamp", "shrinker", "toilets", "staff"], locked: [],
       diseases: ["raincloud", "bulbnose", "polkapox", "echoears", "jellyknees", "statichair", "disco", "mirror"],
       // the day each ailment first turns up: the simple ones first, the ones that need special rooms later
       unlock: { polkapox: 0, echoears: 0, jellyknees: 8, statichair: 14, disco: 24, mirror: 34, raincloud: 44, bulbnose: 60 },
+      events: { emergency: 75, vip: 110, epidemic: 0, quake: 0, demands: false },
       intro: "Welcome to Little Mumbling Cottage Hospital! The village is full of strange ailments and the old manor stands empty. Build a reception and a GP's office first, hire a receptionist and a doctor – then the patients can come." },
+    { name: "Upper Wobbling", money: 45000, rep: 300, months: 12, loanMax: 40000, maxCollapse: 25,
+      map: { W: 40, H: 32, b: [5, 5, 30, 21], door: 19 },
+      goals: { cured: 180, rep: 650, money: 120000 },
+      rooms: ["gp", "exam", "scope", "pharmacy", "psych", "sunlamp", "shrinker", "toilets", "staff", "research"], locked: ["scope", "sunlamp"],
+      diseases: ["raincloud", "bulbnose", "polkapox", "echoears", "jellyknees", "statichair", "disco", "mirror", "grumble", "teaspoon", "foggy"],
+      unlock: { polkapox: 0, grumble: 0, echoears: 6, jellyknees: 12, disco: 20, statichair: 26, teaspoon: 34, bulbnose: 44, mirror: 52, raincloud: 64, foggy: 80 },
+      events: { emergency: 50, vip: 95, epidemic: 85, quake: 0, demands: true },
+      intro: "The cottage hospital did so well that the trustees bought the old spa hotel in Upper Wobbling. It is bigger, the villagers are odder, and the Brain-o-Scope and the Sunlamp have to be worked out in a Research Lab first. Watch out for catching ailments – the health inspector is never far away." },
+    { name: "Muddlecombe", money: 40000, rep: 250, months: 15, loanMax: 50000, maxCollapse: 20,
+      map: { W: 44, H: 36, b: [5, 5, 34, 25], door: 21 },
+      goals: { cured: 260, rep: 700, money: 150000 },
+      rooms: ["gp", "exam", "scope", "pharmacy", "psych", "sunlamp", "shrinker", "toilets", "staff", "research"], locked: ["scope", "psych", "sunlamp", "shrinker"],
+      diseases: ["raincloud", "bulbnose", "polkapox", "echoears", "jellyknees", "statichair", "disco", "mirror", "grumble", "teaspoon", "foggy", "honker"],
+      unlock: { polkapox: 0, grumble: 0, echoears: 0, statichair: 8, jellyknees: 14, disco: 22, teaspoon: 28, mirror: 40, foggy: 50, raincloud: 58, bulbnose: 70, honker: 84 },
+      events: { emergency: 40, vip: 80, epidemic: 70, quake: 95, demands: true },
+      intro: "Muddlecombe sits on a wobbly bit of the map: the ground shakes now and then, and machines that are already worn can blow up. Everything special has to be researched. The town is large, impatient and expects the best hospital in the county." },
   ];
+  // difficulty: start money, patience, prices of building and wages, how often the patients come
+  D.DIFF = {
+    easy:   { name: "Easy",   money: 1.3, patience: 1.3, cost: 0.85, rate: 0.9, rep: 1.2 },
+    normal: { name: "Normal", money: 1,   patience: 1,   cost: 1,    rate: 1,   rep: 1 },
+    hard:   { name: "Hard",   money: 0.8, patience: 0.8, cost: 1.15, rate: 1.12, rep: 0.85 },
+  };
+  D.VIPS = ["Sir Reginald Pumphrey", "Lady Arabella Fothergill", "The Mayor of Wobbling", "Professor Ignatius Bunce", "Dame Prudence Willoughby", "Councillor Horace Tibbs"];
 
   /* ---------- the public address system ---------- */
   D.PA = {
@@ -128,5 +170,9 @@
     litter: "Please do not feed the floor.",
     vip: "Attention: we have a very important visitor.",
     month: "The monthly accounts are ready.",
+    emergency: "Emergency! Emergency! Patients arriving at the front door.",
+    epidemic: "Would all staff please wash their hands. Twice.",
+    quake: "Please remain calm. The building is just a little nervous.",
+    raise: "A member of staff would like a word about money.",
   };
 })(window.XA);
