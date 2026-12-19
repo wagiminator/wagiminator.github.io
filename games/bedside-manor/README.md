@@ -14,6 +14,10 @@ Three hospitals, each one bigger and harder than the last. Winning one opens the
 
 You lose if the bank balance drops below –$10,000, if the reputation falls under 100 after the first month, if too many patients collapse (30, 25 and 20) or if the time runs out.
 
+### Sandbox
+
+*Sandbox …* in the hospital chooser opens a hospital without goals or time limit. Everything can be set: the size of the building (small to huge), starting money ($25,000 to $1,000,000), starting reputation, how many patients come, whether the ailments turn up one by one or all at once, whether rooms have to be researched, how often emergencies, visitors, epidemics and earthquakes happen (off, rare, normal, often), pay demands, winter and whether the hospital can go bankrupt – plus the difficulty. The last settings are remembered.
+
 ## How to play
 
 - Patients come in through the front door and register at the **reception desk**. Put one in the hall and hire a **receptionist**.

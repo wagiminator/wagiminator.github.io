@@ -150,6 +150,21 @@
       events: { emergency: 40, vip: 80, epidemic: 70, quake: 95, demands: true },
       intro: "Muddlecombe sits on a wobbly bit of the map: the ground shakes now and then, and machines that are already worn can blow up. Everything special has to be researched. The town is large, impatient and expects the best hospital in the county." },
   ];
+  // the sandbox: what the player can choose (index into each list)
+  D.SANDBOX = {
+    sizes: [
+      { name: "Small", map: { W: 34, H: 28, b: [5, 5, 24, 18], door: 16 }, crowd: 40 },
+      { name: "Medium", map: { W: 40, H: 32, b: [5, 5, 30, 21], door: 19 }, crowd: 50 },
+      { name: "Large", map: { W: 44, H: 36, b: [5, 5, 34, 25], door: 21 }, crowd: 60 },
+      { name: "Huge", map: { W: 52, H: 42, b: [5, 5, 42, 31], door: 25 }, crowd: 75 },
+    ],
+    money: [25000, 50000, 100000, 250000, 1000000],
+    rep: [100, 300, 500, 800],
+    rate: [0.6, 1, 1.5, 2.2],
+    often: { emergency: [0, 90, 50, 28], vip: [0, 150, 90, 50], epidemic: [0, 120, 75, 40], quake: [0, 150, 95, 55] },
+    unlock: { polkapox: 0, echoears: 0, grumble: 6, jellyknees: 12, statichair: 18, disco: 24, teaspoon: 32, mirror: 40, foggy: 50, raincloud: 58, bulbnose: 68, honker: 80 },
+    defaults: { size: 1, money: 1, rep: 1, patients: 1, ailments: 0, research: 0, emergency: 2, vip: 2, epidemic: 0, quake: 0, demands: 0, winter: 1, bankrupt: 1 },
+  };
   // difficulty: start money, patience, prices of building and wages, how often the patients come
   D.DIFF = {
     easy:   { name: "Easy",   money: 1.3, patience: 1.3, cost: 0.85, rate: 0.9, rep: 1.2 },

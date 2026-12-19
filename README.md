@@ -723,6 +723,7 @@ Isometric hospital management game in the spirit of Theme Hospital: three hospit
 - Draw rooms and place their equipment yourself – desk, couch, scanner, cubicles – and decorate with plants, benches, radiators and drinks machines; GP's office, examination room, Brain-o-Scope, pharmacy, psychiatry, Sunlamp Studio, Snoot Shrinker, toilets, staff room and a Research Lab that invents locked rooms and better treatments.
 - Hire doctors, nurses, receptionists and handymen in several looks; they tire, lose morale, ask for pay rises, go on courses and rise from junior doctor to consultant. Bank loans, prices, a guessing and break policy.
 - Faxes bring emergencies, visiting dignitaries, epidemics to declare or cover up and earthquakes; twelve odd ailments from Polka Pox to Honking Hooter; three difficulty levels.
+- Sandbox mode with free choice of hospital size, starting money, patient stream, research and how often each kind of event happens.
 
 See `games/bedside-manor/README.md`.
 
