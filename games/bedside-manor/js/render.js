@@ -293,7 +293,10 @@
     // the receptionist stands right at the inner edge of the counter (her tile is the one behind it)
     if (!sp && p.kind === "staff" && p.state === "duty" && p.job && !p.path) {
       const o = Sim.objById(p.job), d = o && OBJ[o.type];
-      if (d && d.staffDraw) [x, y] = R.toScreen(p.x + (o.turn ? d.staffDraw : 0), p.y + (o.turn ? 0 : d.staffDraw));
+      if (d && d.staffDraw) {
+        const [a, b2] = Array.isArray(d.staffDraw) ? d.staffDraw : [0, d.staffDraw];
+        [x, y] = R.toScreen(p.x + (o.turn ? b2 : a), p.y + (o.turn ? a : b2));
+      }
     }
     if (sp) {
       flip = !!sp.o.turn;   // on a seat one looks the way the seat faces

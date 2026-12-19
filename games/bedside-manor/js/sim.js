@@ -1500,6 +1500,31 @@
     o.room = Int16Array.from(o.room); o.block = Int32Array.from(o.block);
     S = Sim.S = o; S.mapVer++; defaults(S);
     for (const p of S.people) { p.path = null; p.goingIn = false; p.goingDesk = false; p.working = false; }
+    fixOldDesks();
     return S;
   };
+  // games saved before the reception desk got its square floor area: the desk moves onto a 2 x 2 spot next to where it stood
+  function fixOldDesks() {
+    for (const o of S.objs.filter((q) => q.type === "reception")) {
+      const [fw, fh] = foot(o);
+      let held = 0;
+      for (let y = 0; y < S.H; y++) for (let x = 0; x < S.W; x++) if (S.block[idx(x, y)] === o.id) held++;
+      if (held === fw * fh) continue;
+      for (let k = 0; k < S.block.length; k++) if (S.block[k] === o.id) S.block[k] = 0;
+      const old = { i: o.i, j: o.j, id: o.id }, staff = o.staff;
+      S.objs.splice(S.objs.indexOf(o), 1);
+      const tries = [[0, 0], [1, 0], [0, -1], [1, -1], [-1, 0], [0, 1], [-1, -1], [2, 0], [2, -1]];
+      let placed = null;
+      S.money += OBJ.reception.cost;
+      for (const [di, dj] of tries) { const r = Sim.placeObj("reception", old.i + di, old.j + dj, o.turn); if (r.ok) { placed = r.obj; break; } }
+      if (placed) {
+        // the desk keeps its number, so the receptionist stays at it
+        for (let k = 0; k < S.block.length; k++) if (S.block[k] === placed.id) S.block[k] = old.id;
+        placed.id = old.id; placed.staff = staff; S.mapVer++;
+      } else {
+        for (const p of S.people) if (p.role === "receptionist" && p.job === old.id) { p.job = 0; p.state = "idle"; }
+        news("The reception desk was taken down to be rebuilt – please put up a new one.", "bad");
+      }
+    }
+  }
 })(window.XA);
