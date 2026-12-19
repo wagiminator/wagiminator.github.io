@@ -463,7 +463,7 @@
   };
 
   // ailments that have turned up so far
-  function knownDiseases() { const L = D.LEVELS[S.level]; return L.diseases.filter((k) => !L.unlock || (L.unlock[k] || 0) <= S.day); }
+  function knownDiseases() { const L = LV(); return L.diseases.filter((k) => !L.unlock || (L.unlock[k] || 0) <= S.day); }
   Sim.knownDiseases = knownDiseases;
   function spawnPatient(force) {
     const dk = force || U.pick(knownDiseases());
@@ -560,7 +560,7 @@
   function face(p, x, y) { setDir(p, x - p.x, y - p.y); }
 
   /* ---------- level, difficulty, prices ---------- */
-  const LV = () => D.LEVELS[S.level];
+  const LV = () => S.custom || D.LEVELS[S.level];
   const DF = () => D.DIFF[S.diff] || D.DIFF.normal;
   Sim.level = LV; Sim.diffSet = DF;
   // can this kind of room be built at all here, and is it still waiting for research?
@@ -1156,6 +1156,20 @@
     else stepWalk(p, dt);
   }
 
+  /* ---------- the sandbox: a level made from the player's settings ---------- */
+  Sim.sandboxLevel = function (o) {
+    const sz = D.SANDBOX.sizes[o.size], ev = D.SANDBOX.often;
+    const all = Object.keys(D.DISEASES);
+    return {
+      sandbox: true, name: "Sandbox", money: D.SANDBOX.money[o.money], rep: D.SANDBOX.rep[o.rep], months: 0, loanMax: 100000, maxCollapse: 1e9,
+      map: sz.map, crowd: sz.crowd, rate: D.SANDBOX.rate[o.patients], goals: null, bankrupt: !!o.bankrupt, noWinter: !o.winter,
+      rooms: D.ROOM_ORDER.slice(), locked: o.research ? ["scope", "psych", "sunlamp", "shrinker"] : [],
+      diseases: all, unlock: o.ailments ? Object.fromEntries(all.map((k) => [k, 0])) : D.SANDBOX.unlock,
+      events: { emergency: ev.emergency[o.emergency], vip: ev.vip[o.vip], epidemic: ev.epidemic[o.epidemic], quake: ev.quake[o.quake], demands: !!o.demands },
+      intro: "Your own hospital, your own rules: no goals and no time limit. Build, experiment and see how big Bedside Manor can grow.",
+    };
+  };
+
   /* ---------- running the hospital: bank, prices, policy, courses ---------- */
   function defaults(S) {
     S.charge = S.charge || 1;
@@ -1381,10 +1395,10 @@
   }
 
   /* ---------- the game ---------- */
-  Sim.newGame = function (level = 0, diff = "normal") {
-    const L = D.LEVELS[level], df = D.DIFF[diff] || D.DIFF.normal;
+  Sim.newGame = function (level = 0, diff = "normal", custom = null) {
+    const L = custom || D.LEVELS[level], df = D.DIFF[diff] || D.DIFF.normal;
     S = Sim.S = {
-      level, diff, money: Math.round(L.money * df.money / 1000) * 1000, rep: L.rep, day: 0, mapVer: 0, nextId: 1, nextRoom: 1,
+      level: custom ? -1 : level, diff, custom, money: custom ? L.money : Math.round(L.money * df.money / 1000) * 1000, rep: L.rep, day: 0, mapVer: 0, nextId: 1, nextRoom: 1,
       rooms: [], objs: [], people: [], litter: [], regQueue: [], seatTaken: {},
       news: [], newsSeen: {}, paSeen: {}, spawnAcc: 0, secAcc: 0,
       stats: { arrived: 0, registered: 0, cured: 0, failed: 0, left: 0, collapsed: 0 },
@@ -1399,7 +1413,7 @@
   // helpers the mood needs: things of a kind within 3 tiles, litter within 3 tiles
   function near(p, type) { let n = 0; for (const o of S.objs) if (o.type === type && Math.abs(o.i + 0.5 - p.x) < 3.5 && Math.abs(o.j + 0.5 - p.y) < 3.5 && (type !== "plant" || o.water > 0.3)) n++; return Math.min(n, 2); }
   function litterNear(p) { let n = 0; for (const l of S.litter) if (Math.abs(l.i - p.x) < 3 && Math.abs(l.j - p.y) < 3) n += l.kind === "sick" ? 2 : 1; return Math.min(n, 6); }
-  function winter() { const m = Math.floor(S.day / MONTH) % 12; return m >= 10 || m <= 1; }
+  function winter() { if (LV().noWinter) return false; const m = Math.floor(S.day / MONTH) % 12; return m >= 10 || m <= 1; }
   Sim.winter = winter;
 
   Sim.update = function (dt) {
@@ -1407,18 +1421,18 @@
     S.near = near; S.litterNear = litterNear;
     const before = Math.floor(S.day);
     S.day += dt / DAY;
-    const LV = D.LEVELS[S.level];
-    if (LV.unlock) for (const k in LV.unlock) if (LV.unlock[k] > 0 && LV.unlock[k] <= S.day && !(S.seenDis || (S.seenDis = {}))[k]) {
+    const LL = LV();
+    if (LL.unlock) for (const k in LL.unlock) if (LL.unlock[k] > 0 && LL.unlock[k] <= S.day && !(S.seenDis || (S.seenDis = {}))[k]) {
       S.seenDis[k] = true; const dd = D.DISEASES[k];
-      news(`A new ailment turned up in ${LV.name}: ${dd.name}. It needs a ${ROOMS[dd.cure].name}.`, hasRoom(dd.cure) ? "good" : "bad");
+      news(`A new ailment turned up in ${LL.name}: ${dd.name}. It needs a ${ROOMS[dd.cure].name}.`, hasRoom(dd.cure) ? "good" : "bad");
     }
     // new patients: more with a better reputation
     if (S.objs.some((o) => o.type === "reception") || S.day > 6) {
       // word gets round slowly: few patients at first, the full stream after about six weeks
       const ramp = U.clamp(0.25 + S.day / 45, 0.25, 1);
-      const rate = (0.45 + S.rep / 500) * ramp * DF().rate * U.clamp(1.2 - 0.2 * S.charge, 0.7, 1.15);   // per day
+      const rate = (0.45 + S.rep / 500) * ramp * DF().rate * (LL.rate || 1) * U.clamp(1.2 - 0.2 * S.charge, 0.7, 1.15);   // per day
       const crowd = S.people.filter((p) => p.kind === "patient" && p.state !== "home").length;
-      if (crowd < Math.min(45, 12 + S.day * 0.8)) S.spawnAcc += (dt / DAY) * rate;
+      if (crowd < Math.min(LL.crowd || 45, 12 + S.day * 0.8)) S.spawnAcc += (dt / DAY) * rate;
       while (S.spawnAcc >= 1) { S.spawnAcc -= 1; spawnPatient(); }
     }
     for (const p of S.people) { if (p.kind === "patient") patientUpdate(p, dt); else if (p.kind === "vip") vipUpdate(p, dt); else staffUpdate(p, dt); }
@@ -1458,17 +1472,19 @@
     for (const r of Object.keys(D.STAFF)) S.cands[r] = Sim.candidates(r);
     if (LV().events.demands) demands();
     if (Sim.onMonth) Sim.onMonth(S.history[S.history.length - 1]);
-    const L = D.LEVELS[S.level];
-    if (S.history.length >= L.months && !S.won) { S.lost = true; S.lostWhy = "The year is over and the goals were not reached."; if (Sim.onEnd) Sim.onEnd(false); }
+    const L = LV();
+    if (L.months && S.history.length >= L.months && !S.won && !S.endless) { S.lost = true; S.lostWhy = "The year is over and the goals were not reached."; if (Sim.onEnd) Sim.onEnd(false); }
   }
   function checkGoals() {
-    const g = D.LEVELS[S.level].goals;
+    const L = LV(), g = L.goals;
+    // the sandbox: no goals; losing only when bankruptcy is switched on
+    if (L.sandbox) { if (L.bankrupt && S.money < -10000) { S.lost = true; S.lostWhy = "The hospital is bankrupt."; if (Sim.onEnd) Sim.onEnd(false); } return; }
     if (S.money < -10000) { S.lost = true; S.lostWhy = "The hospital is bankrupt."; if (Sim.onEnd) Sim.onEnd(false); return; }
     if (S.rep < 100 && S.day > 30) { S.lost = true; S.lostWhy = "Nobody trusts Bedside Manor any more."; if (Sim.onEnd) Sim.onEnd(false); return; }
     if (S.stats.collapsed > LV().maxCollapse) { S.lost = true; S.lostWhy = `More than ${LV().maxCollapse} patients collapsed in the corridors. The health authority has closed the hospital.`; if (Sim.onEnd) Sim.onEnd(false); return; }
     if (S.stats.cured >= g.cured && S.rep >= g.rep && S.money >= g.money) { S.won = true; if (Sim.onEnd) Sim.onEnd(true); }
   }
-  Sim.goals = () => { const g = D.LEVELS[S.level].goals; return [["Patients cured", S.stats.cured, g.cured], ["Reputation", Math.round(S.rep), g.rep], ["Bank balance", Math.round(S.money), g.money]]; };
+  Sim.goals = () => { const g = LV().goals; if (!g) return []; return [["Patients cured", S.stats.cured, g.cured], ["Reputation", Math.round(S.rep), g.rep], ["Bank balance", Math.round(S.money), g.money]]; };
   Sim.date = () => { const d = Math.floor(S.day), m = Math.floor(d / MONTH); return { day: (d % MONTH) + 1, month: m % 12, year: 1 + Math.floor(m / 12), m }; };
 
   /* ---------- saving ---------- */
