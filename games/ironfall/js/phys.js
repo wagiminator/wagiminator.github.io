@@ -12,7 +12,7 @@ window.XA = window.XA || {};
   const ONEWAY = new Uint8Array(32);
   ONEWAY[TL.PLAT] = 1; ONEWAY[TL.CRUMBLE] = 1;
 
-  const K = { RUN: 300, ACC: 2600, AIR_ACC: 1900, GRAV: 2300, JUMP_V: 930, MAX_FALL: 1150, PW: 28, PH: 70, PH_CROUCH: 44, GYRO_W: 28, GYRO_H: 34, GYRO_SPEED: 430, GYRO_JUMP: 790, CONV: 120, FAN_V: 430 };
+  const K = { SWIM_W: 30, SWIM_H: 58, RUN: 300, ACC: 2600, AIR_ACC: 1900, GRAV: 2300, JUMP_V: 930, MAX_FALL: 1150, PW: 28, PH: 70, PH_CROUCH: 44, GYRO_W: 28, GYRO_H: 34, GYRO_SPEED: 430, GYRO_JUMP: 790, CONV: 120, FAN_V: 430 };
   const P = (XA.Phys = { T, TL, K, SOLID, ONEWAY });
   P.solid = (id) => SOLID[id] === 1;
 

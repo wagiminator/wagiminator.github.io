@@ -3,6 +3,7 @@
 
 (function (XA) {
   const { U, Gfx } = XA;
+  const FALL = 4; // running frame with the legs apart, used while falling
   const TAU = U.TAU, PX = XA.Assets.PX, WAIST = XA.Assets.WAIST;
   const { circ, poly, rr } = Gfx;
   const Spr = (XA.Spr = {});
@@ -18,23 +19,24 @@
       return;
     }
     let leg = "leg_i", waist = 24.75;
-    if (o.state === "run") { let k = Math.floor((o.run || 0) * 8) & 7; if (o.back) k = 7 - k; leg = "leg_r" + k; waist = WAIST[k]; }
-    else if (o.state === "jump") { leg = o.vy > 120 ? "leg_r6" : "leg_j"; waist = 24; }
-    else if (o.state === "crouch") { leg = "leg_k"; waist = 17; }
+    if (o.state === "run") { const n = WAIST.length; let k = Math.floor((o.run || 0) * n) % n; if (o.back) k = n - 1 - k; leg = "leg_r" + k; waist = WAIST[k]; }
+    else if (o.state === "swim") { const k = Math.floor((o.run || 0) * 14) % 14; leg = "leg_s" + (k < 8 ? k : 14 - k); waist = 21; }
+    else if (o.state === "jump") { leg = o.vy > 120 ? "leg_r" + FALL : "leg_j"; waist = 24; }
+    else if (o.state === "crouch") { leg = "leg_k"; waist = 13.5; }
     else waist += Math.sin((o.t || 0) * 2.4) > 0.3 ? 0 : -0.62;
     let la = face > 0 ? o.aim || 0 : Math.PI - (o.aim || 0);
     la = Math.atan2(Math.sin(la), Math.cos(la));
     const wy = y - waist * PX, w = { flip, white: o.flash ? 1 : 0 };
     if (o.jet || (o.state === "jump" && o.vy < -200)) {
-      // flames of the backpack
-      const n = o.jet ? 16 + Math.random() * 12 : 8 + Math.random() * 6, bx = x - face * 22, by = wy - 2;
-      for (const [q, c] of [[1, "#ff6a20"], [0.66, "#ffd060"], [0.36, "#ffffff"]]) { ctx.fillStyle = c; ctx.fillRect(bx - 4.8 * q, by, 9.6 * q, n * q); }
-      Gfx.glowAt(ctx, "255,150,60", bx, by + 8, o.jet ? 34 : 18, 0.7, true);
+      // the backpack burns: a flame in pixel rows straight below its nozzle
+      const bx = x - face * 17.6, by = wy - 7, n = (o.jet ? 11 : 6) + Math.floor(Math.random() * (o.jet ? 6 : 4));
+      for (let q = 0; q < n; q++) { const f = 1 - q / n, h = Math.max(1, Math.round(2.6 * Math.sqrt(f))); for (const [c, k] of [["#ff6a20", h], ["#ffd060", h - 1], ["#ffffff", h - 2]]) if (k > 0 && (k === h || f > (k === h - 1 ? 0.3 : 0.55))) { ctx.fillStyle = c; ctx.fillRect(bx - k * PX, by + q * PX, k * 2 * PX, PX + 0.1); } }
+      Gfx.glowAt(ctx, "255,150,60", bx, by + 7, o.jet ? 30 : 17, 0.7, true);
     }
     Gfx.spr(ctx, leg, x, wy, w);
     Gfx.spr(ctx, "tor_" + Spr.torso(la), x, wy, w);
     if (o.muzzle > 0) {
-      const sy = y - (o.state === "crouch" ? 39 : 51), mx = x + Math.cos(o.aim) * 42, my = sy + Math.sin(o.aim) * 42;
+      const sy = y - (o.state === "crouch" ? 33.5 : o.state === "swim" ? 45 : 51), mx = x + Math.cos(o.aim) * 42, my = sy + Math.sin(o.aim) * 42;
       Gfx.glowAt(ctx, o.muzzleRGB || "255,220,140", mx, my, 26 * o.muzzle, 1, true);
       ctx.fillStyle = "#fff"; const q = Math.round(4 * o.muzzle) * 1.6; ctx.fillRect(mx - q, my - 1.6, q * 2, 3.2); ctx.fillRect(mx - 1.6, my - q, 3.2, q * 2);
     }

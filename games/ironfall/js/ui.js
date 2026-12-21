@@ -148,7 +148,7 @@
     t: 0, idle: 0, menu: null,
     enter() {
       this.t = 0; this.idle = 0; A.playSong("title"); XA.Main.setCursor(true); Fx.clear();
-      const last = Math.min(Store.get("reached", 0), G.STAGES.length - 1), items = [{ label: "START GAME", action: () => { G.newRun(0); setState("play", { stage: 0 }); } }];
+      const last = Math.min(G.reached(), G.STAGES.length - 1), items = [{ label: "START GAME", action: () => { G.newRun(0); setState("play", { stage: 0 }); } }];
       this.from = last;
       if (last > 0) items.push({ label: () => `STAGE < ${this.from + 1} >`, action: () => { G.newRun(this.from); setState("play", { stage: this.from }); }, adjust: (d) => { this.from = (this.from + d + last + 1) % (last + 1); A.sfx("menuMove"); } });
       items.push({ label: "HIGHSCORES", action: () => setState("highscores") }, { label: "OPTIONS", action: () => setState("options", "title") }, { label: "CONTROLS", action: () => setState("controls") });
@@ -197,7 +197,7 @@
 
   /* ---------- Controls ---------- */
   const ROWS = [["ACTION", "KEYBOARD", "MOUSE", "GAMEPAD"], ["RUN, AIM, CROUCH", "ARROWS OR WASD", "MOVE: AIM", "STICK, D-PAD"], ["JUMP", "SPACE, K", "", "A"], ["FIRE", "J, X", "LEFT", "X, RT"], ["LIGHTNING BEAM", "L, C (HOLD)", "RIGHT", "Y, RB"],
-    ["POWER LINE", "I, V", "MIDDLE", "LB, LT"], ["GYROSCOPE", "SHIFT, G", "WHEEL", "B"], ["DROP DOWN", "DOWN + JUMP", "", "DOWN + A"], ["LOOK UP / DOWN", "HOLD UP / DOWN", "", "HOLD"], ["MAP", "TAB", "", "BACK"], ["PAUSE", "ESC, P", "", "START"]];
+    ["POWER LINE", "I, V", "MIDDLE", "LB, LT"], ["GYROSCOPE", "SHIFT, G", "WHEEL", "B"], ["DROP DOWN", "DOWN + JUMP", "", "DOWN + A"], ["LOOK UP / DOWN", "HOLD UP / DOWN", "", "HOLD"], ["DIVING BOOST", "SPACE, K", "", "A"], ["MAP", "TAB", "", "BACK"], ["PAUSE", "ESC, P", "", "START"]];
   States.controls = {
     t: 0, enter() { this.t = 0; },
     input() { if (this.t > 0.2 && (I.hit("back") || I.hit("confirm") || I.mouse.clicked)) { A.sfx("menuBack"); setState("title"); } },
@@ -205,7 +205,7 @@
     draw(ctx) {
       art(ctx, "title", 0.8); big(ctx, "CONTROLS", W / 2, 60, 40);
       panel(ctx, 60, 108, W - 120, 366);
-      ROWS.forEach((r, i) => r.forEach((s, k) => txt(ctx, s, [80, 400, 720, 930][k], 132 + i * 32, 16, i === 0 ? "#ffb050" : k === 0 ? "#ffffff" : "#a8dcff", "left")));
+      ROWS.forEach((r, i) => r.forEach((s, k) => txt(ctx, s, [80, 400, 720, 930][k], 130 + i * 29.5, 16, i === 0 ? "#ffb050" : k === 0 ? "#ffffff" : "#a8dcff", "left")));
       const L = ["RED SWITCHES OPEN GATES. SHOOT THEM. THE MAP SHOWS WHERE THEY ARE.", "DIAMOND BLOCKS, CRACKED ROCK AND SOME EMPTY PLACES HIDE BONUS ITEMS.", "THE GYROSCOPE IS INVINCIBLE, FITS THROUGH LOW TUNNELS AND DROPS MINES.", "THE BEAM TURNS WITH UP AND DOWN AND REACHES AROUND THE CORNER.", "FULLSCREEN: F   SOUND ON/OFF: M"];
       L.forEach((s, i) => txt(ctx, s, W / 2, 506 + i * 28, 14, "#d8dce8"));
       if (Math.floor(this.t * 2) % 2 === 0) txt(ctx, "PRESS FIRE TO RETURN", W / 2, H - 38, 16, "#ffd890");
@@ -287,7 +287,7 @@
   function mapImage() {
     const lv = G.lv, s = (map.s = Math.max(2, Math.floor(Math.min((W - 120) / lv.w, (H - 170) / lv.h)))), c = map.c, mw = Math.ceil(lv.w / 4);
     c.width = lv.w * s; c.height = lv.h * s;
-    const g = c.getContext("2d"), P = XA.Phys, wc = ["#a8683c", "#7a5ad0", "#6a9a3a", "#98a0ac", "#4a80d0"][lv.stage.world], wd = ["#4a2a1c", "#33265e", "#2c401c", "#3e444c", "#1e3560"][lv.stage.world];
+    const g = c.getContext("2d"), P = XA.Phys, wc = ["#a8683c", "#7a5ad0", "#6a9a3a", "#98a0ac", "#4a80d0", "#40a0b0"][lv.stage.world], wd = ["#4a2a1c", "#33265e", "#2c401c", "#3e444c", "#1e3560", "#184858"][lv.stage.world];
     for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) {
       if (!lv.seen[(y >> 2) * mw + (x >> 2)]) continue;
       const id = lv.tiles[y * lv.w + x], open = (a, b) => a >= 0 && b >= 0 && a < lv.w && b < lv.h && !P.solid(lv.tiles[b * lv.w + a]);
