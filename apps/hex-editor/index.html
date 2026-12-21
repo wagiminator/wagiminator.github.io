@@ -43,6 +43,8 @@
         <label class="field sm"><span>Read as</span><select id="how"><option value="auto">Detect format</option><option value="bin">Binary</option></select></label>
         <label class="field sm" id="base-f"><span>Binary at address</span><input id="base" value="0" spellcheck="false"></label>
         <span class="hint">or drop a file here</span>
+        <button type="button" class="btn" id="btn-append" disabled title="Add the bytes of a binary file as a new region">Append BIN…</button>
+        <label class="field sm"><span>Append at address</span><input id="app-at" placeholder="after the end" spellcheck="false"></label>
       </div>
       <div class="bar-save" id="save-bar">
         <label class="field sm"><span>Save as</span><select id="fmt">
@@ -127,6 +129,7 @@
           <li><b>Formats:</b> Intel HEX and S-records with all address records, UF2 (also with family), ELF (32 and 64 bit, Arm, RISC-V, AVR, …) and anything else as binary. The format is detected from the content; <i>Read as Binary</i> shows a HEX file as text bytes.</li>
           <li><b>ELF:</b> the image shows the loadable segments at their load addresses, as <code>objcopy</code> writes them for the programmer; <i>File</i> shows the ELF file itself. Both edit the same bytes, and <i>ELF (changed)</i> saves the file with the changes. Click a symbol to go to it.</li>
           <li><b>Saving:</b> only the ticked regions are saved. Binary fills the gaps between regions; a binary starts at the lowest address saved.</li>
+          <li><b>Appending:</b> <i>Append BIN…</i> adds the bytes of a binary file as a new region, right after the last byte or at the address you enter, for example a bootloader, data or a second program. Save the result as HEX, BIN, S-record or UF2.</li>
         </ul>
         <ul>
           <li><b>Editing:</b> click a byte, then type hex digits (or text in the right column; Tab switches). Shift with arrows or mouse selects; Ctrl+Z and Ctrl+Y undo and redo; Ctrl+A selects everything; Ctrl+C copies the selection as hex. Changed bytes are marked.</li>
@@ -138,6 +141,7 @@
   </main>
 
   <input type="file" id="file" hidden>
+  <input type="file" id="file-app" hidden>
 
   <footer class="site-footer">
     Hex Editor by <a href="https://github.com/wagiminator">wagiminator</a>. Your files stay on your computer.

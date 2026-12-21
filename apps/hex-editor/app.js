@@ -3,7 +3,7 @@
   "use strict";
   var HX = window.HX, $ = function (id) { return document.getElementById(id); }, hexN = HX.hexN, h2 = HX.hex2;
 
-  var st = { name: "", img: null, file: null, origFile: null, view: "image", le: true, include: [], fileRegions: null };
+  var st = { name: "", img: null, file: null, origFile: null, view: "image", le: true, include: [], fileRegions: null, appended: 0 };
   var S = { width: 16, fmt: "hex", rl: 16, fill: "FF", fam: "", how: "auto", base: "0" };
   if (window.innerWidth < 600) S.width = 8;
   try { Object.assign(S, JSON.parse(localStorage.getItem("hexed.settings")) || {}); } catch (e) { /* defaults */ }
@@ -39,7 +39,7 @@
       var u8 = new Uint8Array(await f.arrayBuffer());
       var base = parseAddr(S.base);
       var img = HX.read(f.name, u8, S.how, isFinite(base) ? base : 0);
-      st.name = f.name; st.img = img; st.view = "image"; st.fileRegions = null;
+      st.name = f.name; st.img = img; st.view = "image"; st.fileRegions = null; st.appended = 0;
       if (img.info.elf) { st.file = u8; st.origFile = u8.slice(); img.regions.forEach(function (r) { r.orig = st.origFile.subarray(r.fileOff, r.fileOff + r.data.length); }); }
       else { st.file = null; st.origFile = null; }
       st.include = img.regions.map(function () { return true; });
@@ -66,8 +66,10 @@
     if (img.start != null) parts.push("entry " + addr(img.start));
     if (st.view === "file") parts.push("showing the ELF file");
     if (mod) parts.push('<span class="mod">' + mod.toLocaleString("en") + " byte" + (mod === 1 ? "" : "s") + " changed</span>");
+    if (st.appended) parts.push('<span class="mod">' + st.appended.toLocaleString("en") + " bytes appended</span>");
     info(parts.join(" · "));
     $("view-seg").hidden = !img.info.elf;
+    $("btn-append").disabled = st.view !== "image";
     $("v-image").setAttribute("aria-pressed", String(st.view === "image"));
     $("v-file").setAttribute("aria-pressed", String(st.view === "file"));
   }
@@ -78,6 +80,33 @@
   document.addEventListener("dragleave", function () { if (--dc <= 0) { dc = 0; document.body.classList.remove("dragging"); } });
   document.addEventListener("dragover", function (e) { e.preventDefault(); });
   document.addEventListener("drop", function (e) { e.preventDefault(); dc = 0; document.body.classList.remove("dragging"); var f = e.dataTransfer.files[0]; if (f) openFile(f); });
+  // appending: the bytes of a binary file as a new region, after the end or at an address
+  async function appendFile(f) {
+    if (!st.img || st.view !== "image") return;
+    try {
+      var data = new Uint8Array(await f.arrayBuffer()), v = $("app-at").value.trim();
+      var R = st.img.regions, at = v ? parseAddr(v) : (R.length ? grid.last() + 1 : 0);
+      if (!isFinite(at)) { $("app-at").classList.add("bad"); info("The address to append at is not a hex number.", true); return; }
+      if (!data.length) { info("<b>" + esc(f.name) + "</b> is empty.", true); return; }
+      var hit = R.findIndex(function (r) { return at < r.addr + r.data.length && at + data.length > r.addr; });
+      if (hit >= 0) { info(esc(f.name) + " (" + data.length.toLocaleString("en") + " bytes) at " + addr(at) + " would overlap " + esc(R[hit].name || "Region " + (hit + 1)) + ". Enter a free address.", true); return; }
+      var i = 0; while (i < R.length && R[i].addr < at) i++;
+      R.splice(i, 0, { addr: at, data: data, name: "Appended: " + f.name });
+      st.include.splice(i, 0, true);
+      st.appended += data.length;
+      grid.setRegions(R, true);
+      $("empty").hidden = true;
+      fileUi(); listsUi(); saveUi();
+      grid.goto(at); grid.reveal(at, true); grid.render(); grid.el.focus();
+      $("status").textContent = "Appended " + f.name + ": " + data.length.toLocaleString("en") + " bytes at " + addr(at) + ".";
+    } catch (e) {
+      info("Cannot read " + esc(f.name) + ": " + esc(e.message) + ".", true);
+    }
+  }
+  $("btn-append").addEventListener("click", function () { $("file-app").click(); });
+  $("file-app").addEventListener("change", function () { if (this.files[0]) appendFile(this.files[0]); this.value = ""; });
+  $("app-at").addEventListener("input", function () { this.classList.toggle("bad", !!this.value.trim() && !isFinite(parseAddr(this.value))); });
+
   $("how").value = S.how; $("base").value = S.base;
   function howUi() { $("base-f").hidden = false; }
   $("how").addEventListener("change", function () { S.how = this.value; save(); howUi(); });
@@ -318,7 +347,8 @@
     $("opt-fam").innerHTML = html;
   }
   function saveUi() {
-    var has = !!(st.img && st.img.regions.length), elf = !!(st.img && st.img.info.elf);
+    // appended regions are not part of the ELF file, so it can no longer be saved as such
+    var has = !!(st.img && st.img.regions.length), elf = !!(st.img && st.img.info.elf && !st.appended);
     $("fmt").querySelector('option[value="elf"]').disabled = !elf;
     if (S.fmt === "elf" && !elf) S.fmt = "hex";
     $("fmt").value = S.fmt; $("opt-rl").value = S.rl; $("opt-fill").value = S.fill; $("opt-fam").value = S.fam;
@@ -360,6 +390,6 @@
 
   // ================================================================ start
   famOptions(); howUi(); saveUi(); cursorUi();
-  window.addEventListener("beforeunload", function (e) { if (st.img && grid.modified()) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("beforeunload", function (e) { if (st.img && (grid.modified() || st.appended)) { e.preventDefault(); e.returnValue = ""; } });
   window.HEXAPP = { st: st, grid: grid };
 })();
