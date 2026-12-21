@@ -810,16 +810,16 @@ Code: `js/physics.js` (rigid-body engine), `js/levels.js` (materials, sheep and 
 
 ### Ironfall
 
-Run-and-gun action platformer as a homage to the C64/Amiga classic Turrican (Rainbow Arts, 1990). All graphics are drawn by code, music and sound effects are synthesized with the Web Audio API.
+Run-and-gun action platformer as a homage to the C64/Amiga classic Turrican (Rainbow Arts, 1990), with pixel-art graphics, a title picture, a sampled soundtrack and optional CRT scanlines.
 
-- Five worlds with two large stages each (Alien Frontier, Crystal Caverns, Bio Hive, Steel Foundry, Machine Core) and five bosses: Iron Fist, Crystal Widow, Hive Mind, Titan Walker and the Overmind. Levels scroll in all directions, with climbing shafts, drops, liquids, spikes, crushers, moving platforms, checkpoints, a time limit, hidden ledges and secret tunnels.
-- Five main weapons with four power levels (Spread Shot, Laser, Rebound, Flamer, Homing), the rotating lightning beam, power lines and the gyroscope; floating blocks release power-ups, diamonds and extra lives. 20 enemy types.
-- Multi-layer parallax backgrounds, large particle explosions with shock waves and debris; tracker-style soundtrack with a track for every world and boss music.
-- Short voice announcements for extras, checkpoints, bosses and the end of a stage (Web Speech API, can be switched off).
-- Keyboard, mouse (360° aiming) and gamepad controls, fullscreen mode (F).
+- Eleven large, labyrinthine stages in five worlds: over and under a canyon, up a mountain, down a chasm, through a flooded temple, a living hive, a foundry and an assembly tower, a jetpack flight through the reactor tunnel and the way up into the machine core. Five bosses that fill the screen: Iron Fist, Crystal Widow, Hive Mind, Titan Walker and the Overmind.
+- Map of everything seen so far (Tab), switches and gates, lifts, fans, conveyor belts, presses, force fields, crumbling ledges, hidden blocks, false walls, secret chambers and tunnels for the gyroscope. All ledges, items, lifts and switches were checked with the game's own physics: everything can be reached.
+- Five main weapons with four power levels (Spread Shot, Laser, Rebound, Flamer, Homing), the rotating lightning beam, power lines and the gyroscope; 21 enemy types.
+- Sampled soundtrack with a track for every world, the flight, the bosses and the ending (or the synthesized tracker version), sampled sound effects and a recorded announcer.
+- Keyboard, mouse (360° aiming) and gamepad controls, fullscreen mode (F). Stages already reached can be chosen in the title menu.
 - Top 10 highscore list stored in the browser; entering a name is optional.
 
-Code: `js/levels.js` (worlds, stages, level builder), `js/game.js` (player, weapons, physics, stage flow), `js/enemies.js` (enemy types), `js/bosses.js` (bosses), `js/themes.js` (parallax layers, tiles, liquids), `js/sprites.js` (suit, items, projectiles), `js/gfx.js` (drawing helpers, particles), `js/audio.js` (music, sound and voice), `js/ui.js` (screens, HUD), `js/main.js` (main loop); see `games/ironfall/README.md`.
+Code: `js/phys.js` (tiles, movement, collisions), `js/maps.js` (the maps), `js/levels.js` (worlds, stages), `js/game.js` (player, weapons, stage flow), `js/enemies.js` (enemy types), `js/bosses.js` (bosses), `js/themes.js` (backdrops, tiles, liquids), `js/sprites.js` (suit, items, projectiles), `js/gfx.js` (sprites, particles), `js/audio.js` and `js/sfx.js` (music, sound and voice), `js/ui.js` (screens, HUD, map), `js/main.js` (main loop); see `games/ironfall/README.md`.
 
 ### Alien Armada
 

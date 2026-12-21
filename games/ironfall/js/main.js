@@ -10,7 +10,7 @@
   const ctx = canvas.getContext("2d");
   const view = { scale: 1, ox: 0, oy: 0, dpr: 1 };
 
-  const Main = (XA.Main = { state: "boot", shakeOn: Store.get("shake", true) });
+  const Main = (XA.Main = { state: "boot", shakeOn: Store.get("shake", true), scanlines: Store.get("scanlines", true), deviceScale: 1 });
   let cur = States.boot;
 
   function setState(name, arg) {
@@ -30,7 +30,8 @@
     view.dpr = dpr;
     view.scale = Math.min(canvas.width / W, canvas.height / H);
     view.ox = (canvas.width - W * view.scale) / 2;
-    view.oy = (canvas.height - H * view.scale) / 2;
+    view.ox = Math.round(view.ox); view.oy = Math.round((canvas.height - H * view.scale) / 2);
+    Main.deviceScale = view.scale;
   }
   window.addEventListener("resize", resize);
   resize();
@@ -109,6 +110,7 @@
     }
     ctx.save();
     ctx.beginPath(); ctx.rect(-30, -30, W + 60, H + 60); ctx.clip();
+    ctx.imageSmoothingEnabled = false;
     cur.draw(ctx);
     if (Fx.flash > 0.01) { ctx.fillStyle = `rgba(${Fx.flashRGB},${Math.min(1, Fx.flash)})`; ctx.fillRect(-30, -30, W + 60, H + 60); }
     ctx.restore();
@@ -117,6 +119,25 @@
     ctx.fillStyle = "#000";
     if (view.ox > 0) { ctx.fillRect(0, 0, view.ox, canvas.height); ctx.fillRect(canvas.width - view.ox, 0, view.ox, canvas.height); }
     if (view.oy > 0) { ctx.fillRect(0, 0, canvas.width, view.oy); ctx.fillRect(0, canvas.height - view.oy, canvas.width, view.oy); }
+    if (Main.scanlines) drawScanlines();
+  }
+
+  /* ---------- Scanlines like on a CRT: a thin dark line at the bottom of every Amiga pixel row (2 logical pixels) ---------- */
+  let scanPat = null, scanP = 0;
+  function drawScanlines() {
+    const p = Math.max(2, Math.round(2 * view.scale));
+    if (p !== scanP) {
+      scanP = p;
+      const c = document.createElement("canvas"); c.width = 4; c.height = p;
+      const g = c.getContext("2d"), d = Math.max(1, Math.floor(p / 3));
+      g.fillStyle = "rgba(0,0,0,0.22)"; g.fillRect(0, p - d, 4, d);
+      scanPat = ctx.createPattern(c, "repeat");
+    }
+    ctx.save();
+    ctx.translate(Math.round(view.ox), Math.round(view.oy));
+    ctx.fillStyle = scanPat;
+    ctx.fillRect(0, 0, Math.round(W * view.scale), Math.round(H * view.scale));
+    ctx.restore();
   }
 
   // adaptive effect quality: fewer particles if the machine cannot keep up
@@ -135,6 +156,7 @@
     if (dt > 0 && dt < 0.25) adapt(dt);
     if (dt > 0.25) dt = 0.25;
     if (dt < 0) dt = 0;
+    if (Math.abs(dt - STEP) < STEP * 0.2) dt = STEP; // 60 Hz screens: exactly one step per picture
     I.poll(dt);
     if (wakeRetry > 0) wakeRetry -= dt; else updateWakeLock();
     checkSecret();
@@ -154,14 +176,9 @@
     for (let i = 0; i < n; i++) if (cur.update) cur.update(STEP);
   };
 
-  function start() {
-    setState("boot");
-    requestAnimationFrame(frame);
-  }
-  if (document.fonts && document.fonts.load) {
-    Promise.race([
-      Promise.all([document.fonts.load("900 40px Orbitron"), document.fonts.load("600 20px Rajdhani")]),
-      new Promise((r) => setTimeout(r, 1500)),
-    ]).then(start, start);
-  } else start();
+  function start() { requestAnimationFrame(frame); }
+  setState("boot");
+  XA.Assets.load();
+  if (document.fonts && document.fonts.load) Promise.race([document.fonts.load("16px 'Press Start 2P'"), new Promise((r) => setTimeout(r, 1500))]).then(start, start);
+  else start();
 })(window.XA);

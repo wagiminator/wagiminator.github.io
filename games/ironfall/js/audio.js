@@ -1,13 +1,18 @@
-/* Ironfall: synthesized music (tracker style), sound effects and voice announcements.
+/* Ironfall: soundtrack (recorded tracks or a synthesized tracker version), sound effects and voice announcements.
    All tunes are original compositions in the style of late-80s Amiga action game soundtracks. */
 "use strict";
 
 (function (XA) {
   const Store = XA.Store;
   const A = (XA.Audio = {
-    ctx: null, musicVol: Store.get("musicVol", 0.7), sfxVol: Store.get("sfxVol", 0.8), muted: false,
+    ctx: null, muted: false,
     song: null, songName: null, step: 0, nextTime: 0, lastSfx: {},
   });
+
+  // volume levels 0-10, 8 is the normal loudness
+  const MUSIC_STEP = 1 / 8, SFX_STEP = 0.5 / 8;
+  A.musicLvl = Store.get("musicLvl", 8); A.musicVol = A.musicLvl * MUSIC_STEP;
+  A.sfxLvl = Store.get("sfxLvl", 8); A.sfxVol = A.sfxLvl * SFX_STEP;
 
   const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
   const NOTE = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
@@ -141,6 +146,9 @@
     A.master = ctx.createGain(); A.master.gain.value = 1; A.master.connect(A.comp);
     A.musicBus = ctx.createGain(); A.musicBus.gain.value = A.musicVol * 0.5; A.musicBus.connect(A.master);
     A.sfxBus = ctx.createGain(); A.sfxBus.gain.value = A.sfxVol; A.sfxBus.connect(A.master);
+    A.synBus = ctx.createGain(); A.synBus.gain.value = 1.6; A.synBus.connect(A.sfxBus);
+    // the recorded tracks are mastered already: past the compressor
+    A.trackBus = ctx.createGain(); A.trackBus.gain.value = Mus.gain(); A.trackBus.connect(ctx.destination);
     // Reverb (generated impulse response)
     A.reverb = ctx.createConvolver();
     const len = Math.floor(ctx.sampleRate * 1.8), ir = ctx.createBuffer(2, len, ctx.sampleRate);
@@ -163,15 +171,17 @@
     const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), nd = nb.getChannelData(0);
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     A.noiseBuf = nb;
+    decodeAll();
     setInterval(tick, 25);
     if (A.pendingSong) { const s = A.pendingSong; A.pendingSong = null; A.playSong(s); }
   };
 
-  A.setMusicVol = (v) => { A.musicVol = v; Store.set("musicVol", v); if (A.musicBus) A.musicBus.gain.value = v * 0.5; };
-  A.setSfxVol = (v) => { A.sfxVol = v; Store.set("sfxVol", v); if (A.sfxBus) A.sfxBus.gain.value = v; };
+  A.setMusicLvl = (n) => { A.musicLvl = n; A.musicVol = n * MUSIC_STEP; Store.set("musicLvl", n); if (A.musicBus) A.musicBus.gain.value = A.musicVol * 0.5; Mus.vol(); };
+  A.setSfxLvl = (n) => { A.sfxLvl = n; A.sfxVol = n * SFX_STEP; Store.set("sfxLvl", n); if (A.sfxBus) A.sfxBus.gain.value = A.sfxVol; };
   A.toggleMute = () => {
     A.muted = !A.muted;
     if (A.master) A.master.gain.setTargetAtTime(A.muted ? 0 : 1, A.ctx.currentTime, 0.02);
+    Mus.vol();
     return A.muted;
   };
 
@@ -353,19 +363,23 @@
     }
   }
 
+  const ALIAS = { fly: "level5", ending: "shop" }; // synthesized stand-ins for tracks that only exist as recordings
   A.playSong = function (name) {
     if (A.songName === name) return;
     A.songName = name;
     if (!A.ctx) { A.pendingSong = name; return; }
-    const def = SONGS[name];
-    if (!def) { A.song = null; return; }
+    A.song = null;
+    if (A.sampled) { Mus.play(name); return; }
+    Mus.stop();
+    const def = SONGS[ALIAS[name] || name];
+    if (!def) return;
     if (!def._p) def._p = prepare(def);
     A.song = def._p;
     A.step = 0;
     A.nextTime = A.ctx.currentTime + 0.1;
     A.delay.delayTime.value = (60 / def.bpm) * 0.75;
   };
-  A.stopMusic = function () { A.song = null; A.songName = null; A.pendingSong = null; };
+  A.stopMusic = function () { A.song = null; A.songName = null; A.pendingSong = null; Mus.stop(); };
 
   /* ---------- Sound effects ---------- */
   function osc(t, type, f0, f1, dur, vol, dest, curve) {
@@ -378,7 +392,7 @@
     }
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-    o.connect(g); g.connect(dest || A.sfxBus);
+    o.connect(g); g.connect(dest || A.synBus);
     o.start(t); o.stop(t + dur + 0.02);
     return g;
   }
@@ -389,7 +403,7 @@
     f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-    n.connect(f); f.connect(g); g.connect(A.sfxBus);
+    n.connect(f); f.connect(g); g.connect(A.synBus);
     if (rev) { const r = ctx.createGain(); r.gain.value = rev; g.connect(r); r.connect(A.reverbS); }
     return g;
   }
@@ -464,6 +478,8 @@
     const t = A.ctx.currentTime, last = A.lastSfx[name] || 0;
     if (t - last < (GAP[name] || 0.025)) return;
     A.lastSfx[name] = t;
+    if (name === "beam" && A.buf.beam) { A.loop("beam", true); return; }
+    if (playSample(name)) return;
     const f = SFX[name];
     if (f) f(t + 0.005);
   };
@@ -472,6 +488,7 @@
   A.jingle = function (name) {
     if (!A.ctx) return;
     A.stopMusic();
+    if (A.sampled) { Mus.play(name === "gameover" ? "j_gameover" : "j_clear", true); return; }
     const t = A.ctx.currentTime + 0.05;
     const seq = {
       clear: [[72, 0.12], [76, 0.12], [79, 0.12], [84, 0.36], [83, 0.12], [84, 0.6]],
@@ -484,7 +501,7 @@
     for (const [m, d] of seq) { voiceLead(x, m, d * 0.95, "square"); voiceLead(x, m - 12, d * 0.95, "soft"); x += d; }
   };
 
-  /* ---------- Speech: short announcements through the Web Speech API ---------- */
+  /* ---------- Speech: recorded announcements, with the speech output of the browser as a fallback ---------- */
   A.voiceOn = Store.get("voice", true);
   A.setVoice = (on) => { A.voiceOn = on; Store.set("voice", on); if (!on && window.speechSynthesis) speechSynthesis.cancel(); };
   let voice = null;
@@ -500,16 +517,139 @@
   A.lastSay = 0; A.said = [];
   A.say = function (text, opt = {}) {
     A.said.push(text); if (A.said.length > 20) A.said.shift();
-    if (!A.voiceOn || A.muted || !window.speechSynthesis) return;
+    if (!A.voiceOn || A.muted) return;
     const now = performance.now();
     if (!opt.force && now - A.lastSay < (opt.gap || 700)) return;
     A.lastSay = now;
+    if (A.voice(opt.key || VKEY[text]) || !window.speechSynthesis) return;
     try {
       if (opt.interrupt !== false) speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       if (voice || pickVoice()) u.voice = voice;
-      u.lang = "en-US"; u.rate = opt.rate || 1.0; u.pitch = opt.pitch ?? 0.75; u.volume = Math.min(1, A.sfxVol + 0.2);
+      u.lang = "en-US"; u.rate = opt.rate || 1.0; u.pitch = opt.pitch ?? 0.75; u.volume = Math.min(1, A.sfxVol * 1.6 + 0.2);
       speechSynthesis.speak(u);
     } catch (e) { /* speech not available */ }
+  };
+
+  /* ---------- Sampled soundtrack: two audio elements per track that cross-fade at the loop point ---------- */
+  const XF = 1.6; // cross-fade seconds
+  const Mus = {
+    cur: null,
+    old: [],
+    gain() { return A.muted ? 0 : A.musicVol * 0.9; },
+    // an element routed through the track bus carries only its fade; the loudness is the bus's
+    setV(e, v) { e._v = v; e.volume = e._bus ? Math.max(0, Math.min(1, v)) : Math.min(1, Mus.gain() * v); },
+    vol() {
+      if (A.trackBus) A.trackBus.gain.value = Mus.gain();
+      if (Mus.cur) for (const e of Mus.cur.els) Mus.setV(e, e._v || 0);
+    },
+    el(name) {
+      const e = new Audio("assets/music/" + name + ".mp3");
+      e.preload = "auto"; e._v = 0;
+      if (A.trackBus) { try { A.ctx.createMediaElementSource(e).connect(A.trackBus); e._bus = true; } catch (err) { /* plays directly */ } }
+      return e;
+    },
+    play(name, once) {
+      Mus.stop();
+      const els = once ? [Mus.el(name)] : [Mus.el(name), Mus.el(name)];
+      Mus.cur = { name, els, act: 0, once, xf: false };
+      const e = els[0];
+      Mus.setV(e, 1);
+      const p = e.play(); if (p && p.catch) p.catch(() => { A.pendingSong = A.songName; });
+    },
+    stop() {
+      if (!Mus.cur) return;
+      for (const e of Mus.cur.els) if (!e.paused) Mus.old.push(e);
+      Mus.cur = null;
+    },
+    tick(dt) {
+      for (const e of Mus.old) { Mus.setV(e, Math.max(0, (e._v || 0) - dt / 0.5)); if (e._v <= 0) e.pause(); }
+      Mus.old = Mus.old.filter((e) => !e.paused);
+      const c = Mus.cur;
+      if (!c || c.once) return;
+      const a = c.els[c.act], b = c.els[1 - c.act];
+      if (!a.duration || isNaN(a.duration)) return;
+      if (!c.xf && a.currentTime > a.duration - XF) {
+        c.xf = true; b.currentTime = 0; Mus.setV(b, 0);
+        const p = b.play(); if (p && p.catch) p.catch(() => {});
+      }
+      if (c.xf) {
+        Mus.setV(b, Math.min(1, b._v + dt / XF)); Mus.setV(a, Math.max(0, 1 - b._v));
+        if (b._v >= 1 || a.ended) { a.pause(); c.act = 1 - c.act; c.xf = false; }
+      }
+    },
+  };
+  let lastTick = performance.now();
+  setInterval(() => { const now = performance.now(); Mus.tick(Math.min(0.5, (now - lastTick) / 1000)); lastTick = now; }, 50);
+  A.Mus = Mus;
+  A.sampled = Store.get("sampled", true);
+  A.setSampled = (on) => {
+    A.sampled = on; Store.set("sampled", on);
+    const s = A.songName; A.songName = null; A.stopMusic(); if (s) A.playSong(s);
+  };
+  // the music elements must be unlocked by a user gesture: retry a song that was refused
+  window.addEventListener("pointerdown", () => { if (A.pendingSong && A.ctx) { const s = A.pendingSong; A.pendingSong = null; A.songName = null; A.playSong(s); } });
+  window.addEventListener("keydown", () => { if (A.pendingSong && A.ctx) { const s = A.pendingSong; A.pendingSong = null; A.songName = null; A.playSong(s); } });
+
+  /* ---------- Sampled sound effects and voices (base64 in js/sfx.js, decoded once) ---------- */
+  A.buf = {};
+  // effect: [sample, playback rate, gain]
+  const SMAP = {
+    spread: ["spread", 1, 0.3], laser: ["laser", 1, 0.32], bounce: ["bounce", 1, 0.3], flame: ["flame", 1, 0.26], homing: ["missile", 1.25, 0.28], line: ["line", 1, 0.95], gyro: ["gyro", 1, 0.55],
+    hit: ["hit", 1, 0.25], clang: ["clang", 1, 0.2], eshot: ["eshot", 1, 0.3], eshot2: ["eshot2", 1, 0.32], missile: ["missile", 1, 0.4], mine: ["mine", 1, 0.45], zap: ["zap", 1, 0.32], charge: ["charge", 1, 0.55],
+    boom: ["boom", 1.05, 0.5], boomBig: ["boomBig", 1, 0.8], boomHuge: ["boomHuge", 1, 1], crumble: ["crumble", 1, 0.45], splash: ["splash", 1, 0.5], gate: ["gate", 1, 0.8], switch: ["blockOpen", 1.2, 0.5], crack: ["crumble", 1.7, 0.2],
+    stomp: ["stomp", 1, 0.9], crusher: ["crusher", 1, 0.55], portal: ["portal", 1, 0.8], roar: ["roar", 1, 0.9], alarm: ["alarm", 1, 0.55],
+    playerHit: ["playerHit", 1, 0.7], playerDie: ["playerDie", 1, 0.9], power: ["power", 1, 0.55], pickup: ["pickup", 1, 0.45], energy: ["power", 1.2, 0.45], shield: ["power", 0.85, 0.5], extra: ["extra", 1, 0.6],
+    diamond: ["diamond", 1, 0.26], blockOpen: ["blockOpen", 1, 0.5], checkpoint: ["checkpoint", 1, 0.6],
+  };
+  function decodeAll() {
+    const D = XA.SFXDATA;
+    if (!D || !A.ctx) return;
+    for (const k in D) {
+      try {
+        const bin = atob(D[k]), u = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        const p = A.ctx.decodeAudioData(u.buffer, (b) => { A.buf[k] = b; }, () => {});
+        if (p && p.catch) p.catch(() => {});
+      } catch (e) { /* skip this sample */ }
+    }
+  }
+  function playBuf(key, rate, gain, loop) {
+    const b = A.buf[key];
+    if (!b) return null;
+    const s = A.ctx.createBufferSource(), g = A.ctx.createGain();
+    s.buffer = b; s.loop = !!loop; s.playbackRate.value = rate * (loop ? 1 : 1 + (Math.random() - 0.5) * 0.06);
+    g.gain.value = gain;
+    s.connect(g); g.connect(A.sfxBus);
+    s.start(); s._g = g;
+    return s;
+  }
+  function playSample(name) {
+    const m = SMAP[name];
+    if (!m || !A.buf[m[0]]) return false;
+    playBuf(m[0], m[1], m[2]);
+    return true;
+  }
+  // running sounds: they have to be asked for again and again and fade out by themselves otherwise
+  const loops = {}, LOOP_GAIN = { jet: 0.3, beam: 0.5 };
+  A.loop = function (name, on) {
+    if (!A.ctx || A.ctx.state !== "running") return;
+    const l = loops[name];
+    if (on) { if (l) l.t = performance.now(); else { const s = playBuf(name, 1, LOOP_GAIN[name] || 0.4, true); if (s) loops[name] = { s, t: performance.now() }; } }
+    else if (l) l.t = 0;
+  };
+  setInterval(() => { for (const n in loops) if (performance.now() - loops[n].t > 180) { const s = loops[n].s, t = A.ctx.currentTime; s._g.gain.setTargetAtTime(0, t, 0.05); s.stop(t + 0.3); delete loops[n]; } }, 60);
+  const VOICE = 1.8; // voices stand out above the effects
+  A.voice = (key) => {
+    if (!key || !A.ctx || !A.voiceOn || A.muted || !A.buf[key]) return false;
+    if (A.voiceSrc) try { A.voiceSrc.stop(); } catch (e) { /* done */ }
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    A.voiceSrc = playBuf(key, 1, VOICE);
+    return true;
+  };
+  const VKEY = {
+    "Spread shot!": "v_spread", "Laser!": "v_laser", "Rebound!": "v_bounce", "Flamer!": "v_flame", "Homing missiles!": "v_homing", "Power up!": "v_power", "Maximum power!": "v_maxpower",
+    "Power line!": "v_line", "Gyroscope!": "v_gyro", "Shield!": "v_shield", "Energy!": "v_energy", "Extra life!": "v_extra", "Big diamond!": "v_bonus", "Time bonus!": "v_time", "Checkpoint": "v_check", "Gate open!": "v_gate",
+    "Core exposed!": "v_core", "Warning. Critical damage.": "v_crit", "Game over": "v_over", "Time out!": "v_timeout", "Stage clear!": "v_clear", "Mission complete. The machine is destroyed.": "v_mission", "Voice on": "v_voice",
   };
 })(window.XA);

@@ -61,6 +61,7 @@ window.XA = window.XA || {};
     line: ["KeyI", "KeyV", "KeyB"],
     gyro: ["ShiftLeft", "ShiftRight", "KeyG", "KeyU"],
     cycle: ["KeyQ"],
+    map: ["Tab"],
     skip: ["KeyE"],
     confirm: ["Enter", "NumpadEnter", "Space"],
     back: ["Escape", "Backspace"],
@@ -69,7 +70,7 @@ window.XA = window.XA || {};
     mute: ["KeyM"],
   };
   const PAD = {
-    jump: [0], fire: [2, 7], beam: [3, 5], gyro: [1], line: [4, 6], cycle: [8], skip: [10], confirm: [0], back: [1], pause: [9],
+    jump: [0], fire: [2, 7], beam: [3, 5], gyro: [1], line: [4, 6], map: [8], cycle: [11], skip: [10], confirm: [0], back: [1], pause: [9],
     up: [12], down: [13], left: [14], right: [15],
   };
   const GAME_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Backspace", "Tab"]);

@@ -1,4 +1,4 @@
-/* Ironfall: drawing helpers, sprite caches, particles and explosions */
+/* Ironfall: drawing helpers, bitmap sprites, particles and explosions */
 "use strict";
 
 (function (XA) {
@@ -101,6 +101,38 @@
     } else ctx.drawImage(c, x - w / 2, y - h / 2, w, h);
     if (alpha !== 1) ctx.globalAlpha /= alpha;
   };
+  /* Bitmap sprites from the atlas. x, y is the place of the anchor (feet of walkers, centre of flyers) in world pixels.
+     o: { rot, flip, scale, alpha, white (0..1), tint: [colour, strength, key] } */
+  const PX = XA.Assets.PX, FR = XA.Assets.FR;
+  Gfx.snap = { k: 1, x: 0, y: 0 };       // device pixels per world pixel and the camera, set by the game before drawing
+  const variants = {};
+  function variant(name, key, paint) {
+    const k = name + "|" + key; let c = variants[k];
+    if (c) return c;
+    const f = FR[name]; c = document.createElement("canvas"); c.width = f[3]; c.height = f[4];
+    const g = c.getContext("2d"), src = () => g.drawImage(XA.Assets.pages[f[0]], f[1], f[2], f[3], f[4], 0, 0, f[3], f[4]);
+    src(); paint(g, f[3], f[4]);
+    g.globalCompositeOperation = "destination-in"; src();
+    return (variants[k] = c);
+  }
+  const white = (g, w, h) => { g.globalCompositeOperation = "source-atop"; g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); };
+  const glare = (g, w, h) => { g.globalCompositeOperation = "source-atop"; g.fillStyle = "rgba(255,235,200,0.42)"; g.fillRect(0, 0, w, h); };
+  Gfx.spr = function (ctx, name, x, y, o) {
+    const f = FR[name]; if (!f) return;
+    const page = XA.Assets.pages[f[0]]; if (!page) return;
+    const s = PX * ((o && o.scale) || 1), w = f[3] * s, h = f[4] * s, ax = f[5] * s, ay = f[6] * s, sn = Gfx.snap;
+    let src = page, sx = f[1], sy = f[2];
+    if (o && o.white > 0) { src = o.white < 1 ? variant(name, "h", glare) : variant(name, "w", white); sx = sy = 0; }
+    else if (o && o.tint) { const t = o.tint; src = variant(name, t[2], (g, ww, hh) => { g.globalCompositeOperation = t[3] || "hue"; g.globalAlpha = t[1]; g.fillStyle = t[0]; g.fillRect(0, 0, ww, hh); g.globalAlpha = 1; }); sx = sy = 0; }
+    x = sn.x + Math.round((x - sn.x) * sn.k) / sn.k; y = sn.y + Math.round((y - sn.y) * sn.k) / sn.k;
+    const al = ctx.globalAlpha; if (o && o.alpha !== undefined) ctx.globalAlpha = al * o.alpha;
+    ctx.imageSmoothingEnabled = false;
+    if (o && (o.rot || o.flip)) { ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.flip) ctx.scale(-1, 1); ctx.drawImage(src, sx, sy, f[3], f[4], -ax, -ay, w, h); ctx.restore(); }
+    else ctx.drawImage(src, sx, sy, f[3], f[4], x - ax, y - ay, w, h);
+    ctx.globalAlpha = al;
+  };
+  Gfx.size = (name) => [FR[name][3] * PX, FR[name][4] * PX];
+
   // Animated sprites: frames are rendered lazily and cached. fn(g, w, h, phase 0..1)
   const animCache = {};
   Gfx.anim = function (key, frames, w, h, fn, phase) {
@@ -170,7 +202,12 @@
     const tint = o.rgb, d0 = o.delay || 0;
     Fx.glow(x, y, size * 2.2, size * 3.4, "255,255,240", 0.16, { hot: true, delay: d0 });
     Fx.glow(x, y, size * 5, size * 6.5, tint || "255,170,90", 0.38, { a: 0.35, delay: d0 });
-    for (let i = 0; i < n * 0.42; i++) {
+    if (size > 7) {
+      const big = size > 34 ? 2 : 1, m = size > 60 ? 7 : size > 34 ? 4 : size > 22 ? 2 : 0;
+      Fx.add({ k: "boom", x, y, vx: 0, vy: 0, life: 0.55, sc: size > 60 ? 4 : size > 34 ? 3 : size > 18 ? 2 : 1, delay: d0 });
+      for (let i = 0; i < m * Fx.q; i++) { const a = U.rand(TAU), q = size * U.rand(0.7, 1.7); Fx.add({ k: "boom", x: x + Math.cos(a) * q, y: y + Math.sin(a) * q, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60 - 30, life: U.rand(0.4, 0.6), sc: U.randi(1, big + 1), delay: d0 + U.rand(0.03, 0.28) }); }
+    }
+    for (let i = 0; i < n * 0.2; i++) {
       const a = U.rand(TAU), sp = U.rand(0.2, 1) * size * 3.2;
       Fx.glow(x + Math.cos(a) * size * 0.2, y + Math.sin(a) * size * 0.2, U.rand(0.35, 0.8) * size, U.rand(0.9, 1.7) * size,
         tint && Math.random() < 0.5 ? tint : U.pick(FIRE), U.rand(0.35, 0.95), { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - size * 0.6, drag: 3.2, hot: Math.random() < 0.4, delay: d0 });
@@ -185,7 +222,7 @@
         Fx.add({ k: "debris", x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 80, life: U.rand(1, 2.2), drag: 0.6, g: 900, rot: U.rand(TAU), vr: U.rand(-12, 12), s: U.rand(2.5, 6) * Math.min(2, size / 30 + 0.6), st: 0, col: o.debris || "#3a3a44", delay: d0 });
       }
     }
-    for (let i = 0; i < n * 0.3; i++) {
+    for (let i = 0; i < n * 0.16; i++) {
       const a = U.rand(TAU), sp = U.rand(10, 70);
       Fx.add({ k: "smoke", x: x + U.rand(-size, size) * 0.4, y: y + U.rand(-size, size) * 0.4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30, size: size * U.rand(0.5, 0.8), size2: size * U.rand(1.6, 2.8), life: U.rand(0.9, 1.9), drag: 1.5, delay: d0 + 0.08 });
     }
@@ -260,10 +297,10 @@
         ctx.drawImage(Gfx.smoke, p.x - s, p.y - s, s * 2, s * 2);
       } else if (p.k === "debris") {
         ctx.globalAlpha = Math.min(1, f * 3);
-        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
-        ctx.fillStyle = p.col; ctx.fillRect(-p.s, -p.s * 0.6, p.s * 2, p.s * 1.2);
-        ctx.fillStyle = `rgba(255,${120 + 100 * f | 0},40,${f})`; ctx.fillRect(-p.s * 0.6, -p.s * 0.3, p.s * 1.2, p.s * 0.6);
-        ctx.restore();
+        const q = Math.max(1, Math.round(p.s / 1.6)) * 1.6, w = Math.abs(Math.cos(p.rot)) * q + 1.6, h = Math.abs(Math.sin(p.rot)) * q + 1.6;
+        ctx.fillStyle = "#0a0a0e"; ctx.fillRect(p.x - w - 1.6, p.y - h - 1.6, w * 2 + 3.2, h * 2 + 3.2);
+        ctx.fillStyle = p.col; ctx.fillRect(p.x - w, p.y - h, w * 2, h * 2);
+        ctx.fillStyle = `rgba(255,${120 + 100 * f | 0},40,${f})`; ctx.fillRect(p.x - w, p.y - h, w, h);
       } else if (p.k === "shell") {
         ctx.globalAlpha = Math.min(1, f * 3);
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
@@ -272,11 +309,11 @@
       } else if (p.k === "dust") {
         ctx.globalAlpha = f * 0.5;
         ctx.fillStyle = `rgb(${p.rgb})`;
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (2 - f), 0, TAU); ctx.fill();
+        { const q = Math.round(p.r * (2 - f) / 1.6) * 1.6; ctx.fillRect(p.x - q, p.y - q * 0.7, q * 2, q * 1.4); }
       } else if (p.k === "drop") {
         ctx.globalAlpha = Math.min(1, f * 2);
         ctx.fillStyle = `rgb(${p.rgb})`;
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.fill();
+        ctx.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
       } else if (p.k === "text") {
         ctx.globalAlpha = Math.min(1, f * 2);
         ctx.font = `700 ${p.size}px Orbitron, Arial, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -284,6 +321,8 @@
         ctx.fillStyle = `rgb(${p.rgb})`; ctx.fillText(p.s, p.x, p.y);
       }
     }
+    ctx.globalAlpha = 1;
+    for (const p of L) if (p.k === "boom" && !(p.delay > 0)) Gfx.spr(ctx, "boom" + Math.min(14, Math.floor((1 - p.life / p.max) * 15)), p.x, p.y, { scale: p.sc });
     ctx.globalCompositeOperation = "lighter";
     for (const p of L) {
       if (p.delay > 0) continue;
