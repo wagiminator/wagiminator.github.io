@@ -14,6 +14,7 @@
     { b: "#2c5a10", eye: "220,255,80", tint: ["#50d020", 1, "o2"] },
     { b: "#3e2008", eye: "255,190,60", tint: ["#ffb020", 1, "o3"] },
     { b: "#0c2040", eye: "255,60,210", tint: ["#2090ff", 1, "o4"] },
+    { b: "#103848", eye: "255,220,90", tint: null },
   ];
   const MECH = [
     { b: "#4a4a3a", glow: "255,110,60", tint: null },
@@ -21,9 +22,11 @@
     { b: "#30202a", glow: "200,255,80", tint: ["#a05070", 0.4, "m2", "color"] },
     { b: "#3a3e46", glow: "255,160,50", tint: ["#d08030", 0.3, "m3", "color"] },
     { b: "#0e1626", glow: "60,230,255", tint: ["#2080ff", 0.55, "m4", "color"] },
+    { b: "#2a3a3e", glow: "120,240,255", tint: ["#40a0a0", 0.35, "m5", "color"] },
   ];
-  const wi = () => (G.lv ? G.lv.stage.world : 0);
-  const org = () => ORG[wi()], mech = () => MECH[wi()];
+  const wo = () => (G.lv ? G.lv.stage.world : 0);
+  const wi = () => (G.lv ? G.lv.stage.diff : 0); // how hard the stage is, 0 to 4
+  const org = () => ORG[wo()], mech = () => MECH[wo()], metal = () => wo() === 3 || wo() === 4;
 
   /* ---------- Helpers ---------- */
   const player = () => G.player;
@@ -45,7 +48,7 @@
   }
   function facePlayer(e) { e.face = dx(e) > 0 ? 1 : -1; }
   // bitmap of an enemy with its world colour and the white flash of a hit
-  function put(ctx, e, name, x, y, pal, o = {}) { Gfx.spr(ctx, name, x, y, { flip: o.flip, rot: o.rot, scale: o.scale, white: e.flash > 0 ? 1 : 0, tint: pal && pal.tint }); }
+  function put(ctx, e, name, x, y, pal, o = {}) { Gfx.spr(ctx, name, x, y, { flip: o.flip, rot: o.rot, scale: o.scale, white: e.flash > 0 ? (e.r > 28 ? (Math.floor(e.t * 24) % 2 ? 0.5 : 0) : 1) : 0, tint: pal && pal.tint }); }
   // flyers bump softly into walls instead of passing through them
   function fly(e, dt) {
     if (e.ghost === undefined) e.ghost = !!G.boxSolid(e.x - e.w / 2, e.y - e.h, e.x + e.w / 2, e.y) || G.lv.jet;
@@ -139,7 +142,7 @@
 
   /* ---------- Spawner: hive pod / drone factory ---------- */
   def("spawner", {
-    init(e) { Object.assign(e, { hp: 30, w: 70, h: 74, r: 38, score: 1000, dmg: 20, kids: [], cd: 1.5, debris: wi() >= 3 ? mech().b : org().b, boomRGB: wi() >= 3 ? mech().glow : org().eye, noFall: true }); },
+    init(e) { Object.assign(e, { hp: 30, w: 70, h: 74, r: 38, score: 1000, dmg: 20, kids: [], cd: 1.5, debris: metal() ? mech().b : org().b, boomRGB: metal() ? mech().glow : org().eye, noFall: true }); },
     update(e, dt) {
       e.kids = e.kids.filter((k) => !k.dead && G.enemies.includes(k));
       e.cd -= dt;
@@ -253,31 +256,31 @@
     walker: (c, e) => put(c, e, "walker" + fr(8, e.t * 1.1), e.x, e.y + 1, mech(), { flip: e.face < 0 }),
     soldier: (c, e) => put(c, e, "soldier" + (e.stop > 0 ? 0 : fr(8, e.t * 1.1)), e.x, e.y + 1, mech(), { flip: e.face < 0 }),
     spider: (c, e) => put(c, e, "spider" + fr(8, e.t * 1.8), e.x, e.y + 1, mech(), { flip: e.face < 0 }),
-    hopper: (c, e) => put(c, e, e.onGround ? "hopper" + fr(4, e.t * 1.2) : "hopperJ", e.x, e.y + (e.onGround ? 1 : -2), org(), { flip: e.face < 0 }),
-    crawler: (c, e) => put(c, e, "crawler" + fr(6, e.t * 2), e.x, e.y + 1, org(), { flip: e.face < 0 }),
-    bug: (c, e) => put(c, e, "bug" + fr(6, e.t * 3), e.x, e.y + 1, org(), { flip: e.face < 0 }),
+    hopper: (c, e) => put(c, e, e.onGround ? "hopper" + fr(6, e.t * 1.1) : "hopperJ", e.x, e.y + (e.onGround ? 1 : -2), org(), { flip: e.face < 0 }),
+    crawler: (c, e) => put(c, e, "crawler" + fr(8, e.t * 1.9), e.x, e.y + 1, org(), { flip: e.face < 0 }),
+    bug: (c, e) => put(c, e, "bug" + fr(8, e.t * 3), e.x, e.y + 1, org(), { flip: e.face < 0 }),
     dropper(c, e) {
-      if (e.state === "hang") { c.fillStyle = "rgba(230,230,255,0.45)"; c.fillRect(e.x - 0.8, e.y - e.h - 6, 1.6, 12); put(c, e, "bug" + fr(6, e.t), e.x, e.y - e.h + 2, org(), { rot: Math.PI }); }
-      else put(c, e, "bug" + fr(6, e.t * 2.4), e.x, e.y + 1, org(), { flip: e.face < 0 });
+      if (e.state === "hang") { c.fillStyle = "rgba(230,230,255,0.45)"; c.fillRect(e.x - 0.8, e.y - e.h - 6, 1.6, 12); put(c, e, "bug" + fr(8, e.t), e.x, e.y - e.h + 2, org(), { rot: Math.PI }); }
+      else put(c, e, "bug" + fr(8, e.t * 2.4), e.x, e.y + 1, org(), { flip: e.face < 0 });
     },
-    spiderling: (c, e) => put(c, e, "bug" + fr(6, e.t * 4), e.x, e.y + 1, org(), { flip: e.face < 0, scale: 0.72 }),
-    wasp: (c, e) => put(c, e, "wasp" + fr(4, e.t * 9), e.x, e.y - 24, org(), { flip: e.face < 0 }),
+    spiderling: (c, e) => put(c, e, "bug" + fr(8, e.t * 4), e.x, e.y + 1, org(), { flip: e.face < 0, scale: 0.72 }),
+    wasp: (c, e) => put(c, e, "wasp" + [0, 1, 2, 3, 2, 1][fr(6, e.t * 5.5 + (e.ph || 0))], e.x, e.y - 24, org(), { flip: e.face < 0 }),
     swarm(c, e) { put(c, e, "swarm" + fr(6, e.t * 5), e.x, e.y - 17, mech()); Gfx.glowAt(c, mech().glow, e.x, e.y - 17, 26, 0.3); },
-    bomber: (c, e) => put(c, e, "bomber" + fr(3, e.t * 8), e.x, e.y - 26, mech(), { flip: e.dir < 0 }),
-    jetpack(c, e) { put(c, e, "jetpack" + fr(4, e.t * 6), e.x, e.y - 32, mech(), { flip: e.face < 0 }); Gfx.glowAt(c, "110,190,255", e.x - e.face * 16, e.y - 14, 18 + Math.random() * 5, 0.8, true); },
-    drone(c, e) { if (wi() >= 3) put(c, e, "swarm" + fr(6, e.t * 6), e.x, e.y - 13, mech(), { scale: 0.7 }); else put(c, e, "drone" + fr(4, e.t * 5), e.x, e.y - 13, org(), { flip: dx(e) < 0 }); },
+    bomber: (c, e) => put(c, e, "bomber" + fr(4, e.t * 4), e.x, e.y - 26, mech(), { flip: e.dir < 0 }),
+    jetpack(c, e) { put(c, e, "jetpack" + fr(6, e.t * 1.6), e.x, e.y - 32, mech(), { flip: e.face < 0 }); Gfx.glowAt(c, "110,190,255", e.x - e.face * 16, e.y - 14, 18 + Math.random() * 5, 0.8, true); },
+    drone(c, e) { if (metal()) put(c, e, "swarm" + fr(6, e.t * 6), e.x, e.y - 13, mech(), { scale: 0.7 }); else put(c, e, "drone" + fr(6, e.t * 2.4), e.x, e.y - 13, org(), { flip: dx(e) < 0 }); },
     orb(c, e) { const bl = e.fuse >= 0 && Math.floor(e.t * 18) % 2; put(c, e, "orb" + fr(6, e.t * 0.8), e.x, e.y - 20, mech()); Gfx.glowAt(c, bl ? "255,255,255" : "255,60,40", e.x, e.y - 38, bl ? 44 : 18, 0.9, true); },
     turret(c, e) { const P = mech(), l = Math.abs(e.aim) > Math.PI / 2; Gfx.spr(c, "barrel", e.x, e.y - 24, { rot: l ? e.aim + Math.PI : e.aim, flip: l, white: e.flash > 0 ? 1 : 0, tint: P.tint }); put(c, e, "turretB", e.x, e.y + 1, P); Gfx.glowAt(c, P.glow, e.x, e.y - 27, 13, 0.8, true); },
     missiler(c, e) { put(c, e, "missiler", e.x, e.y + 1, mech(), { flip: dx(e) < 0 }); if (e.open > 0) Gfx.glowAt(c, "255,170,60", e.x, e.y - 54, 34 * e.open, 0.8, true); },
-    spawner(c, e) { const m = wi() >= 3, s = 1 + 0.035 * Math.sin(e.t * 5); if (m) { put(c, e, "factory", e.x, e.y + 1, mech()); Gfx.glowAt(c, mech().glow, e.x, e.y - 40, 40 + 8 * Math.sin(e.t * 6), 0.6, true); } else put(c, e, "pod", e.x, e.y + 1, org(), { scale: s }); },
-    spitter(c, e) { put(c, e, "spitter", e.x, e.y + 1, org(), { scale: 1 + e.open * 0.12 }); if (e.open > 0) Gfx.glowAt(c, "180,255,80", e.x, e.y - 52, 24 * e.open, 0.8, true); },
-    roller: (c, e) => put(c, e, "roller", e.x, e.y - 23, mech(), { rot: e.x / 24 }),
-    jumper(c, e) { if (e.state === "wait") return; const l = e.vx < 0, a = Math.atan2(e.vy, Math.abs(e.vx) + 60); put(c, e, "fish", e.x, e.y - 18, org(), { flip: l, rot: l ? -a : a }); },
+    spawner(c, e) { const m = metal(); if (m) { put(c, e, "factory" + fr(8, e.t * 0.7), e.x, e.y + 1, mech()); Gfx.glowAt(c, mech().glow, e.x, e.y - 40, 40 + 8 * Math.sin(e.t * 6), 0.6, true); } else put(c, e, "pod" + fr(8, e.t * 0.8), e.x, e.y + 1, org()); },
+    spitter(c, e) { put(c, e, "spitter" + (e.open > 0 ? [6, 5, 4, 3, 2, 2][Math.floor((1 - e.open) * 5.9)] : [0, 7][fr(2, e.t * 0.8)]), e.x, e.y + 1, org()); if (e.open > 0) Gfx.glowAt(c, "180,255,80", e.x, e.y - 52, 24 * e.open, 0.8, true); },
+    roller: (c, e) => put(c, e, "roller" + fr(4, e.t * 2), e.x, e.y - 23, mech(), { rot: e.x / 24 }),
+    jumper(c, e) { if (e.state === "wait") return; const l = e.vx < 0, a = Math.atan2(e.vy, Math.abs(e.vx) + 60); put(c, e, "fish" + fr(6, e.t * 3), e.x, e.y - 18, org(), { flip: l, rot: l ? -a : a }); },
     worm(c, e) {
       if (e.rise <= 0.01) return;
       const n = 8, H = 118; c.save(); c.beginPath(); c.rect(e.baseX - 90, e.gy - 240, 180, 240); c.clip();
-      for (let i = n; i >= 1; i--) { const f = i / n, x = e.baseX + e.sway * (1 - f) * (1 - f), y = e.gy - e.rise * H * (1 - f) + 6; const w = wi(), q = ["#a85020", "#5a3ab0", "#4a8a20", "#a07020", "#2060a0"][w], h = ["#e89040", "#a080ff", "#90d850", "#e0b050", "#60b0ff"][w]; c.fillStyle = "#140604"; c.fillRect(x - 19, y - 10, 38, 20); c.fillStyle = e.flash > 0 ? "#fff" : q; c.fillRect(x - 17, y - 8, 34, 14); c.fillStyle = e.flash > 0 ? "#fff" : h; c.fillRect(x - 13, y - 8, 14, 4); }
-      put(c, e, "wormhead", e.headX, e.headY + 32, org()); c.restore();
+      for (let i = n; i >= 1; i--) { const f = i / n, x = e.baseX + e.sway * (1 - f) * (1 - f), y = e.gy - e.rise * H * (1 - f) + 6; const w = wo(), q = ["#a85020", "#5a3ab0", "#4a8a20", "#a07020", "#2060a0", "#206a80"][w], h = ["#e89040", "#a080ff", "#90d850", "#e0b050", "#60b0ff", "#60d0e0"][w]; c.fillStyle = "#140604"; c.fillRect(x - 19, y - 10, 38, 20); c.fillStyle = e.flash > 0 ? "#fff" : q; c.fillRect(x - 17, y - 8, 34, 14); c.fillStyle = e.flash > 0 ? "#fff" : h; c.fillRect(x - 13, y - 8, 14, 4); }
+      put(c, e, "wormhead" + fr(6, e.t * 1.2), e.headX, e.headY + 32, org()); c.restore();
     },
   };
   // the worm's hit circle is at the head, not at e.x
@@ -398,4 +401,5 @@
   });
 
   for (const k in DRAW) E.TYPES[k].draw = DRAW[k];
+  E.kit = { def, DRAW, player, dx, dy, dist, onScreen, walk, facePlayer, put, fly, sees, fr, org, mech, wi, metal };
 })(window.XA);

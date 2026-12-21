@@ -20,6 +20,8 @@
       weapon: "spread", power: stage > 3 ? 2 : 1, lines: 3, gyros: 3, energy: MAX_E, kills: 0,
     };
   };
+  // furthest stage; older saved games counted eleven stages without the sunken city
+  G.reached = () => { const r = Store.get("reached2", -1), o = Store.get("reached", 0); return r >= 0 ? r : o >= 4 ? o + 1 : o; };
   G.addScore = function (n, x, y) {
     const run = G.run;
     if (!run) return;
@@ -35,7 +37,7 @@
   G.startStage = function (index) {
     const run = G.run;
     run.stage = index;
-    if (!run.cheated && index > Store.get("reached", 0)) Store.set("reached", index);
+    if (!run.cheated && index > G.reached()) Store.set("reached2", index);
     const lv = (G.lv = Levels.build(index));
     G.th = Theme.build(lv.theme);
     G.t = 0; G.phase = "intro"; G.phaseT = 0;
@@ -57,7 +59,7 @@
     G.cam = { x: 0, y: 0 };
     snapCamera();
     A.playSong(lv.stage.music || lv.world.music);
-    A.say(`Stage ${index + 1}. ${lv.stage.name}.`, { force: true, key: "v_stage" + (index + 1) });
+    A.say(`Stage ${index + 1}. ${lv.stage.name}.`, { force: true, key: lv.stage.voice });
   };
 
   function spawnPlayer(x, y) {
@@ -90,6 +92,7 @@
     const p = G.player, lv = G.lv, vw = G.vw, vh = G.vh;
     if (lv.jet) return [U.clamp(G.jetX, 0, lv.w * T - vw), U.clamp((lv.h * T - vh) * U.clamp(p.y / (lv.h * T), 0, 1), 0, Math.max(0, lv.h * T - vh))];
     let tx = p.x - vw / 2 + p.face * 90, ty = p.y - vh * 0.6 + p.look * 170;
+    if (lv.swim) { tx = p.x - vw / 2 + U.clamp(p.vx, -260, 260) * 0.45; ty = p.y - 30 - vh / 2 + U.clamp(p.vy, -260, 260) * 0.35; }
     if (locked()) { tx = (G.arena.x0 + G.arena.x1) / 2 - vw / 2; ty = G.arena.floor - vh * 0.88; }
     tx = U.clamp(tx, 0, lv.w * T - vw);
     ty = U.clamp(ty, lv.roof ? 0 : -400, lv.h * T - vh);
@@ -113,7 +116,7 @@
 
   /* ---------- Input to player intent ---------- */
   G.mouseMode = false;
-  const gunY = (p) => p.y - (p.crouch ? 39 : 51);
+  const gunY = (p) => p.y - (G.lv.swim ? 45 : p.crouch ? 33.5 : 51);
   function readIntent() {
     if (G.bot) return G.bot();
     const pad = I.pad, m = I.mouse;
@@ -148,6 +151,7 @@
     p.fireCd -= dt; p.muzzle = Math.max(0, p.muzzle - dt * 8);
     p.mineCd -= dt; p.hurtT = Math.max(0, p.hurtT - dt);
     if (G.lv.jet) return updateJet(p, it, dt);
+    if (G.lv.swim) return updateSwim(p, it, dt);
 
     // gyroscope
     if (p.gyro > 0) {
@@ -175,7 +179,7 @@
     if (ball) { p.roll += (p.vx / 20) * dt; if (Math.abs(p.vx) > 50 && p.onGround && Math.random() < dt * 20) Fx.add({ k: "spark", x: p.x, y: p.y - 2, vx: -p.vx * 0.3 + U.rand(-40, 40), vy: U.rand(-140, -40), life: 0.2, drag: 3, g: 600, rgb: "200,230,255", w: 1.5 }); }
     p.moved = p.x - x0;
     // animation
-    if (p.onGround && Math.abs(p.vx) > 20) p.runPh = (p.runPh + Math.abs(p.vx) * dt / 150) % 1; else if (p.onGround) p.runPh = 0;
+    if (p.onGround && Math.abs(p.vx) > 20) p.runPh = (p.runPh + Math.abs(p.vx) * dt / 135) % 1; else if (p.onGround) p.runPh = 0;
     aimPlayer(p, it, beaming);
     if (p.onGround && !ball) stepOnCrumble(p);
 
@@ -265,8 +269,34 @@
     hitFields(playerBox());
   }
 
+  /* ---------- Under water: the suit swims freely in all directions, jump gives a boost ---------- */
+  function updateSwim(p, it, dt) {
+    const fly = !idle(), beaming = it.beam && fly;
+    let dx = (it.right ? 1 : 0) - (it.left ? 1 : 0), dy = (it.down ? 1 : 0) - (it.up ? 1 : 0);
+    if (beaming || !fly) dx = dy = 0;
+    if (dx && dy) { dx *= 0.75; dy *= 0.75; }
+    p.dash = Math.max(0, (p.dash || 0) - dt); p.crouch = false; p.gyro = 0; p.onGround = false;
+    if (it.jumpHit && fly && p.dash <= 0) { p.dash = 0.75; const a = dx || dy ? Math.atan2(dy, dx) : p.face > 0 ? 0 : Math.PI; p.vx = Math.cos(a) * 560; p.vy = Math.sin(a) * 560; A.sfx("bubble"); Fx.bubble(p.x, p.y - 20, 12); }
+    let cx = 0, cy = 0;
+    for (const c of G.lv.currents) if (p.x > c.x0 && p.x < c.x1 && p.y - 28 > c.y0 && p.y - 28 < c.y1) { cx += c.vx; cy += c.vy; }
+    const k = Math.min(1, dt * (p.dash > 0.45 ? 1.2 : 4.5));
+    p.vx += (dx * 275 + cx - p.vx) * k; p.vy += (dy * 275 + cy + (dy ? 0 : 16) - p.vy) * k;
+    const b = { x: p.x, y: p.y, w: K.SWIM_W, h: K.SWIM_H, vx: p.vx, vy: p.vy }, r = P.moveBody(G.lv, b, dt, { oneway: false });
+    p.x = b.x; p.y = b.y; p.vx = r.wall ? 0 : b.vx; p.vy = b.vy;
+    if (dx && it.aimAngle == null) p.face = dx > 0 ? 1 : -1;
+    if (it.aimAngle != null) p.face = Math.cos(it.aimAngle) >= 0 ? 1 : -1;
+    p.runPh = (p.runPh + dt * (0.45 + Math.hypot(p.vx, p.vy) / 330)) % 1;
+    aimPlayer(p, it, beaming);
+    if (Math.random() < dt * 1.6) Fx.bubble(p.x + p.face * 8, p.y - 58, 1);
+    if (it.gyro) A.sfx("deny");
+    shootPlayer(p, it, beaming, dt);
+    const hb = playerBox();
+    if (!(p.inv > 0) && P.touch(G.lv, hb.x0, hb.y0, hb.x1, hb.y1, TL.SPIKE, TL.SPIKE)) hurtPlayer(16, 0, true);
+    hitFields(hb);
+  }
   function playerBox() {
     const p = G.player, ball = p.gyro > 0;
+    if (G.lv.swim) return { x0: p.x - K.SWIM_W / 2, y0: p.y - K.SWIM_H, x1: p.x + K.SWIM_W / 2, y1: p.y };
     const w = ball ? K.GYRO_W : K.PW, h = ball ? K.GYRO_H : p.crouch ? K.PH_CROUCH : K.PH;
     return { x0: p.x - w / 2, y0: p.y - h, x1: p.x + w / 2, y1: p.y };
   }
@@ -283,7 +313,7 @@
     A.sfx("playerHit");
     Fx.hitSpark(p.x, p.y - 35, "255,120,80", 10);
     Fx.shake = Math.max(Fx.shake, 6);
-    if (!G.lv.jet) {
+    if (!G.lv.jet && !(G.lv.swim && hazard)) {
       if (fromX !== undefined && fromX !== 0) { p.vx = Math.sign(p.x - fromX) * 260; p.vy = Math.min(p.vy, -380); }
       else if (hazard && !liquid) p.vy = -560;
     }
@@ -498,8 +528,10 @@
         let best = null, bd = 700 * 700;
         for (const e of G.enemies) { if (e.dead || e.noHome) continue; const d = U.dist2(b.x, b.y, e.x, e.y - e.h / 2); if (d < bd) { bd = d; best = e; } }
         let tx = null, ty = null;
-        if (best) { tx = best.x; ty = best.y - best.h / 2; }
-        else if (G.boss && G.boss.target) { const tg = G.boss.target(); if (tg) { tx = tg.x; ty = tg.y; } }
+        for (const w of G.lv.switches) if (!w.on && U.dist2(b.x, b.y, w.x, w.y) < 340 * 340 && G.sees(b.x, b.y, w.x, w.y)) { tx = w.x; ty = w.y; }
+        // a closed switch comes first, then the nearest enemy, then the boss
+        if (tx === null && best) { tx = best.x; ty = best.y - best.h / 2; }
+        else if (tx === null && G.boss && G.boss.target) { const tg = G.boss.target(); if (tg) { tx = tg.x; ty = tg.y; } }
         const sp = Math.min(760, Math.hypot(b.vx, b.vy) + 900 * dt);
         let a = Math.atan2(b.vy, b.vx);
         if (tx !== null && b.t > 0.08) a += U.clamp(U.angDiff(Math.atan2(ty - b.y, tx - b.x), a), -6.5 * dt, 6.5 * dt);
@@ -575,7 +607,7 @@
   G.spawnEnemy = function (type, x, y, o = {}) {
     const def = XA.Enemies.TYPES[type];
     if (!def) return null;
-    const diff = G.lv.stage.world;
+    const diff = G.lv.stage.diff;
     const e = Object.assign({ type, def, x, y, vx: 0, vy: 0, t: 0, hp: 1, w: 30, h: 30, r: 18, face: -1, flash: 0, dead: false, score: 100, dmg: 15, st: 0, cd: U.rand(0.5, 2) }, o);
     def.init(e, diff);
     e.hp *= 1 + diff * 0.16;
@@ -602,6 +634,7 @@
     const cy = e.y - e.h / 2;
     const big = e.r > 30;
     Fx.explode(e.x, cy, big ? 48 : Math.max(20, e.r * 1.3), { rgb: e.boomRGB, debris: e.debris });
+    if (G.lv.swim) Fx.bubble(e.x, cy, big ? 26 : 9);
     if (big) Fx.chain(e.x, cy, e.w, e.h, 5, 0.5, 28, { rgb: e.boomRGB });
     if (big) Fx.shake = Math.max(Fx.shake, 5);
     A.sfx(big ? "boomBig" : "boom");
@@ -616,7 +649,7 @@
   }
   G.killEnemy = killEnemy;
   G.eshoot = function (x, y, vx, vy, o = {}) {
-    G.eb.push(Object.assign({ x, y, vx, vy, t: 0, life: 4, r: 6, dmg: 9 + G.lv.stage.world * 1.5, kind: "orb", g: 0 }, o));
+    G.eb.push(Object.assign({ x, y, vx, vy, t: 0, life: 4, r: 6, dmg: 9 + G.lv.stage.diff * 1.5, kind: "orb", g: 0 }, o));
   };
   G.aimAt = function (x, y, speed, spread = 0) {
     const p = G.player, a = Math.atan2(p.y - 38 - y, p.x - x) + U.rand(-spread, spread);
@@ -624,7 +657,7 @@
   };
 
   // many enemies do not come alone
-  const PACK = { walker: 1, hopper: 1, crawler: 1, bug: 1, soldier: 1, spider: 1, wasp: 2, orb: 2, jetpack: 2 };
+  const PACK = { walker: 1, hopper: 1, crawler: 1, bug: 1, soldier: 1, spider: 1, hound: 1, trooper: 1, tick: 1, wasp: 2, orb: 2, jetpack: 2, bat: 2, puff: 2, ray: 2, piranha: 2, jelly: 2 };
   function companion(s) {
     const k = PACK[s.type]; if (!k || Math.random() > 0.4 + G.lv.index * 0.02) return;
     for (const d of Math.random() < 0.5 ? [70, -70] : [-70, 70]) {
@@ -673,12 +706,12 @@
     if (G.phase === "play" && !G.arena && (G.lv.jet ? G.progress() < 0.92 : !G.lv.roof)) {
       G.waveT -= dt;
       if (G.waveT <= 0) {
-        const diff = G.lv.stage.world;
+        const diff = G.lv.stage.diff;
         G.waveT = (G.lv.jet ? 5 : U.rand(9, 14)) - diff * 0.4;
         const side = G.lv.jet || Math.random() < 0.75 ? 1 : -1;
         const pool = G.lv.world.air;
         const type = pool[Math.floor(Math.random() * pool.length)] === "bomber" ? "bomber" : "swarm";
-        const n = type === "bomber" ? 1 : 3 + Math.floor(diff / 2);
+        const n = type === "bomber" || type === "gunship" || type === "lancer" ? 1 : 3 + Math.floor(diff / 2);
         const y0 = G.lv.jet ? G.player.y : cam.y + U.rand(80, H * 0.45);
         for (let k = 0; k < n; k++) G.spawnEnemy(type, side > 0 ? cam.x + W + 40 + k * 60 : cam.x - 40 - k * 60, y0 + k * 18, { dir: -side, idx: k });
       }
@@ -758,7 +791,7 @@
         it.delay -= dt;
         it.life -= dt;
         if (it.life <= 0) { G.items.splice(i, 1); continue; }
-        const body = { x: it.x, y: it.y + 14, w: 22, h: 26, vx: it.vx, vy: it.vy + 1500 * dt };
+        const body = { x: it.x, y: it.y + 14, w: 22, h: 26, vx: it.vx, vy: G.lv.swim ? it.vy + (45 - it.vy) * Math.min(1, dt * 3) : it.vy + 1500 * dt };
         const r = G.moveBody(body, dt);
         it.x = body.x; it.y = body.y - 14; it.vy = body.vy; it.vx = body.vx * (r.ground ? 0.8 : 0.99);
         if (r.ground) it.vx *= 0.9;
@@ -818,7 +851,7 @@
         }
       }
       // exit teleporter
-      if (lv.exit && p.dead <= 0 && Math.abs(p.x - lv.exit.x) < 44 && p.y > lv.exit.y - 150 && p.y <= lv.exit.y + 4) {
+      if (lv.exit && p.dead <= 0 && Math.abs(p.x - lv.exit.x) < 62 && p.y > lv.exit.y - 150 && p.y <= lv.exit.y + 4) {
         G.phase = "clear"; G.phaseT = 0; A.sfx("portal"); A.jingle("clear"); A.say("Stage clear!", { force: true }); A.loop("jet", false);
         stageBonus();
       }
@@ -892,6 +925,7 @@
     ctx.save();
     ctx.scale(z, z); ctx.translate(-cx, -cy);
     Theme.drawFalls(ctx, lv, cx, cy, vw, vh, t);
+    if (lv.swim) Theme.drawCurrents(ctx, lv, cx, cy, vw, vh, t);
     Theme.drawTiles(ctx, lv, cx, cy, vw, vh);
     Theme.drawAmbient(ctx, G.ambient, lv);
     Theme.drawFans(ctx, lv, cx, cy, vw, vh, t);
@@ -922,6 +956,7 @@
     }
     for (const l of G.lines) drawLine(ctx, l);
     ctx.restore();
+    if (lv.swim) Theme.drawWater(ctx, t);
   };
 
   function drawPlayer(ctx) {
@@ -935,8 +970,9 @@
       Gfx.glowAt(ctx, "160,250,255", p.x, p.y - 44, 80 * (1.4 - beamOut), 0.8);
       if (beamOut <= 0) return;
     }
+    if (G.lv.swim) Gfx.glowAt(ctx, "150,230,255", p.x + p.face * 14, p.y - 34, 96, 0.3);
     ctx.save(); ctx.globalAlpha = beamOut;
-    const state = p.gyro > 0 ? "gyro" : G.lv.jet || !p.onGround ? "jump" : p.crouch ? "crouch" : Math.abs(p.vx) > 30 ? "run" : "idle";
+    const state = p.gyro > 0 ? "gyro" : G.lv.swim ? "swim" : G.lv.jet || !p.onGround ? "jump" : p.crouch ? "crouch" : Math.abs(p.vx) > 30 ? "run" : "idle";
     Spr.player(ctx, p.x, p.y, { face: p.face, state, t: G.t, aim: p.aim, run: p.runPh, back: p.vx * p.face < 0, vy: G.lv.jet ? 0 : p.vy, jet: G.lv.jet, muzzle: p.muzzle, muzzleRGB: p.muzzleRGB, roll: p.roll, flash: p.hurtT > 0.15 });
     if (p.shield > 0) {
       const a = p.shield < 2 ? (Math.floor(G.t * 10) % 2 ? 0.3 : 0.8) : 0.8;

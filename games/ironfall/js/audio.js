@@ -363,7 +363,7 @@
     }
   }
 
-  const ALIAS = { fly: "level5", ending: "shop" }; // synthesized stand-ins for tracks that only exist as recordings
+  const ALIAS = { fly: "level5", ending: "shop", dive: "level2" }; // synthesized stand-ins for tracks that only exist as recordings
   A.playSong = function (name) {
     if (A.songName === name) return;
     A.songName = name;
@@ -600,6 +600,7 @@
     boom: ["boom", 1.05, 0.5], boomBig: ["boomBig", 1, 0.8], boomHuge: ["boomHuge", 1, 1], crumble: ["crumble", 1, 0.45], splash: ["splash", 1, 0.5], gate: ["gate", 1, 0.8], switch: ["blockOpen", 1.2, 0.5], crack: ["crumble", 1.7, 0.2],
     stomp: ["stomp", 1, 0.9], crusher: ["crusher", 1, 0.55], portal: ["portal", 1, 0.8], roar: ["roar", 1, 0.9], alarm: ["alarm", 1, 0.55],
     playerHit: ["playerHit", 1, 0.7], playerDie: ["playerDie", 1, 0.9], power: ["power", 1, 0.55], pickup: ["pickup", 1, 0.45], energy: ["power", 1.2, 0.45], shield: ["power", 0.85, 0.5], extra: ["extra", 1, 0.6],
+    bubble: ["bubble", 1, 0.5], shock: ["shock", 1, 0.5], torpedo: ["torpedo", 1, 0.55], growl: ["growl", 1, 0.55], line2: ["missile", 1.5, 0.4],
     diamond: ["diamond", 1, 0.26], blockOpen: ["blockOpen", 1, 0.5], checkpoint: ["checkpoint", 1, 0.6],
   };
   function decodeAll() {

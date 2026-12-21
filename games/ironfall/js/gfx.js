@@ -251,6 +251,8 @@
   Fx.dust = function (x, y, n = 6, rgb = "180,170,150") {
     for (let i = 0; i < n; i++) Fx.add({ k: "dust", x: x + U.rand(-10, 10), y, vx: U.rand(-90, 90), vy: U.rand(-60, -10), r: U.rand(3, 7), life: U.rand(0.3, 0.6), drag: 3, rgb });
   };
+  // air bubbles rise, wobble and burst
+  Fx.bubble = function (x, y, n = 3) { for (let i = 0; i < n; i++) Fx.add({ k: "bubble", x: x + U.rand(-8, 8), y: y + U.rand(-8, 8), vx: U.rand(-20, 20), vy: -U.rand(50, 120), life: U.rand(0.8, 2.2), g: -60, drag: 0.6, size: U.pick([1, 1, 2, 2, 3]), ph: U.rand(6) }); };
   Fx.splash = function (x, y, rgb, n = 14) {
     for (let i = 0; i < n; i++) Fx.add({ k: "drop", x: x + U.rand(-12, 12), y, vx: U.rand(-160, 160), vy: U.rand(-420, -120), r: U.rand(2, 4.5), life: U.rand(0.5, 0.9), g: 1100, rgb });
     Fx.glow(x, y, 20, 50, rgb, 0.35, { a: 0.6 });
@@ -314,6 +316,10 @@
         ctx.globalAlpha = Math.min(1, f * 2);
         ctx.fillStyle = `rgb(${p.rgb})`;
         ctx.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+      } else if (p.k === "bubble") {
+        const q = p.size * 1.6, bx = p.x + Math.sin((p.life + p.ph) * 7) * 3;
+        ctx.globalAlpha = Math.min(1, f * 3) * 0.8; ctx.fillStyle = "#9fe8ff";
+        if (p.size === 1) ctx.fillRect(bx, p.y, q, q); else { ctx.fillRect(bx - q, p.y - q - 1.6, q * 2, 1.6); ctx.fillRect(bx - q, p.y + q, q * 2, 1.6); ctx.fillRect(bx - q - 1.6, p.y - q, 1.6, q * 2); ctx.fillRect(bx + q, p.y - q, 1.6, q * 2); ctx.fillStyle = "#fff"; ctx.fillRect(bx - q * 0.6, p.y - q * 0.6, 1.6, 1.6); }
       } else if (p.k === "text") {
         ctx.globalAlpha = Math.min(1, f * 2);
         ctx.font = `700 ${p.size}px Orbitron, Arial, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";

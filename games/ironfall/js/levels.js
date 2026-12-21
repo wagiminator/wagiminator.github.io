@@ -6,17 +6,19 @@
   const Levels = (XA.Levels = {});
 
   const WORLDS = [
-    { key: "frontier", name: "Alien Frontier", music: "level1", air: ["wasp", "swarm", "swarm", "bomber"] },
+    { key: "frontier", name: "Alien Frontier", music: "level1", air: ["wasp", "swarm", "swarm", "bomber", "gunship"] },
     { key: "crystal", name: "Crystal Caverns", music: "level2", air: ["wasp", "orb"] },
     { key: "hive", name: "Bio Hive", music: "level3", air: ["wasp", "wasp", "orb"] },
     { key: "factory", name: "Steel Foundry", music: "level4", air: ["jetpack", "swarm"] },
-    { key: "core", name: "Machine Core", music: "level5", air: ["jetpack", "orb", "swarm"] },
+    { key: "core", name: "Machine Core", music: "level5", air: ["lancer", "jetpack", "lancer", "swarm"] },
+    { key: "abyss", name: "Sunken City", music: "dive", air: ["piranha"] },
   ];
   const STAGES = [
     { world: 0, far: 0, name: "Landing Zone", sub: "Cross the canyon – through the sky or through the caves." },
     { world: 0, far: 1, name: "Sunset Ridge", sub: "Climb the mountain. Something huge is waiting on its summit.", boss: "fist" },
     { world: 1, far: 2, name: "The Big Fall", sub: "Follow the chasm down to where the rocks begin to glow." },
     { world: 1, far: 3, name: "Drowned Temple", sub: "Red switches open the gates. The widow sleeps below.", boss: "widow" },
+    { world: 5, far: 10, name: "Sunken City", sub: "The suit can dive. Two switches open the way through the drowned streets." },
     { world: 2, far: 4, name: "Hive Gate", sub: "The walls are alive – and they are hungry." },
     { world: 2, far: 5, name: "Brood Chamber", sub: "The corridors wind inwards, towards the heart of the swarm.", boss: "hivemind" },
     { world: 3, far: 6, name: "Steel Foundry", sub: "Belts, presses and molten steel. Keep moving." },
@@ -25,6 +27,8 @@
     { world: 4, far: 8, name: "Core Access", sub: "All the way up: fans, lifts and gates." },
     { world: 4, far: 9, name: "The Overmind", sub: "End it.", boss: "overmind" },
   ];
+  // how hard a stage is (0 to 4) and the number of its spoken name
+  STAGES.forEach((s, i) => { s.diff = [0, 0.3, 0.8, 1.1, 1.3, 1.8, 2.2, 2.7, 3, 3.2, 3.6, 4][i]; s.voice = i < 4 ? "v_stage" + (i + 1) : i === 4 ? "v_sunken" : "v_stage" + i; });
   Levels.WORLDS = WORLDS;
   Levels.STAGES = STAGES;
 
@@ -38,7 +42,7 @@
 
   Levels.build = function (index) {
     const st = STAGES[index], M = XA.MAPS[index], n = M.w * M.h;
-    const lv = { index, stage: st, world: WORLDS[st.world], w: M.w, h: M.h, roof: !!M.roof, bottom: true, jet: !!M.jet, tiles: unpack(M.t, n), back: unpack(M.b, n), theme: st.world };
+    const lv = { index, stage: st, world: WORLDS[st.world], w: M.w, h: M.h, roof: !!M.roof, bottom: true, jet: !!M.jet, swim: !!M.swim, tiles: unpack(M.t, n), back: unpack(M.b, n), theme: st.world };
     lv.start = { x: px(M.start[0]), y: M.start[1] * T };
     lv.exit = M.exit ? { x: px(M.exit[0]), y: M.exit[1] * T } : null;
     lv.arena = M.arena ? { x0: M.arena[0] * T, x1: (M.arena[0] + M.arena[2]) * T, floor: M.arena[1] * T, boss: st.boss } : null;
@@ -51,6 +55,7 @@
     lv.crushers = M.crushers.map(([x, top, fl, w, phase]) => ({ x: x * T, top: top * T, floor: fl * T, w: w * T, phase }));
     lv.fans = M.fans.map(([x, yt, w, yb]) => ({ x0: x * T, y0: yt * T, x1: (x + w) * T, y1: yb * T }));
     lv.fields = M.fields.map(([x, y0, y1, phase]) => ({ x: px(x), y0: y0 * T, y1: y1 * T, phase }));
+    lv.currents = (M.currents || []).map(([x, y, w, h, vx, vy]) => ({ x0: x * T, y0: y * T, x1: (x + w) * T, y1: (y + h) * T, vx, vy }));
     lv.switches = M.switches.map(([id, x, y]) => ({ id, x: px(x), y: px(y), on: false }));
     lv.gates = M.gates;
     lv.deco = M.deco;

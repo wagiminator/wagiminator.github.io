@@ -1,4 +1,4 @@
-/* Ironfall: the look of the five worlds – backdrops, tiles, liquids and drifting particles.
+/* Ironfall: the look of the six worlds – backdrops, tiles, liquids and drifting particles.
    Tiles are painted once into pieces of the map (chunks) in sprite pixels: 25 sprite pixels per tile. */
 "use strict";
 
@@ -15,6 +15,7 @@
     { rock: "#8a2a3a", edge: "#180408", lit: "#ffb0a8", top: ["#5a1024", "#a02a40", "#e85a6a", "#ffc0b0"], kind: "flesh", liquid: { rgb: "150,255,60", a: "#1c4a08", b: "#4a9a14", c: "#d0ff80" }, amb: "spore", fog: "rgba(60,0,20,0.10)" },
     { rock: "#5a646c", edge: "#0a0c0e", lit: "#f0f4f8", top: ["#22262a", "#e0a820", "#ffe070", "#ffffff"], kind: "hazard", liquid: { rgb: "255,140,30", a: "#7a1a00", b: "#e05a00", c: "#ffe070" }, amb: "ember", fog: "rgba(50,20,0,0.10)" },
     { rock: "#2c4a80", edge: "#02040c", lit: "#a8d8ff", top: ["#0a2038", "#1470a0", "#40e0ff", "#e0ffff"], kind: "neon", liquid: { rgb: "255,60,220", a: "#3c0036", b: "#a01090", c: "#ffa0f0" }, amb: "data", fog: "rgba(0,10,50,0.10)" },
+    { rock: "#2a6a80", edge: "#04141c", lit: "#b8f8ff", top: ["#7a2a3a", "#d85a50", "#ff9a78", "#ffe0c0"], kind: "flesh", liquid: { rgb: "90,200,255", a: "#0a3448", b: "#1a6a88", c: "#b0f0ff" }, amb: "bubble", fog: "rgba(0,40,60,0.10)" },
   ];
   Theme.THEMES = THEMES;
 
@@ -229,6 +230,26 @@
   };
 
   /* ---------- Drifting particles ---------- */
+  // currents: streaks that run with the water
+  Theme.drawCurrents = function (ctx, lv, camX, camY, vw, vh, t) {
+    for (const c of lv.currents) {
+      if (c.x1 < camX || c.x0 > camX + vw || c.y1 < camY || c.y0 > camY + vh) continue;
+      const w = c.x1 - c.x0, h = c.y1 - c.y0, hor = Math.abs(c.vx) > Math.abs(c.vy), n = Math.round((w * h) / 5200);
+      for (let i = 0; i < n; i++) {
+        const a = hash(i, 1), b = hash(i, 2), sp = (hor ? c.vx : c.vy) * (1.1 + a * 0.9), len = 14 + b * 34, L = hor ? w : h, q = ((((b * L + t * sp) % L) + L) % L), f = Math.min(1, q / 60, (L - q) / 60);
+        ctx.fillStyle = `rgba(170,240,255,${(0.14 + a * 0.3) * Math.max(0, f)})`;
+        if (hor) ctx.fillRect(c.x0 + q, c.y0 + a * h, len, 1.6); else ctx.fillRect(c.x0 + a * w, c.y0 + q, 1.6, len);
+      }
+    }
+  };
+  // the water in front of everything: a blue veil and slanting rays of light (screen space)
+  Theme.drawWater = function (ctx, t) {
+    const W = U.W, H = U.H, g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "rgba(60,190,220,0.13)"); g.addColorStop(1, "rgba(0,30,70,0.26)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 5; i++) { const x = ((i * 317 + t * (9 + i * 3)) % (W + 500)) - 250, w = 50 + i * 22, a = 0.035 + 0.025 * Math.sin(t * 0.9 + i * 2); ctx.fillStyle = `rgba(120,230,255,${a})`; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + w, 0); ctx.lineTo(x + w - 190, H); ctx.lineTo(x - 230, H); ctx.fill(); }
+    ctx.restore();
+  };
   Theme.ambient = function (list, lv, camX, camY, vw, vh, dt) {
     const kind = THEMES[lv.theme].amb;
     if (Math.random() < dt * 14) {
@@ -236,12 +257,14 @@
       if (kind === "ember") { p.y = camY + vh + 20; p.vy = -U.rand(40, 110); p.vx = U.rand(-20, 30); }
       if (kind === "data") { p.vx = U.pick([-1, 1]) * U.rand(40, 120); p.vy = 0; }
       if (kind === "spore") p.vy = U.rand(-25, -5);
+      if (kind === "bubble") { p.vy = -U.rand(30, 80); p.s = U.randi(1, 3); }
       list.push(p);
     }
     for (let i = list.length - 1; i >= 0; i--) { const p = list[i]; p.t += dt; p.x += p.vx * dt + Math.sin(p.t * 2 + p.ph) * 8 * dt; p.y += p.vy * dt; if (p.t > p.life) list.splice(i, 1); }
   };
   Theme.drawAmbient = function (ctx, list, lv) {
-    const kind = THEMES[lv.theme].amb, rgb = { pollen: "255,230,160", sparkle: "200,180,255", spore: "200,255,120", ember: "255,150,50", data: "100,230,255" }[kind];
+    const kind = THEMES[lv.theme].amb, rgb = { pollen: "255,230,160", sparkle: "200,180,255", spore: "200,255,120", ember: "255,150,50", data: "100,230,255", bubble: "150,230,255" }[kind];
+    if (kind === "bubble") { for (const p of list) { const f = Math.sin(Math.min(1, p.t / p.life) * Math.PI), q = p.s * 1.6; ctx.fillStyle = `rgba(${rgb},${0.6 * f})`; if (p.s === 1) ctx.fillRect(p.x, p.y, q, q); else { ctx.fillRect(p.x - q, p.y - q - 1.6, q * 2, 1.6); ctx.fillRect(p.x - q, p.y + q, q * 2, 1.6); ctx.fillRect(p.x - q - 1.6, p.y - q, 1.6, q * 2); ctx.fillRect(p.x + q, p.y - q, 1.6, q * 2); } } return; }
     for (const p of list) { const f = Math.sin(Math.min(1, p.t / p.life) * Math.PI); ctx.fillStyle = `rgba(${rgb},${0.75 * f})`; const s = p.s * 1.6; ctx.fillRect(p.x, p.y, kind === "data" ? s * 5 : s, s); if (kind !== "data" && p.s > 1) Gfx.glowAt(ctx, rgb, p.x + s / 2, p.y + s / 2, 9, f * 0.5); }
   };
 })(window.XA);
