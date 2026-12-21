@@ -4,10 +4,14 @@
 (function (XA) {
   const { U, Gfx, Fx, G } = XA;
   const A = XA.Audio;
-  const W = U.W, H = U.H, TAU = U.TAU, T = XA.Theme.T;
-  const { lin, rad, circ, poly, rr } = Gfx;
+  const TAU = U.TAU;
   const B = (XA.Bosses = {});
   const player = () => G.player;
+
+  /* ---------- Pictures ---------- */
+  const spr = (ctx, b, name, x, y, o = {}) => Gfx.spr(ctx, name, x, y, Object.assign({ white: (b.flash > 0 || (o.part && o.part.flash > 0)) && Math.floor(G.t * 24) % 2 ? 0.5 : 0 }, o));
+  // limb between two joints; len is the length of the bitmap, up = it is drawn standing
+  function limb(ctx, b, name, x0, y0, x1, y1, len, up, o = {}) { const d = Math.hypot(x1 - x0, y1 - y0); spr(ctx, b, name, x0, y0, Object.assign({ rot: Math.atan2(y1 - y0, x1 - x0) - (up ? Math.PI / 2 : 0), scale: d / len }, o)); }
 
   /* ---------- Base ---------- */
   function base(o, arena) {
@@ -43,7 +47,7 @@
       b.dying = 0.001;
       G.eb.length = 0;
       A.sfx("boomHuge");
-      A.say(`${b.name.toLowerCase()} destroyed!`, { force: true, pitch: 0.65 });
+      A.say(`${b.name.toLowerCase()} destroyed!`, { force: true, pitch: 0.65, key: "v_d_" + b.type });
       G.enemies.forEach((e) => { if (!e.dead) G.killEnemy(e); });
     };
     b.baseUpdate = function (dt) {
@@ -97,10 +101,9 @@
   function drawHazards(ctx, b) {
     const floor = b.a.floor;
     for (const w of b.waves) {
-      const f = Math.min(1, w.life);
-      Gfx.glowAt(ctx, "255,200,120", w.x, floor - 14, 36, 0.8 * f);
-      ctx.fillStyle = `rgba(255,230,180,${0.9 * f})`;
-      ctx.beginPath(); ctx.moveTo(w.x - 22, floor); ctx.quadraticCurveTo(w.x, floor - 46, w.x + 22, floor); ctx.fill();
+      const f = Math.min(1, w.life), k = Math.floor(G.t * 20) % 3;
+      Gfx.glowAt(ctx, "255,170,90", w.x, floor - 14, 44, 0.8 * f);
+      for (let q = -4; q <= 4; q++) { const h = (46 - Math.abs(q) * 9 + ((q * 7 + k * 5) % 9)) * f; if (h > 0) { ctx.fillStyle = "#ff7a20"; ctx.fillRect(w.x + q * 6.4 - 3.2, floor - h, 6.4, h); ctx.fillStyle = "#ffe080"; ctx.fillRect(w.x + q * 6.4 - 3.2, floor - h * 0.6, 6.4, h * 0.6); ctx.fillStyle = "#ffffff"; ctx.fillRect(w.x + q * 6.4 - 3.2, floor - h * 0.25, 6.4, h * 0.25); } }
     }
     for (const bm of b.beams) {
       if (!bm.fired) {
@@ -118,7 +121,7 @@
     }
   }
   function shoot(x, y, a, sp, o) { G.eshoot(x, y, Math.cos(a) * sp, Math.sin(a) * sp, o); }
-  function aimA(x, y) { const p = player(); return Math.atan2(p.y - 30 - y, p.x - x); }
+  function aimA(x, y) { const p = player(); return Math.atan2(p.y - 38 - y, p.x - x); }
   function fan(x, y, a0, n, spread, sp, o) { for (let i = 0; i < n; i++) shoot(x, y, a0 + (i - (n - 1) / 2) * spread, sp, o); }
   function ring(x, y, n, sp, o, off = 0) { for (let i = 0; i < n; i++) shoot(x, y, off + (i / n) * TAU, sp, o); }
   const flashC = (b, p) => (p && p.flash > 0) || b.flash > 0;
@@ -176,43 +179,17 @@
       if (p.dead <= 0) { const pb = G.playerBox(); if (pb.x1 > b.fx - 100 && pb.x0 < b.fx + 110 && pb.y1 > b.fy - 80 && pb.y0 < b.fy + 94) G.hurtPlayer(25, b.fx); }
     };
     b.draw = function (ctx) {
-      const sx = a.x1 + 120, sy = floor - 420;
-      // arm segments
-      const pts = [[sx, sy], [armB.x, armB.y], [armA.x, armA.y], [b.fx + 70, b.fy - 30]];
-      for (let i = 0; i < 3; i++) {
-        const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
-        ctx.strokeStyle = "#20242c"; ctx.lineWidth = 64 - i * 8; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-        ctx.strokeStyle = "#6a7280"; ctx.lineWidth = 46 - i * 8; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-        ctx.strokeStyle = "rgba(255,255,255,0.2)"; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x0, y0 - 12); ctx.lineTo(x1, y1 - 12); ctx.stroke();
-        ctx.fillStyle = "#3a4050"; ctx.beginPath(); ctx.arc(x1, y1, 30 - i * 3, 0, TAU); ctx.fill();
-        ctx.fillStyle = "#9aa2b0"; ctx.beginPath(); ctx.arc(x1, y1, 14, 0, TAU); ctx.fill();
-      }
-      // the fist
+      const sx = a.x1 + 160, sy = floor - 470, pts = [[b.fx + 96, b.fy - 6], [armA.x, armA.y], [armB.x, armB.y], [sx, sy]];
+      for (let i = 2; i >= 0; i--) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], d = Math.hypot(x1 - x0, y1 - y0); spr(ctx, b, "fistArm", (x0 + x1) / 2, (y0 + y1) / 2, { rot: Math.atan2(y1 - y0, x1 - x0), scale: Math.max(0.55, Math.min(1.15, d / 190)) }); }
+      for (const q of [armB, armA]) spr(ctx, b, "fistJoint", q.x, q.y, { scale: 0.72 });
       ctx.save(); ctx.translate(b.fx, b.fy); ctx.rotate(b.rot);
-      const fl = b.flash > 0;
-      const g = ctx.createLinearGradient(0, -90, 0, 90);
-      g.addColorStop(0, fl ? "#fff" : "#d8dee8"); g.addColorStop(0.4, fl ? "#fff" : "#7a8494"); g.addColorStop(1, "#2a2e36");
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.roundRect(-40, -80, 150, 160, 30); ctx.fill();
-      ctx.strokeStyle = "#101216"; ctx.lineWidth = 3; ctx.stroke();
-      // fingers (curled, opening for the laser)
-      for (let i = 0; i < 4; i++) {
-        const y = -70 + i * 38, ext = b.open * 40;
-        ctx.fillStyle = fl ? "#fff" : i % 2 ? "#8a94a4" : "#a0aab8";
-        ctx.beginPath(); ctx.roundRect(-96 - ext, y, 70 + ext, 32, 14); ctx.fill();
-        ctx.strokeStyle = "#101216"; ctx.lineWidth = 2.5; ctx.stroke();
-        ctx.fillStyle = "#40464f"; ctx.fillRect(-70 - ext * 0.5, y + 4, 4, 24);
-        if (b.open > 0.5) Gfx.glowAt(ctx, "255,90,60", -96 - ext, y + 16, 16, b.open, true);
-      }
-      // thumb
-      ctx.fillStyle = fl ? "#fff" : "#9aa4b2"; ctx.beginPath(); ctx.roundRect(-30, 64, 70, 30, 14); ctx.fill(); ctx.strokeStyle = "#101216"; ctx.stroke();
-      // core (weak spot)
+      const sn = Object.assign({}, Gfx.snap); Gfx.snap.x = Gfx.snap.y = 0;
+      spr(ctx, b, b.open > 0.35 ? "fistO" : "fistC", 0, 0);
       const pulse = 0.7 + 0.3 * Math.sin(b.t * 8);
-      ctx.fillStyle = "#14161c"; ctx.beginPath(); ctx.arc(40, 0, 34, 0, TAU); ctx.fill();
-      Gfx.glowAt(ctx, "255,80,40", 40, 0, 60 * pulse, 0.9, true);
-      ctx.fillStyle = `rgba(255,${120 + 80 * pulse | 0},80,1)`; ctx.beginPath(); ctx.arc(40, 0, 18, 0, TAU); ctx.fill();
-      ctx.restore();
-      core.x = b.fx + Math.cos(b.rot) * 40; core.y = b.fy + Math.sin(b.rot) * 40;
+      Gfx.glowAt(ctx, "255,110,50", 46, 4, 74 * pulse, 0.9, true);
+      if (b.open > 0.5) for (let i = 0; i < 4; i++) Gfx.glowAt(ctx, "255,90,60", -142 + (i === 1 ? -6 : i * 5), -38 + i * 26, 22, b.open, true);
+      ctx.restore(); Object.assign(Gfx.snap, sn);
+      core.x = b.fx + Math.cos(b.rot) * 46; core.y = b.fy + Math.sin(b.rot) * 46;
       drawHazards(ctx, b);
     };
     return b;
@@ -222,7 +199,7 @@
   B.widow = function (a) {
     const floor = a.floor, top = floor - 600;
     const b = base({ name: "CRYSTAL WIDOW", hp: 700, score: 25000, bx: (a.x0 + a.x1) / 2 + 200, by: top - 200, legPh: 0 }, a);
-    const body = { x: 0, y: 0, r: 58, weak: true }, head = { x: 0, y: 0, r: 34, weak: true };
+    const body = { x: 0, y: 0, r: 82, weak: true }, head = { x: 0, y: 0, r: 44, weak: true };
     b.parts = [body, head];
     let tx = b.bx, ty = b.by;
     b.update = function (dt) {
@@ -232,14 +209,14 @@
       else if (b.state === "hang") {
         tx = (a.x0 + a.x1) / 2 + Math.sin(b.t * 0.9) * 420; ty = top + 250 + Math.sin(b.t * 1.7) * 40;
         if (Math.floor((b.st - dt) / (hard ? 0.9 : 1.3)) !== Math.floor(b.st / (hard ? 0.9 : 1.3))) {
-          fan(b.bx, b.by + 30, aimA(b.bx, b.by + 30), hard ? 5 : 3, 0.22, 340, { kind: "shard", r: 7 }); A.sfx("eshot");
+          fan(b.bx, b.by + 110, aimA(b.bx, b.by + 110), hard ? 5 : 3, 0.22, 340, { kind: "shard", r: 7 }); A.sfx("eshot");
         }
         if (b.st > 4.2) { b.st = 0; b.state = U.pick(["drop", "rain", "brood", hard ? "drop" : "rain"]); }
       } else if (b.state === "drop") {
         if (b.st < 1) { tx = U.clamp(p.x, a.x0 + 150, a.x1 - 150); ty = top + 150; }
-        else if (b.st < 1.4) { ty = floor - 70; }
+        else if (b.st < 1.4) { ty = floor - 178; }
         if (b.st > 1.4 && !b.landed) { b.landed = true; A.sfx("stomp"); Fx.shake = 18; wave(b, b.bx - 80, -1, 460); wave(b, b.bx + 80, 1, 460); }
-        if (b.st > 1.6 && b.st < 3.6) { tx = b.bx + Math.sign(p.x - b.bx || 1) * 380 * dt * 6; ty = floor - 70; }
+        if (b.st > 1.6 && b.st < 3.6) { tx = b.bx + Math.sign(p.x - b.bx || 1) * 380 * dt * 6; ty = floor - 178; }
         if (b.st > 3.6) { ty = top + 250; }
         if (b.st > 4.6) { b.landed = false; b.state = "hang"; b.st = 0; }
       } else if (b.state === "rain") {
@@ -248,7 +225,7 @@
         if (b.st > 3.5) { b.state = "hang"; b.st = 0; }
       } else if (b.state === "brood") {
         ty = top + 320;
-        if (b.st > 0.8 && !b.laid) { b.laid = true; for (let i = 0; i < (hard ? 4 : 3); i++) G.spawnEnemy("spiderling", b.bx + U.rand(-60, 60), b.by + 60, { vy: -200 }); A.sfx("roar"); }
+        if (b.st > 0.8 && !b.laid) { b.laid = true; for (let i = 0; i < (hard ? 4 : 3); i++) G.spawnEnemy("spiderling", b.bx + U.rand(-60, 60), b.by + 120, { vy: -200 }); A.sfx("roar"); }
         if (b.st > 2) { b.laid = false; b.state = "hang"; b.st = 0; }
       }
       tx = U.clamp(tx, a.x0 + 120, a.x1 - 120);
@@ -257,42 +234,20 @@
       b.by += (ty - b.by) * Math.min(1, dt * k);
       b.legPh += dt * (b.state === "drop" ? 8 : 2);
       b.x = b.bx; b.y = b.by;
-      body.x = b.bx; body.y = b.by - 20; head.x = b.bx; head.y = b.by + 46;
-      if (p.dead <= 0 && U.dist2(p.x, p.y - 30, b.bx, b.by) < 90 * 90) G.hurtPlayer(22, b.bx);
+      body.x = b.bx; body.y = b.by - 24; head.x = b.bx; head.y = b.by + 92;
+      if (p.dead <= 0 && U.dist2(p.x, p.y - 38, b.bx, b.by + 20) < 128 * 128) G.hurtPlayer(22, b.bx);
     };
     b.draw = function (ctx) {
-      const x = b.bx, y = b.by, fl = b.flash > 0;
-      // thread
-      ctx.strokeStyle = "rgba(230,220,255,0.6)"; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(x, top - 400); ctx.lineTo(x, y - 60); ctx.stroke();
-      // legs
-      for (let s = -1; s <= 1; s += 2) for (let i = 0; i < 4; i++) {
-        const ph = b.legPh + i * 1.3 + (s > 0 ? 0.6 : 0);
-        const hx = x + s * 30, hy = y - 10 + i * 8;
-        const kx = x + s * (110 + i * 12), ky = y - 90 + i * 22 + Math.sin(ph) * 14;
-        const fx = x + s * (150 + i * 18), fy = y + 70 + Math.cos(ph) * 10;
-        ctx.strokeStyle = "#1a1030"; ctx.lineWidth = 12; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(kx, ky); ctx.lineTo(fx, fy); ctx.stroke();
-        ctx.strokeStyle = fl ? "#fff" : "#6a4aa0"; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(kx, ky); ctx.lineTo(fx, fy); ctx.stroke();
-        ctx.fillStyle = "#e0c8ff"; poly(ctx, [fx - 5, fy, fx, fy + 16, fx + 5, fy]); ctx.fill();
+      const x = b.bx, y = b.by;
+      ctx.fillStyle = "rgba(210,220,255,0.75)"; ctx.fillRect(x - 1.6, top - 500, 3.2, y - 130 - top + 500);
+      // eight jointed legs
+      for (let i = 0; i < 4; i++) for (const s of [-1, 1]) {
+        const ph = b.legPh + i * 1.3 + (s > 0 ? 0.6 : 0), hx = x + s * 48, hy = y + 6 + i * 16;
+        const kx = x + s * (138 + i * 14), ky = y - 96 + i * 34 + Math.sin(ph) * 16, fx = x + s * (196 + i * 24), fy = Math.min(floor + 2, y + 128 + i * 16 + Math.cos(ph) * 14);
+        limb(ctx, b, "widowL2", kx, ky, fx, fy, 160, false); limb(ctx, b, "widowL1", hx, hy, kx, ky, 118, false); spr(ctx, b, "widowK", kx, ky);
       }
-      // abdomen with crystals
-      const g = ctx.createRadialGradient(x - 20, y - 40, 5, x, y - 20, 80);
-      g.addColorStop(0, fl ? "#fff" : "#b090f0"); g.addColorStop(0.5, fl ? "#fff" : "#5a3a9a"); g.addColorStop(1, "#1a0e36");
-      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y - 20, 70, 58, 0, 0, TAU); ctx.fill();
-      for (let i = 0; i < 6; i++) {
-        const cx = x - 50 + i * 20, cy = y - 60 - Math.sin(i * 1.3) * 10, h = 30 + (i % 3) * 14;
-        const cg = ctx.createLinearGradient(cx - 8, 0, cx + 8, 0);
-        cg.addColorStop(0, "rgba(120,80,220,0.9)"); cg.addColorStop(0.5, "rgba(240,220,255,0.95)"); cg.addColorStop(1, "rgba(100,180,255,0.9)");
-        ctx.fillStyle = cg; poly(ctx, [cx - 8, cy, cx - 2, cy - h, cx + 3, cy - h - 4, cx + 8, cy]); ctx.fill();
-      }
-      Gfx.glowAt(ctx, "190,150,255", x, y - 70, 90, 0.35 + 0.1 * Math.sin(b.t * 4));
-      // head
-      ctx.fillStyle = fl ? "#fff" : "#3a2266"; ctx.beginPath(); ctx.ellipse(x, y + 44, 40, 32, 0, 0, TAU); ctx.fill();
-      for (const [ex, ey, r] of [[-16, 40, 7], [16, 40, 7], [-7, 56, 5], [7, 56, 5], [-26, 50, 4], [26, 50, 4]]) {
-        Gfx.glowAt(ctx, "120,255,255", x + ex, y + ey, r * 3, 0.7);
-        ctx.fillStyle = "#c0ffff"; ctx.beginPath(); ctx.arc(x + ex, y + ey, r, 0, TAU); ctx.fill();
-      }
-      ctx.fillStyle = "#e0d0ff"; poly(ctx, [x - 18, y + 70, x - 8, y + 94, x - 4, y + 70]); ctx.fill(); poly(ctx, [x + 18, y + 70, x + 8, y + 94, x + 4, y + 70]); ctx.fill();
+      spr(ctx, b, "widow", x, y);
+      Gfx.glowAt(ctx, "150,120,255", x, y - 40, 150, 0.28 + 0.1 * Math.sin(b.t * 4)); Gfx.glowAt(ctx, "120,255,255", x, y + 92, 60, 0.5);
       drawHazards(ctx, b);
     };
     return b;
@@ -301,9 +256,9 @@
   /* ======================= 3. HIVE MIND ======================= */
   B.hivemind = function (a) {
     const floor = a.floor;
-    const cx = a.x1 - 230, cy = floor - 300;
+    const cx = a.x1 - 230, cy = floor - 284;
     const b = base({ name: "HIVE MIND", hp: 660, score: 30000, x: cx, y: cy, eye: 0, look: 0, tent: [] }, a);
-    const eye = { x: cx - 30, y: cy, r: 58, weak: true, closed: true }, mass = { x: cx + 60, y: cy, r: 150 };
+    const eye = { x: a.x1 - 116, y: cy - 10, r: 66, weak: true, closed: true }, mass = { x: a.x1 - 90, y: cy, r: 176 };
     b.parts = [eye, mass];
     for (let i = 0; i < 4; i++) b.tent.push({ x: a.x0 + 140 + i * 240, h: 0, state: "down", st: U.rand(1, 4), ph: U.rand(TAU) });
     b.update = function (dt) {
@@ -312,7 +267,7 @@
       if (b.state === "enter") { if (b.st > 2.4) { b.entered = true; b.state = "closed"; b.st = 0; A.sfx("roar"); } }
       else if (b.state === "closed") {
         b.eye = Math.max(0, b.eye - dt * 3);
-        if (Math.floor((b.st - dt) / 1.1) !== Math.floor(b.st / 1.1)) { ring(cx - 60, cy, hard ? 12 : 9, 220, { kind: "spore", r: 7 }, b.t); A.sfx("eshot"); }
+        if (Math.floor((b.st - dt) / 1.1) !== Math.floor(b.st / 1.1)) { ring(cx - 90, cy, hard ? 12 : 9, 220, { kind: "spore", r: 7 }, b.t); A.sfx("eshot"); }
         if (b.st > 2.6) { b.state = "open"; b.st = 0; A.sfx("roar"); }
       } else if (b.state === "open") {
         b.eye = Math.min(1, b.eye + dt * 3);
@@ -322,8 +277,8 @@
         if (b.st > 0.8 && !b.spawned && hard) { b.spawned = true; for (let i = 0; i < 2; i++) G.spawnEnemy("drone", cx - 150, cy + U.rand(-80, 80)); }
         if (b.st > 3.8) { b.spawned = false; b.state = "closed"; b.st = 0; }
       }
-      eye.closed = b.eye < 0.4;
-      b.look = Math.atan2(p.y - 30 - cy, p.x - cx);
+      eye.closed = b.eye < 0.4; mass.r = eye.closed ? 176 : 0; // the open eye lies free
+      b.look = Math.atan2(p.y - 38 - cy, p.x - cx);
       // tentacles burst out of the floor
       for (const tn of b.tent) {
         tn.st -= dt;
@@ -331,48 +286,28 @@
         else if (tn.state === "warn" && tn.st <= 0) { tn.state = "up"; tn.st = 1.1; A.sfx("crumble"); Fx.dust(tn.x, floor, 14, "200,120,130"); }
         else if (tn.state === "up") { tn.h = Math.min(1, tn.h + dt * 6); if (tn.st <= 0) tn.state = "retract"; }
         else if (tn.state === "retract") { tn.h = Math.max(0, tn.h - dt * 2.5); if (tn.h <= 0) { tn.state = "down"; tn.st = U.rand(hard ? 1.2 : 2, hard ? 2.5 : 4.5); } }
-        if (tn.h > 0.3 && p.dead <= 0 && Math.abs(p.x - tn.x) < 30 && p.y > floor - tn.h * 260) G.hurtPlayer(20, tn.x);
+        if (tn.h > 0.3 && p.dead <= 0 && Math.abs(p.x - tn.x) < 30 && p.y > floor - tn.h * 270) G.hurtPlayer(20, tn.x);
       }
       if (p.dead <= 0 && p.x > cx - 120) G.hurtPlayer(25, cx - 200);
     };
     b.drawBack = function (ctx) {
-      // fleshy mass growing out of the right wall
-      const g = ctx.createRadialGradient(cx + 40, cy - 40, 20, cx + 80, cy, 320);
-      g.addColorStop(0, b.flash > 0 ? "#fff" : "#d0506a"); g.addColorStop(0.5, "#6a1428"); g.addColorStop(1, "#200408");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      for (let i = 0; i <= 40; i++) {
-        const ang = Math.PI * 0.5 + (i / 40) * Math.PI, rr2 = 210 + Math.sin(i * 1.7 + b.t * 2) * 14 + Math.sin(i * 0.6) * 30;
-        const x = cx + 120 + Math.cos(ang) * rr2, y = cy + Math.sin(ang) * rr2 * 1.5;
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
-      ctx.lineTo(cx + 600, cy - 400); ctx.lineTo(cx + 600, cy + 400); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = "rgba(255,120,150,0.35)"; ctx.lineWidth = 4;
-      for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.moveTo(cx + 300, cy - 250 + i * 80); ctx.bezierCurveTo(cx + 100, cy - 200 + i * 70, cx, cy - 100 + i * 35, cx - 60, cy - 60 + i * 20); ctx.stroke(); }
+      ctx.save(); ctx.beginPath(); ctx.rect(a.x0, floor - 700, a.x1 - a.x0, 700); ctx.clip();
+      const br = 1 + 0.012 * Math.sin(b.t * 2.4); spr(ctx, b, "hive", a.x1 - 380 * br + 6, cy + 4, { scale: br });
+      ctx.restore();
     };
     b.draw = function (ctx) {
-      // eye
       const ex = eye.x, ey = eye.y, op = b.eye;
-      ctx.fillStyle = "#3a0814"; ctx.beginPath(); ctx.ellipse(ex, ey, 72, 60, 0, 0, TAU); ctx.fill();
-      ctx.save(); ctx.beginPath(); ctx.ellipse(ex, ey, 64, 52 * Math.max(0.06, op), 0, 0, TAU); ctx.clip();
-      const g = ctx.createRadialGradient(ex - 15, ey - 15, 4, ex, ey, 64);
-      g.addColorStop(0, "#fff8e0"); g.addColorStop(1, "#e0c890"); ctx.fillStyle = b.flash > 0 ? "#fff" : g; ctx.fillRect(ex - 70, ey - 60, 140, 120);
-      const lx = ex + Math.cos(b.look) * 20, ly = ey + Math.sin(b.look) * 16;
-      ctx.fillStyle = "#c08010"; ctx.beginPath(); ctx.arc(lx, ly, 28, 0, TAU); ctx.fill();
-      ctx.fillStyle = "#200a00"; ctx.beginPath(); ctx.ellipse(lx, ly, 7, 22, 0, 0, TAU); ctx.fill();
+      ctx.save(); ctx.beginPath(); ctx.arc(ex, ey, 74, 0, TAU); ctx.clip();
+      ctx.fillStyle = "#1a0208"; ctx.fillRect(ex - 80, ey - 80, 160, 160);
+      if (op > 0.02) spr(ctx, b, "hiveEye", ex + Math.cos(b.look) * 10, ey + Math.sin(b.look) * 10, { scale: 0.86 });
+      // the lid: one half slides up, the other one down
+      if (op < 1) for (const s of [-1, 1]) { ctx.save(); ctx.beginPath(); ctx.rect(ex - 90, s < 0 ? ey - 100 - op * 90 : ey + op * 90, 180, 100); ctx.clip(); spr(ctx, b, "hiveLid", ex, ey + s * op * 90); ctx.restore(); }
       ctx.restore();
-      ctx.strokeStyle = "#1a0208"; ctx.lineWidth = 8; ctx.beginPath(); ctx.ellipse(ex, ey, 66, 54 * Math.max(0.06, op), 0, 0, TAU); ctx.stroke();
-      if (op > 0.4) Gfx.glowAt(ctx, "255,230,120", ex, ey, 90, 0.25);
-      // tentacles
+      if (op > 0.4) Gfx.glowAt(ctx, "255,230,120", ex, ey, 120, 0.35);
       for (const tn of b.tent) {
-        if (tn.state === "warn") { ctx.fillStyle = `rgba(255,60,90,${0.4 + 0.4 * Math.sin(G.t * 30)})`; ctx.fillRect(tn.x - 30, floor - 6, 60, 6); Fx.dust(tn.x, floor, 1, "220,120,130"); }
+        if (tn.state === "warn") { ctx.fillStyle = Math.floor(G.t * 16) % 2 ? "#ff3a5a" : "#ffd0a0"; ctx.fillRect(tn.x - 28, floor - 5, 56, 5); if (Math.random() < 0.3) Fx.dust(tn.x, floor, 1, "220,120,130"); }
         if (tn.h <= 0) continue;
-        const hh = tn.h * 260;
-        for (let k = 0; k < 10; k++) {
-          const f = k / 10, x = tn.x + Math.sin(G.t * 5 + tn.ph + f * 4) * 14 * f, y = floor - hh * f;
-          ctx.fillStyle = k % 2 ? "#8a1a34" : "#c04060"; ctx.beginPath(); ctx.arc(x, y, 24 - f * 14, 0, TAU); ctx.fill();
-        }
-        ctx.fillStyle = "#ffd0a0"; poly(ctx, [tn.x - 8, floor - hh + 6, tn.x + Math.sin(G.t * 5 + tn.ph + 4) * 14, floor - hh - 30, tn.x + 8, floor - hh + 6]); ctx.fill();
+        ctx.save(); ctx.beginPath(); ctx.rect(tn.x - 120, floor - 340, 240, 340); ctx.clip(); spr(ctx, b, "tentacle", tn.x, floor + (1 - tn.h) * 300 + 20, { rot: Math.sin(G.t * 5 + tn.ph) * 0.07 }); ctx.restore();
       }
       drawHazards(ctx, b);
     };
@@ -383,7 +318,7 @@
   B.titan = function (a) {
     const floor = a.floor;
     const b = base({ name: "TITAN WALKER", hp: 850, score: 35000, bx: a.x1 + 200, step: 0, face: -1, dir: -1, gun: 0 }, a);
-    const cock = { x: 0, y: 0, r: 46, weak: true }, hull = { x: 0, y: 0, r: 85 }, legL = { x: 0, y: 0, r: 40 }, legR = { x: 0, y: 0, r: 40 };
+    const cock = { x: 0, y: 0, r: 52, weak: true }, hull = { x: 0, y: 0, r: 92 }, legL = { x: 0, y: 0, r: 40 }, legR = { x: 0, y: 0, r: 40 };
     b.parts = [cock, hull, legL, legR];
     const hipH = 250;
     b.update = function (dt) {
@@ -397,7 +332,7 @@
         if (b.st > 2.6) { b.st = 0; b.state = U.pick(["missiles", "beam", "stomp", hard ? "beam" : "missiles"]); }
       } else if (b.state === "missiles") {
         if (Math.floor((b.st - dt) / 0.3) !== Math.floor(b.st / 0.3) && b.st < 1.8) {
-          G.eshoot(b.bx - b.face * 40, floor - hipH - 120, U.rand(-150, 150), -420, { kind: "missile", homing: 2.4, r: 8, dmg: 16, life: 5 }); A.sfx("missile");
+          G.eshoot(b.bx - b.face * 60, b.y - 200, U.rand(-150, 150), -420, { kind: "missile", homing: 2.4, r: 8, dmg: 16, life: 5 }); A.sfx("missile");
         }
         if (b.st > 2.2) { b.state = "walk"; b.st = 0; }
       } else if (b.state === "beam") {
@@ -413,47 +348,25 @@
       b.face = p.x < b.bx ? -1 : 1;
       // chest gun bursts while walking
       if (b.entered && b.state === "walk" && Math.floor((b.t - dt) / 1.4) !== Math.floor(b.t / 1.4)) {
-        fan(b.bx + b.face * 90, floor - hipH - 40, aimA(b.bx + b.face * 90, floor - hipH - 40), hard ? 5 : 3, 0.14, 400, { kind: "bolt", rgb: "255,150,40", r: 7 }); A.sfx("eshot2");
+        fan(b.bx + b.face * 165, b.y - 6, aimA(b.bx + b.face * 165, b.y - 6), hard ? 5 : 3, 0.14, 400, { kind: "bolt", rgb: "255,150,40", r: 7 }); A.sfx("eshot2");
       }
       const bob = Math.abs(Math.sin(b.step * Math.PI)) * 10;
       b.x = b.bx; b.y = floor - hipH - 60 - bob;
-      cock.x = b.bx + b.face * 60; cock.y = b.y - 70;
+      cock.x = b.bx + b.face * 66; cock.y = b.y - 95;
       hull.x = b.bx; hull.y = b.y + 25;
       const s = Math.sin(b.step * Math.PI);
       legL.x = b.bx - 60 + s * 40; legL.y = floor - 120; legR.x = b.bx + 60 - s * 40; legR.y = floor - 120;
       if (p.dead <= 0 && ((Math.abs(p.x - legL.x) < 40 || Math.abs(p.x - legR.x) < 40) && p.y > floor - 200)) G.hurtPlayer(25, b.bx);
-      if (p.dead <= 0 && U.dist2(p.x, p.y - 30, hull.x, hull.y) < 120 * 120) G.hurtPlayer(25, b.bx);
+      if (p.dead <= 0 && U.dist2(p.x, p.y - 38, hull.x, hull.y) < 120 * 120) G.hurtPlayer(25, b.bx);
     };
     b.draw = function (ctx) {
-      const fl = b.flash > 0, x = b.bx, y = b.y, f = b.face, s = Math.sin(b.step * Math.PI);
-      // legs
-      for (const [lx, front] of [[x - 60 + s * 40, false], [x + 60 - s * 40, true]]) {
-        const hx = x + (lx < x ? -40 : 40), hy = y + 50;
-        const kx = (hx + lx) / 2 + f * -30, ky = floor - 150 - (front ? -s : s) * 10;
-        ctx.strokeStyle = "#141619"; ctx.lineWidth = 46; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(kx, ky); ctx.lineTo(lx, floor - 30); ctx.stroke();
-        ctx.strokeStyle = front ? "#8a9098" : "#5a6068"; ctx.lineWidth = 32; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(kx, ky); ctx.lineTo(lx, floor - 30); ctx.stroke();
-        ctx.fillStyle = "#ffd040"; ctx.fillRect(kx - 14, ky - 4, 28, 8);
-        ctx.fillStyle = "#30343a"; ctx.beginPath(); ctx.roundRect(lx - 50, floor - 34, 100, 34, 8); ctx.fill();
-        ctx.fillStyle = "#1a1c20"; for (let k = 0; k < 4; k++) ctx.fillRect(lx - 44 + k * 26, floor - 8, 16, 8);
-      }
-      // hull
-      const g = ctx.createLinearGradient(0, y - 120, 0, y + 90);
-      g.addColorStop(0, fl ? "#fff" : "#dfe4ea"); g.addColorStop(0.45, fl ? "#fff" : "#8a9098"); g.addColorStop(1, "#2a2e34");
-      ctx.fillStyle = g;
-      poly(ctx, [x - 150, y + 40, x - 130, y - 90, x - 60, y - 130, x + 60, y - 130, x + 130, y - 90, x + 150, y + 40, x + 90, y + 90, x - 90, y + 90]); ctx.fill();
-      ctx.strokeStyle = "#0e1012"; ctx.lineWidth = 3; ctx.stroke();
-      ctx.fillStyle = "#ffd040"; for (let k = -2; k <= 2; k++) poly(ctx, [x + k * 40 - 14, y + 70, x + k * 40 + 6, y + 70, x + k * 40 + 14, y + 86, x + k * 40 - 6, y + 86]), ctx.fill();
-      // missile racks
-      for (const sx of [-1, 1]) { ctx.fillStyle = "#3a3e46"; ctx.fillRect(x + sx * 110 - 26, y - 160, 52, 40); ctx.fillStyle = "#e03020"; for (let k = 0; k < 3; k++) ctx.fillRect(x + sx * 110 - 20 + k * 16, y - 156, 8, 10); }
-      // chest cannon
-      ctx.fillStyle = "#24282e"; ctx.fillRect(f > 0 ? x + 40 : x - 140, y - 30, 100, 34);
-      if (b.gun > 0) Gfx.glowAt(ctx, "255,80,40", x + f * 140, y - 13, 40 * b.gun, 0.9, true);
-      // cockpit
-      ctx.fillStyle = "#14161a"; ctx.beginPath(); ctx.roundRect(x + f * 60 - 50, y - 110, 100, 70, 16); ctx.fill();
-      const cg = ctx.createLinearGradient(0, y - 105, 0, y - 45);
-      cg.addColorStop(0, "#ffe0a0"); cg.addColorStop(1, "#ff5020");
-      ctx.fillStyle = cg; ctx.beginPath(); ctx.roundRect(x + f * 60 - 38, y - 98, 76, 40, 10); ctx.fill();
-      Gfx.glowAt(ctx, "255,140,60", x + f * 60, y - 78, 70, 0.4 + 0.2 * Math.sin(b.t * 6));
+      const x = b.bx, y = b.y, f = b.face, s = Math.sin(b.step * Math.PI), flip = f < 0;
+      const leg = (lx, k) => { const hx = x + k * 34, hy = y + 74, ax = lx, ay = floor - 62, kx = (hx + ax) / 2 + f * 34, ky = (hy + ay) / 2 - 8; limb(ctx, b, "titanL2", kx, ky, ax, ay, 128, true, { flip }); limb(ctx, b, "titanL1", hx, hy, kx, ky, 104, true, { flip }); spr(ctx, b, "titanK", kx, ky, { flip }); spr(ctx, b, "titanF", ax + f * 10, floor + 3, { flip, scale: 0.74 }); };
+      ctx.save(); leg(x - 60 + s * 40, -1); ctx.restore();
+      leg(x + 60 - s * 40, 1);
+      spr(ctx, b, "titan", x, y, { flip });
+      if (b.gun > 0) Gfx.glowAt(ctx, "255,80,40", x + f * 170, y - 6, 60 * b.gun, 0.9, true);
+      Gfx.glowAt(ctx, "255,150,60", x + f * 66, y - 95, 74, 0.45 + 0.2 * Math.sin(b.t * 6));
       drawHazards(ctx, b);
     };
     return b;
@@ -464,10 +377,10 @@
     const floor = a.floor;
     const fx = a.x1 - 300, fy = floor - 380;
     const b = base({ name: "THE OVERMIND", hp: 1150, score: 60000, x: fx, y: fy, phase: 1, jaw: 0, eyeA: 0, vulnMul: 0 }, a);
-    const mkHand = (s) => ({ s, x: fx + s * 200, y: floor - 200, hx: fx, hy: floor - 200, r: 60, weak: true, hp: 260, alive: true, state: "idle", st: U.rand(0.5, 2), flash: 0 });
+    const mkHand = (s) => ({ s, x: fx + s * 200, y: floor - 200, hx: fx, hy: floor - 200, r: 72, weak: true, hp: 260, alive: true, state: "idle", st: U.rand(0.5, 2), flash: 0 });
     const hands = [mkHand(-1), mkHand(1)];
     hands[0].hx = fx - 420; hands[1].hx = fx - 120;
-    const face = { x: fx, y: fy, r: 130, weak: false }, core = { x: fx, y: fy + 30, r: 50, weak: true, closed: true };
+    const face = { x: fx, y: fy, r: 130, weak: false }, core = { x: fx, y: fy - 72, r: 58, weak: true, closed: true };
     b.parts = [hands[0], hands[1], face, core];
     b.onPartDestroyed = function (h) {
       if (!h.alive) return;
@@ -491,7 +404,7 @@
         } else if (h.state === "slam") {
           h.t2 += dt;
           if (h.t2 < 0.8) { h.tx = U.clamp(p.x, a.x0 + 80, a.x1 - 380); h.ty = floor - 360; }
-          else if (h.t2 < 1.05) h.ty = floor - 65;
+          else if (h.t2 < 1.05) h.ty = floor - 100;
           if (h.t2 >= 1.05 && !h.hit) { h.hit = true; A.sfx("stomp"); Fx.shake = 18; wave(b, h.x - 70, -1, 480); wave(b, h.x + 70, 1, 480); }
           if (h.t2 > 1.8) { h.hit = false; h.state = "idle"; h.st = U.rand(1.2, 2.4); }
         } else if (h.state === "shoot") {
@@ -501,78 +414,39 @@
         }
         const k = h.state === "slam" && h.t2 > 0.8 ? 14 : 4;
         h.x += (h.tx - h.x) * Math.min(1, dt * k); h.y += (h.ty - h.y) * Math.min(1, dt * k);
-        if (p.dead <= 0 && U.dist2(p.x, p.y - 30, h.x, h.y) < 75 * 75) G.hurtPlayer(25, h.x);
+        if (p.dead <= 0 && U.dist2(p.x, p.y - 38, h.x, h.y + 10) < 84 * 84) G.hurtPlayer(25, h.x);
       }
       // face attacks
-      b.eyeA = Math.atan2(p.y - 30 - fy, p.x - fx);
+      b.eyeA = Math.atan2(p.y - 38 - fy, p.x - fx);
       const per = b.phase === 1 ? 2.6 : hard ? 1.2 : 1.7;
       if (Math.floor((b.st - dt) / per) !== Math.floor(b.st / per)) {
         const r = Math.random();
-        if (r < 0.4) { for (const s of [-1, 1]) fan(fx + s * 60, fy - 40, aimA(fx + s * 60, fy - 40), b.phase === 1 ? 1 : 3, 0.15, 420, { kind: "bolt", rgb: "255,60,200", r: 7 }); A.sfx("laser"); }
-        else if (r < 0.7) { b.jaw = 1; for (let i = 0; i < (hard ? 7 : 4); i++) G.eshoot(fx, fy + 70, -U.rand(200, 520), -U.rand(200, 500), { kind: "fire", g: 700, r: 10, dmg: 16 }); A.sfx("roar"); }
+        if (r < 0.4) { for (const s of [-1, 1]) fan(fx + s * 62, fy + 6, aimA(fx + s * 62, fy + 6), b.phase === 1 ? 1 : 3, 0.15, 420, { kind: "bolt", rgb: "255,60,200", r: 7 }); A.sfx("laser"); }
+        else if (r < 0.7) { b.jaw = 1; for (let i = 0; i < (hard ? 7 : 4); i++) G.eshoot(fx, fy + 130, -U.rand(200, 520), -U.rand(200, 500), { kind: "fire", g: 700, r: 10, dmg: 16 }); A.sfx("roar"); }
         else if (b.phase >= 2) { beam(b, U.pick([floor - 22, floor - 80]), 1, 0.6); }
         else ring(fx, fy, 10, 200, { rgb: "255,60,200", r: 6 }, b.t);
       }
-      if (hard && Math.floor((b.t - dt) / 0.25) !== Math.floor(b.t / 0.25)) { shoot(fx, fy + 30, b.t * 2.3 + Math.PI * 0.5, 240, { rgb: "120,240,255", r: 6 }); shoot(fx, fy + 30, -b.t * 2.3 + Math.PI * 0.8, 240, { rgb: "120,240,255", r: 6 }); }
+      if (hard && Math.floor((b.t - dt) / 0.25) !== Math.floor(b.t / 0.25)) { shoot(fx, fy - 72, b.t * 2.3 + Math.PI * 0.5, 240, { rgb: "120,240,255", r: 6 }); shoot(fx, fy - 72, -b.t * 2.3 + Math.PI * 0.8, 240, { rgb: "120,240,255", r: 6 }); }
       if (b.phase >= 2 && Math.random() < dt * 0.25 && G.enemies.length < 3) G.spawnEnemy("orb", a.x0 + U.rand(60, 400), floor - U.rand(300, 450));
       b.jaw = Math.max(0, b.jaw - dt * 1.5);
       if (p.dead <= 0 && p.x > fx - 160 && p.y > fy - 200) G.hurtPlayer(25, fx - 300);
     };
-    b.drawBack = function (ctx) {
-      // machine wall
-      ctx.fillStyle = "#070a12"; ctx.fillRect(fx - 220, floor - 760, 600, 760);
-      ctx.strokeStyle = "rgba(60,200,255,0.25)"; ctx.lineWidth = 2;
-      for (let i = 0; i < 12; i++) { ctx.beginPath(); ctx.moveTo(fx - 220, floor - 700 + i * 60); ctx.lineTo(fx + 400, floor - 700 + i * 60 + Math.sin(i) * 20); ctx.stroke(); }
-    };
+    b.drawBack = null;
     b.draw = function (ctx) {
-      const fl = b.flash > 0;
-      // face
-      const g = ctx.createLinearGradient(0, fy - 200, 0, fy + 180);
-      g.addColorStop(0, fl ? "#fff" : "#9ab0d0"); g.addColorStop(0.4, fl ? "#fff" : "#4a5a78"); g.addColorStop(1, "#10141e");
-      ctx.fillStyle = g;
-      poly(ctx, [fx - 170, fy - 120, fx - 110, fy - 200, fx + 110, fy - 200, fx + 170, fy - 120, fx + 160, fy + 60, fx + 90, fy + 160, fx - 90, fy + 160, fx - 160, fy + 60]); ctx.fill();
-      ctx.strokeStyle = "#05070c"; ctx.lineWidth = 4; ctx.stroke();
-      ctx.strokeStyle = "rgba(255,255,255,0.15)"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(fx - 120, fy - 150); ctx.lineTo(fx + 120, fy - 150); ctx.moveTo(fx, fy - 200); ctx.lineTo(fx, fy - 90); ctx.stroke();
-      // eyes
-      for (const s of [-1, 1]) {
-        const ex = fx + s * 62, ey = fy - 50;
-        ctx.fillStyle = "#05060a"; poly(ctx, [ex - 44, ey - 18, ex + 44, ey - 24 * s * 0 - 18, ex + 40, ey + 18, ex - 40, ey + 18]); ctx.fill();
-        const lx = ex + Math.cos(b.eyeA) * 12, ly = ey + Math.sin(b.eyeA) * 6;
-        Gfx.glowAt(ctx, "255,60,200", lx, ly, 44, 0.9, true);
-        ctx.fillStyle = "#ffd0f0"; ctx.beginPath(); ctx.arc(lx, ly, 8, 0, TAU); ctx.fill();
-      }
-      // jaw / mouth
-      const jo = b.jaw * 30;
-      ctx.fillStyle = "#05060a"; ctx.fillRect(fx - 80, fy + 50, 160, 40 + jo);
-      ctx.fillStyle = "#c0c8d8"; for (let k = 0; k < 8; k++) { ctx.fillRect(fx - 76 + k * 20, fy + 50, 12, 14); ctx.fillRect(fx - 76 + k * 20, fy + 76 + jo, 12, 14); }
-      if (jo > 5) Gfx.glowAt(ctx, "255,140,40", fx, fy + 70 + jo / 2, 60, b.jaw, true);
-      // core
-      if (!core.closed) {
-        const pu = 0.7 + 0.3 * Math.sin(b.t * (b.phase === 3 ? 14 : 7));
-        ctx.fillStyle = "#0a0c12"; ctx.beginPath(); ctx.arc(core.x, core.y, 46, 0, TAU); ctx.fill();
-        Gfx.glowAt(ctx, "120,240,255", core.x, core.y, 80 * pu, 0.95, true);
-        ctx.fillStyle = "#e8ffff"; ctx.beginPath(); ctx.arc(core.x, core.y, 20 * pu, 0, TAU); ctx.fill();
-      } else {
-        ctx.fillStyle = "#2a3448"; ctx.beginPath(); ctx.arc(core.x, core.y, 44, 0, TAU); ctx.fill();
-        ctx.strokeStyle = "#0a0c12"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(core.x - 44, core.y); ctx.lineTo(core.x + 44, core.y); ctx.moveTo(core.x, core.y - 44); ctx.lineTo(core.x, core.y + 44); ctx.stroke();
-      }
-      // hands
+      // arms: ribbed cables between the head and the hands
+      for (const h of hands) if (h.alive) { let px = fx + h.s * 120, py = fy + 120; const mx = (fx + h.x) / 2, my = fy + 270; for (let i = 1; i <= 7; i++) { const q = i / 7, x = (1 - q) * (1 - q) * (fx + h.s * 120) + 2 * q * (1 - q) * mx + q * q * h.x, y = (1 - q) * (1 - q) * (fy + 120) + 2 * q * (1 - q) * my + q * q * (h.y - 40); limb(ctx, b, "overCable", px, py, x, y, 100, false, { part: h }); px = x; py = y; } }
+      const jo = b.jaw * 34;
+      ctx.fillStyle = "#08020c"; ctx.fillRect(fx - 72, fy + 78, 144, 110);
+      if (jo > 5) Gfx.glowAt(ctx, "255,140,40", fx, fy + 128, 90, b.jaw, true);
+      spr(ctx, b, "overJaw", fx, fy + 88 + jo, { scale: 0.72 });
+      spr(ctx, b, "overHead", fx, fy);
+      for (const s of [-1, 1]) Gfx.glowAt(ctx, "255,60,220", fx + s * 62 + Math.cos(b.eyeA) * 5, fy + 6 + Math.sin(b.eyeA) * 3, 52, 0.8, true);
+      if (!core.closed) { const pu = 0.8 + 0.2 * Math.sin(b.t * (b.phase === 3 ? 14 : 7)); spr(ctx, b, "overCore", core.x, core.y); Gfx.glowAt(ctx, "120,240,255", core.x, core.y, 120 * pu, 0.9, true); }
       for (const h of hands) {
         if (!h.alive) continue;
-        const hf = h.flash > 0;
-        ctx.strokeStyle = "#141820"; ctx.lineWidth = 30; ctx.beginPath(); ctx.moveTo(fx + h.s * 140, fy + 100); ctx.quadraticCurveTo((fx + h.x) / 2, fy + 220, h.x, h.y); ctx.stroke();
-        ctx.strokeStyle = "#3a4660"; ctx.lineWidth = 18; ctx.stroke();
-        const hg = ctx.createLinearGradient(0, h.y - 60, 0, h.y + 60);
-        hg.addColorStop(0, hf ? "#fff" : "#a8b8d8"); hg.addColorStop(1, "#283040");
-        ctx.fillStyle = hg; ctx.beginPath(); ctx.roundRect(h.x - 60, h.y - 55, 120, 110, 24); ctx.fill();
-        ctx.strokeStyle = "#05070c"; ctx.lineWidth = 3; ctx.stroke();
-        for (let k = 0; k < 4; k++) { ctx.fillStyle = hf ? "#fff" : "#6a7a98"; ctx.beginPath(); ctx.roundRect(h.x - 56 + k * 29, h.y + 40, 24, 34, 8); ctx.fill(); ctx.stroke(); }
-        Gfx.glowAt(ctx, "80,230,255", h.x, h.y - 4, 34, 0.9, true);
-        ctx.fillStyle = "#e8ffff"; ctx.beginPath(); ctx.arc(h.x, h.y - 4, 10, 0, TAU); ctx.fill();
-        // small health bar on each hand
-        ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(h.x - 40, h.y - 72, 80, 6);
-        ctx.fillStyle = "#40e8ff"; ctx.fillRect(h.x - 40, h.y - 72, 80 * Math.max(0, h.hp / 260), 6);
+        Gfx.spr(ctx, "overHand", h.x, h.y, { flip: h.s < 0, white: h.flash > 0 && Math.floor(G.t * 24) % 2 ? 0.5 : 0 });
+        Gfx.glowAt(ctx, "80,230,255", h.x, h.y - 40, 44, 0.8, true);
+        ctx.fillStyle = "rgba(0,0,0,0.7)"; ctx.fillRect(h.x - 42, h.y - 104, 84, 8); ctx.fillStyle = "#40e8ff"; ctx.fillRect(h.x - 40, h.y - 102, 80 * Math.max(0, h.hp / 260), 4);
       }
       drawHazards(ctx, b);
     };

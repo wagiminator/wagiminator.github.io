@@ -1,27 +1,23 @@
-/* Ironfall: game core – player, weapons, physics, items, camera and stage flow */
+/* Ironfall: game core – player, weapons, items, camera and stage flow */
 "use strict";
 
 (function (XA) {
   const { U, Gfx, Fx, Spr, Theme, Levels, Store } = XA;
-  const A = XA.Audio, I = XA.Input;
-  const W = U.W, H = U.H, TAU = U.TAU, T = Theme.T, TL = Theme.TL;
+  const A = XA.Audio, I = XA.Input, P = XA.Phys, K = P.K;
+  const TAU = U.TAU, T = P.T, TL = P.TL;
 
   const G = (XA.G = XA.G || {});
-  Object.assign(G, { cheat: false, run: null, lv: null, t: 0, phase: "play", phaseT: 0 });
+  Object.assign(G, { cheat: false, run: null, lv: null, t: 0, phase: "play", phaseT: 0, zoom: 1.25, vw: 1024, vh: 576 });
   G.STAGES = Levels.STAGES;
   G.WEAPONS = { spread: "Spread Shot", laser: "Laser", bounce: "Rebound", flame: "Flamer", homing: "Homing" };
-
-  /* ---------- Constants ---------- */
-  const RUN = 300, ACC = 2600, AIR_ACC = 1900, GRAV = 2300, JUMP_V = 920, MAX_FALL = 1150;
-  const PW = 26, PH = 58, PH_CROUCH = 38, GYRO_W = 26, GYRO_H = 34;
-  const MAX_E = 100;
+  const ZOOM = 1.25, ZOOM_ARENA = 1, GRAV = K.GRAV, MAX_E = 100, JET_SCROLL = 230;
   G.MAX_E = MAX_E;
 
   /* ---------- Run (one game) ---------- */
-  G.newRun = function () {
+  G.newRun = function (stage = 0) {
     G.run = {
-      score: 0, lives: 3, stage: 0, cheated: G.cheat, diamonds: 0, nextLife: 100000,
-      weapon: "spread", power: 1, lines: 3, gyros: 3, energy: MAX_E, kills: 0,
+      score: 0, lives: 5, stage, cheated: G.cheat, diamonds: 0, nextLife: 100000,
+      weapon: "spread", power: stage > 3 ? 2 : 1, lines: 3, gyros: 3, energy: MAX_E, kills: 0,
     };
   };
   G.addScore = function (n, x, y) {
@@ -39,134 +35,87 @@
   G.startStage = function (index) {
     const run = G.run;
     run.stage = index;
+    if (!run.cheated && index > Store.get("reached", 0)) Store.set("reached", index);
     const lv = (G.lv = Levels.build(index));
     G.th = Theme.build(lv.theme);
     G.t = 0; G.phase = "intro"; G.phaseT = 0;
     G.time = lv.time;
-    G.enemies = []; G.pb = []; G.eb = []; G.items = []; G.lines = []; G.mines = [];
-    G.ambient = [];
-    G.boss = null; G.arena = null; G.bossDone = false;
+    G.enemies = []; G.pb = []; G.eb = []; G.lines = []; G.mines = [];
+    G.ambient = []; G.crumble = new Map(); G.jetX = 0;
+    G.boss = null; G.arena = null; G.bossDone = false; G.showMap = false;
     G.spawns = lv.spawns.map((s) => Object.assign({ state: "idle" }, s));
     G.items = lv.items.map((it) => Object.assign({ p: U.rand(TAU), vy: 0, fixed: true }, it));
-    G.movers = lv.movers.map((m) => Object.assign({ t: U.rand(TAU), x: m.x0, dx: 0, dy: 0, yy: m.y }, m));
-    G.crushers = lv.crushers.map((c) => Object.assign({ y: c.top, state: "up", st: c.phase, h: 0 }, c));
+    G.movers = lv.movers.map((m) => Object.assign({}, m, { t: U.rand(TAU), x: m.x0, yy: m.y0, dx: 0, dy: 0 }));
+    G.crushers = lv.crushers.map((c) => Object.assign({ state: "up", st: c.phase, h: 0 }, c));
     G.checkpoints = lv.checkpoints.map((c) => Object.assign({ on: false, t: 0 }, c));
     G.cp = { x: lv.start.x, y: lv.start.y };
     G.waveT = U.rand(8, 12);
     G.stats = { spawned: 0, killed: 0 };
-    G.exitT = 0;
+    G.zoom = ZOOM; G.vw = U.W / ZOOM; G.vh = U.H / ZOOM;
     Fx.clear();
     spawnPlayer(G.cp.x, G.cp.y);
-    G.cam = { x: 0, y: 0, lx: 0 };
+    G.cam = { x: 0, y: 0 };
     snapCamera();
-    A.playSong(lv.world.music);
-    A.say(`Stage ${index + 1}. ${lv.stage.name}.`, { force: true });
+    A.playSong(lv.stage.music || lv.world.music);
+    A.say(`Stage ${index + 1}. ${lv.stage.name}.`, { force: true, key: "v_stage" + (index + 1) });
   };
 
   function spawnPlayer(x, y) {
-    const run = G.run;
-    G.player = {
-      x, y, vx: 0, vy: 0, face: 1, onGround: false, coyote: 0, jumpBuf: 0, crouch: false,
-      aim: 0, fireCd: 0, muzzle: 0, runPh: 0, inv: 2.2, dead: 0, beam: null, beamA: 0,
-      gyro: 0, roll: 0, mineCd: 0, shield: 0, hurtT: 0, landT: 0, dropT: 0, mover: null, liquidT: 0,
-    };
-    run.energy = MAX_E;
+    G.player = Object.assign(P.newPlayer(x, y), {
+      face: 1, aim: 0, fireCd: 0, muzzle: 0, runPh: 0, inv: 2.2, dead: 0, beam: null,
+      gyro: 0, roll: 0, mineCd: 0, shield: 0, hurtT: 0, liquidT: 0, look: 0,
+    });
+    G.run.energy = MAX_E;
   }
 
   /* ---------- Tile queries ---------- */
-  const tile = (tx, ty) => {
-    const lv = G.lv;
-    if (tx < 0 || tx >= lv.w) return TL.METAL;
-    if (ty < 0) return lv.world.indoor ? TL.ROCK : 0;
-    if (ty >= lv.h) return 0;
-    return lv.tiles[ty * lv.w + tx];
-  };
+  const tile = (tx, ty) => P.tile(G.lv, tx, ty);
   G.tile = tile;
-  G.solidAt = (px, py) => Theme.solid(tile(Math.floor(px / T), Math.floor(py / T)));
-  G.tileAtPx = (px, py) => tile(Math.floor(px / T), Math.floor(py / T));
-  function boxSolid(x0, y0, x1, y1) {
-    const tx0 = Math.floor(x0 / T), tx1 = Math.floor((x1 - 0.01) / T), ty0 = Math.floor(y0 / T), ty1 = Math.floor((y1 - 0.01) / T);
-    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) if (Theme.solid(tile(tx, ty))) return { tx, ty };
-    return null;
-  }
+  G.solidAt = (px, py) => P.solid(tile(Math.floor(px / T), Math.floor(py / T)));
+  const boxSolid = (x0, y0, x1, y1) => P.boxSolid(G.lv, x0, y0, x1, y1);
   G.boxSolid = boxSolid;
-  function arenaWall(x0, x1) {
-    const a = G.arena;
-    if (!a || !a.locked) return null;
-    if (x0 < a.x0) return a.x0;
-    if (x1 > a.x1) return a.x1;
-    return null;
-  }
-
-  // generic body physics: b has x (center), y (bottom), w, h, vx, vy. Returns flags.
-  G.moveBody = function (b, dt, o = {}) {
-    const res = { wall: 0, ground: false, ceil: false };
-    const hw = b.w / 2;
-    // horizontal
-    let nx = b.x + b.vx * dt;
-    let hit = boxSolid(nx - hw, b.y - b.h, nx + hw, b.y);
-    if (hit) {
-      if (b.vx > 0) nx = hit.tx * T - hw - 0.01; else if (b.vx < 0) nx = (hit.tx + 1) * T + hw + 0.01;
-      res.wall = Math.sign(b.vx) || 1; b.vx = 0;
-      if (boxSolid(nx - hw, b.y - b.h, nx + hw, b.y)) nx = b.x; // safety
-    }
-    if (o.arena) {
-      const aw = arenaWall(nx - hw, nx + hw);
-      if (aw !== null) { nx = aw === G.arena.x0 ? aw + hw : aw - hw; res.wall = aw === G.arena.x0 ? -1 : 1; b.vx = 0; }
-    }
-    b.x = nx;
-    // vertical
-    const oldBottom = b.y;
-    let ny = b.y + b.vy * dt;
-    if (b.vy >= 0) {
-      // only the area from the feet downwards counts as floor (a wall beside the body is no floor)
-      hit = boxSolid(b.x - hw, oldBottom, b.x + hw, Math.max(ny, oldBottom + 0.02));
-      let floor = hit ? Math.max(hit.ty * T, oldBottom) : Infinity;
-      if (o.oneway !== false && !(b.dropT > 0)) {
-        // one-way platforms
-        const ty0 = Math.floor(oldBottom / T), ty1 = Math.floor((ny - 0.01) / T);
-        for (let ty = Math.max(ty0, 0); ty <= ty1; ty++) {
-          if (ty * T < oldBottom - 0.5) continue;
-          for (let tx = Math.floor((b.x - hw) / T); tx <= Math.floor((b.x + hw - 0.01) / T); tx++) if (tile(tx, ty) === TL.PLAT) floor = Math.min(floor, ty * T);
-        }
-        // moving platforms
-        b.mover = null;
-        for (const m of G.movers) {
-          if (b.x + hw > m.x && b.x - hw < m.x + m.w && oldBottom <= m.yy + 6 && ny >= m.yy) { if (m.yy < floor) { floor = m.yy; b.mover = m; } }
-        }
-      }
-      if (ny >= floor) { ny = floor; b.vy = 0; res.ground = true; }
-    } else {
-      // only the area from the head upwards counts as ceiling
-      hit = boxSolid(b.x - hw, ny - b.h, b.x + hw, Math.max(ny - b.h + 0.02, b.y - b.h));
-      if (hit) { ny = Math.min(b.y, (hit.ty + 1) * T + b.h + 0.01); b.vy = 0; res.ceil = true; }
-    }
-    b.y = ny;
-    return res;
+  // body of an enemy or item: x (centre), y (bottom), w, h, vx, vy
+  G.moveBody = (b, dt, o = {}) => P.moveBody(G.lv, b, dt, { arena: o.arena ? G.arena : null, movers: o.oneway === false ? null : G.movers, oneway: o.oneway });
+  G.onSolidGround = (x, y, hw = 4) => G.solidAt(x - hw, y + 2) || G.solidAt(x + hw, y + 2) || P.ONEWAY[tile(Math.floor(x / T), Math.floor((y + 2) / T))] === 1;
+  // free line of sight between two points
+  G.sees = function (x0, y0, x1, y1) {
+    const d = Math.hypot(x1 - x0, y1 - y0);
+    for (let q = 16; q < d; q += 16) if (G.solidAt(x0 + ((x1 - x0) * q) / d, y0 + ((y1 - y0) * q) / d)) return false;
+    return true;
   };
-  G.onSolidGround = (x, y, hw = 4) => G.solidAt(x - hw, y + 2) || G.solidAt(x + hw, y + 2) || tile(Math.floor(x / T), Math.floor((y + 2) / T)) === TL.PLAT;
 
   /* ---------- Camera ---------- */
+  const locked = () => G.arena && G.arena.locked;
   function camTarget() {
-    const p = G.player, lv = G.lv;
-    let tx = p.x - W / 2 + p.face * 110, ty = p.y - H * 0.6;
-    if (G.arena && G.arena.locked) { tx = G.arena.x0; ty = G.arena.floor - H * 0.86; }
-    tx = U.clamp(tx, 0, lv.w * T - W);
-    ty = U.clamp(ty, 0, lv.h * T - H);
+    const p = G.player, lv = G.lv, vw = G.vw, vh = G.vh;
+    if (lv.jet) return [U.clamp(G.jetX, 0, lv.w * T - vw), U.clamp((lv.h * T - vh) * U.clamp(p.y / (lv.h * T), 0, 1), 0, Math.max(0, lv.h * T - vh))];
+    let tx = p.x - vw / 2 + p.face * 90, ty = p.y - vh * 0.6 + p.look * 170;
+    if (locked()) { tx = (G.arena.x0 + G.arena.x1) / 2 - vw / 2; ty = G.arena.floor - vh * 0.88; }
+    tx = U.clamp(tx, 0, lv.w * T - vw);
+    ty = U.clamp(ty, lv.roof ? 0 : -400, lv.h * T - vh);
     return [tx, ty];
   }
   function snapCamera() { const [x, y] = camTarget(); G.cam.x = x; G.cam.y = y; }
   function updateCamera(dt) {
+    // the view widens during boss fights so that the whole arena can be seen
+    const z = locked() ? ZOOM_ARENA : ZOOM;
+    if (Math.abs(z - G.zoom) > 0.001) {
+      const cx = G.cam.x + G.vw / 2, cy = G.cam.y + G.vh / 2;
+      G.zoom += (z - G.zoom) * Math.min(1, dt * 2.2); if (Math.abs(z - G.zoom) < 0.004) G.zoom = z;
+      G.vw = U.W / G.zoom; G.vh = U.H / G.zoom; G.cam.x = cx - G.vw / 2; G.cam.y = cy - G.vh / 2;
+    }
     const [tx, ty] = camTarget();
-    const k = G.arena && G.arena.locked ? 3 : 6;
+    if (G.lv.jet) { G.cam.x = tx; G.cam.y += (ty - G.cam.y) * Math.min(1, dt * 4); return; }
+    const k = locked() ? 3 : 6, dy = ty - G.cam.y;
     G.cam.x += (tx - G.cam.x) * Math.min(1, dt * k);
-    const dy = ty - G.cam.y;
     G.cam.y += dy * Math.min(1, dt * (Math.abs(dy) > 160 ? 7 : 4));
   }
 
   /* ---------- Input to player intent ---------- */
   G.mouseMode = false;
+  const gunY = (p) => p.y - (p.crouch ? 39 : 51);
   function readIntent() {
+    if (G.bot) return G.bot();
     const pad = I.pad, m = I.mouse;
     const ax = pad.axes[0], ay = pad.axes[1];
     const it = {
@@ -180,14 +129,12 @@
     if (I.lastDevice === "mouse" && m.inside) G.mouseMode = true;
     else if (I.lastDevice !== "mouse") G.mouseMode = false;
     if (pad.raxes[0] || pad.raxes[1]) it.aimAngle = Math.atan2(pad.raxes[1], pad.raxes[0]);
-    else if (G.mouseMode) {
-      const p = G.player, sy = p.y - (p.crouch ? 26 : 44);
-      it.aimAngle = Math.atan2(m.y + G.cam.y - sy, m.x + G.cam.x - p.x);
-    }
+    else if (G.mouseMode) { const p = G.player; it.aimAngle = Math.atan2(m.y / G.zoom + G.cam.y - gunY(p), m.x / G.zoom + G.cam.x - p.x); }
     return it;
   }
 
   /* ---------- Player update ---------- */
+  const idle = () => G.phase === "clear" || G.phase === "intro";
   function updatePlayer(dt) {
     const p = G.player, run = G.run;
     if (p.dead > 0) {
@@ -195,187 +142,182 @@
       if (p.dead <= 0) respawn();
       return;
     }
-    const it = G.phase === "play" || G.phase === "warning" || G.phase === "boss" ? readIntent() : { };
-    if (G.phase === "clear") { p.vx *= 0.9; }
+    const it = G.phase === "play" || G.phase === "warning" || G.phase === "boss" ? readIntent() : {};
     p.inv = Math.max(0, p.inv - dt);
     p.shield = Math.max(0, p.shield - dt);
     p.fireCd -= dt; p.muzzle = Math.max(0, p.muzzle - dt * 8);
-    p.mineCd -= dt; p.hurtT = Math.max(0, p.hurtT - dt); p.dropT -= dt; p.landT -= dt;
+    p.mineCd -= dt; p.hurtT = Math.max(0, p.hurtT - dt);
+    if (G.lv.jet) return updateJet(p, it, dt);
 
     // gyroscope
     if (p.gyro > 0) {
       p.gyro -= dt;
-      const headroom = !boxSolid(p.x - PW / 2, p.y - PH, p.x + PW / 2, p.y - 1);
+      const headroom = !boxSolid(p.x - K.PW / 2, p.y - K.PH, p.x + K.PW / 2, p.y - 1);
       if ((p.gyro <= 0 || (it.gyro && p.gyro < 7.6)) && headroom) { p.gyro = 0; A.sfx("gyroOff"); }
-      else if (p.gyro <= 0) p.gyro = 0.05; // stay a ball until there is room to stand up
+      else if (p.gyro <= 0) p.gyro = 0.05; // stay a wheel until there is room to stand up
     } else if (it.gyro && run.gyros > 0 && G.phase !== "clear") {
       run.gyros--; p.gyro = 8; A.sfx("gyro"); A.say("Gyroscope!", { gap: 300 });
     }
-    const ball = p.gyro > 0;
-
-    // horizontal movement
-    const beaming = !ball && it.beam;
+    const ball = p.gyro > 0, beaming = !ball && it.beam && !idle();
+    p.crouch = (!ball && it.down && p.onGround && !beaming && !p.fan) || (p.crouch && p.onGround && !!boxSolid(p.x - K.PW / 2, p.y - K.PH, p.x + K.PW / 2, p.y - K.PH_CROUCH));
+    // looking up or down for a moment moves the view
+    const want = p.onGround && !it.left && !it.right && !it.fire && !beaming ? (it.down ? 1 : it.up ? -1 : 0) : 0;
+    p.lookT = want ? (p.lookT || 0) + dt : 0;
+    p.look += ((p.lookT > 0.45 ? want : 0) - p.look) * Math.min(1, dt * 5);
     let dir = (it.right ? 1 : 0) - (it.left ? 1 : 0);
-    const wantCrouch = !ball && it.down && p.onGround && !beaming;
-    p.crouch = wantCrouch || (p.crouch && p.onGround && !!boxSolid(p.x - PW / 2, p.y - PH, p.x + PW / 2, p.y - PH_CROUCH));
-    if (beaming || p.crouch) dir = 0;
-    if (G.phase === "clear" || G.phase === "intro") dir = 0;
-    const speed = ball ? 430 : RUN;
-    const acc = p.onGround ? ACC : AIR_ACC;
-    if (dir) {
-      p.vx += dir * acc * dt;
-      if (Math.abs(p.vx) > speed) p.vx = Math.sign(p.vx) * Math.max(speed, Math.abs(p.vx) - acc * dt);
-      if (!beaming && it.aimAngle === null) p.face = dir;
-    } else {
-      const f = (p.onGround ? ACC * 1.2 : AIR_ACC * 0.35) * dt;
-      p.vx = Math.abs(p.vx) <= f ? 0 : p.vx - Math.sign(p.vx) * f;
-    }
-    if (it.aimAngle !== null && it.aimAngle !== undefined && !ball) p.face = Math.cos(it.aimAngle) >= 0 ? 1 : -1;
-
-    // jumping (with coyote time and jump buffer)
-    p.coyote = p.onGround ? 0.1 : p.coyote - dt;
-    p.jumpBuf = it.jumpHit ? 0.13 : p.jumpBuf - dt;
-    if (p.jumpBuf > 0 && p.coyote > 0 && G.phase !== "clear" && G.phase !== "intro") {
-      if (it.down && p.onGround && standsOnPlatform(p)) { p.dropT = 0.22; p.y += 2; }
-      else {
-        p.vy = ball ? -770 : -JUMP_V; p.onGround = false; p.coyote = 0; A.sfx("jump");
-        Fx.dust(p.x, p.y, 4);
-      }
-      p.jumpBuf = 0;
-    }
-    if (!it.jump && p.vy < -300 && !ball) p.vy += GRAV * 1.6 * dt; // short hop
-    p.vy = Math.min(MAX_FALL, p.vy + GRAV * dt);
-
-    // moving platform carry
-    if (p.mover && p.onGround) { p.x += p.mover.dx; p.y += p.mover.dy; }
-
-    const body = { x: p.x, y: p.y, w: ball ? GYRO_W : PW, h: ball ? GYRO_H : p.crouch ? PH_CROUCH : PH, vx: p.vx, vy: p.vy, dropT: p.dropT };
-    const wasGround = p.onGround, fallV = p.vy;
-    const r = G.moveBody(body, dt, { arena: true });
-    p.x = body.x; p.y = body.y; p.vx = body.vx; p.vy = body.vy; p.mover = body.mover;
-    p.onGround = r.ground;
-    if (r.ground && !wasGround && fallV > 500) { A.sfx("land"); Fx.dust(p.x, p.y, 7); }
-    if (ball) { p.roll += (p.vx / 17) * dt; if (Math.abs(p.vx) > 50 && p.onGround && Math.random() < dt * 20) Fx.add({ k: "spark", x: p.x, y: p.y - 2, vx: -p.vx * 0.3 + U.rand(-40, 40), vy: U.rand(-140, -40), life: 0.2, drag: 3, g: 600, rgb: "200,230,255", w: 1.5 }); }
-
+    if (beaming || p.crouch || idle()) dir = 0;
+    if (dir && it.aimAngle == null) p.face = dir;
+    if (it.aimAngle != null && !ball) p.face = Math.cos(it.aimAngle) >= 0 ? 1 : -1;
+    const x0 = p.x, r = P.stepPlayer(G.lv, p, { left: it.left, right: it.right, down: it.down, jump: it.jump, jumpHit: it.jumpHit, lock: beaming || idle() }, dt, { ball, arena: G.arena, movers: G.movers, noJump: idle() });
+    if (G.phase === "clear") p.vx *= 0.9;
+    if (r.jumped) { A.sfx("jump"); Fx.dust(p.x, p.y, 4); }
+    if (r.landV > 500) { A.sfx("land"); Fx.dust(p.x, p.y, 7); if (r.landV > 1000) Fx.shake = Math.max(Fx.shake, 4); }
+    if (ball) { p.roll += (p.vx / 20) * dt; if (Math.abs(p.vx) > 50 && p.onGround && Math.random() < dt * 20) Fx.add({ k: "spark", x: p.x, y: p.y - 2, vx: -p.vx * 0.3 + U.rand(-40, 40), vy: U.rand(-140, -40), life: 0.2, drag: 3, g: 600, rgb: "200,230,255", w: 1.5 }); }
+    p.moved = p.x - x0;
     // animation
-    if (p.onGround && Math.abs(p.vx) > 20) p.runPh = (p.runPh + Math.abs(p.vx) * dt / 95) % 1; else if (p.onGround) p.runPh = 0;
-
-    // aim
-    if (it.aimAngle !== null && it.aimAngle !== undefined) p.aim = it.aimAngle;
-    else {
-      let ax = it.left ? -1 : it.right ? 1 : 0, ay = 0;
-      if (it.up) ay = -1;
-      if (it.down && !p.onGround) ay = 1;
-      if (beaming) ax = 0;
-      if (ay !== 0 && ax === 0 && !beaming) p.aim = ay < 0 ? -Math.PI / 2 : Math.PI / 2;
-      else if (ay !== 0) p.aim = Math.atan2(ay, p.face);
-      else if (!beaming) p.aim = p.face > 0 ? 0 : Math.PI;
-    }
+    if (p.onGround && Math.abs(p.vx) > 20) p.runPh = (p.runPh + Math.abs(p.vx) * dt / 150) % 1; else if (p.onGround) p.runPh = 0;
+    aimPlayer(p, it, beaming);
+    if (p.onGround && !ball) stepOnCrumble(p);
 
     // weapons
     if (ball) {
       p.beam = null;
       if (it.fire && p.mineCd <= 0 && G.mines.length < 4) { p.mineCd = 0.45; G.mines.push({ x: p.x, y: p.y - 8, vx: 0, vy: 0, t: 0 }); A.sfx("mine"); }
-    } else if (beaming) {
-      updateBeam(p, it, dt);
-    } else {
+    } else shootPlayer(p, it, beaming, dt);
+
+    // hazards: spikes, liquid, force fields
+    const hb = playerBox();
+    if (!(p.inv > 0) && !ball && P.touch(G.lv, hb.x0, hb.y0, hb.x1, hb.y1, TL.SPIKE, TL.SPIKE)) hurtPlayer(20, 0, true);
+    if (P.touch(G.lv, hb.x0, hb.y0, hb.x1, hb.y1, TL.LIQTOP, TL.LIQ) && p.liquidT <= 0) {
+      A.sfx("splash");
+      Fx.splash(p.x, p.y - 10, G.th.liquid.rgb);
+      p.liquidT = 0.4;
+      if (!ball && !(p.shield > 0)) hurtPlayer(25, 0, true, true);
+      if (G.player.dead <= 0) p.vy = -1080;
+    }
+    p.liquidT -= dt;
+    hitFields(hb);
+    if (p.y > G.lv.h * T + 60) killPlayer(true);
+  }
+  function aimPlayer(p, it, beaming) {
+    if (it.aimAngle != null) { p.aim = it.aimAngle; return; }
+    let ax = it.left ? -1 : it.right ? 1 : 0, ay = 0;
+    if (it.up) ay = -1;
+    if (it.down && !p.onGround) ay = 1;
+    if (beaming) ax = 0;
+    if (ay !== 0 && ax === 0 && !beaming) p.aim = ay < 0 ? -Math.PI / 2 : Math.PI / 2;
+    else if (ay !== 0) p.aim = Math.atan2(ay, p.face);
+    else if (!beaming) p.aim = p.face > 0 ? 0 : Math.PI;
+  }
+  function shootPlayer(p, it, beaming, dt) {
+    const run = G.run;
+    if (beaming) updateBeam(p, it, dt);
+    else {
       p.beam = null;
-      if (it.fire && p.fireCd <= 0 && G.phase !== "clear" && G.phase !== "intro") fireWeapon(p);
+      if (it.fire && p.fireCd <= 0 && !idle()) fireWeapon(p);
     }
     if (it.line && run.lines > 0 && G.phase !== "clear") powerLine(p);
-    if (G.cheat && I.hit("cycle")) {
+    if (G.cheat && !G.bot && I.hit("cycle")) {
       const order = Object.keys(G.WEAPONS);
       run.weapon = order[(order.indexOf(run.weapon) + 1) % order.length];
       A.sfx("pickup");
       Fx.text(p.x, p.y - 80, G.WEAPONS[run.weapon].toUpperCase(), "255,220,120", 15);
     }
+  }
+  function hitFields(hb) {
+    for (const f of G.lv.fields) if (hb.x1 > f.x - 9 && hb.x0 < f.x + 9 && hb.y1 > f.y0 && hb.y0 < f.y1 && Theme.fieldOn(f, G.t) === 2) { if (G.player.inv <= 0) A.sfx("zap"); hurtPlayer(18, f.x); }
+  }
 
-    // hazards: spikes, liquid, pits
-    const hb = playerBox();
-    if (!(p.inv > 0) && !ball) {
-      if (touchTile(hb, TL.SPIKE)) hurtPlayer(20, 0, true);
-    }
-    if (touchTile(hb, TL.LIQTOP) || touchTile(hb, TL.LIQ)) {
-      if (p.liquidT <= 0) {
-        A.sfx("splash"); A.sfx("sizzle");
-        Fx.splash(p.x, p.y - 10, G.th.liquid.rgb);
-        p.liquidT = 0.4;
-        if (!ball && !(p.shield > 0)) hurtPlayer(30, 0, true, true);
-        if (G.player.dead <= 0) p.vy = -1050;
-      }
-    }
-    p.liquidT -= dt;
-    if (p.y > G.lv.h * T + 60) {
-      if (G.cheat) { p.x = G.cp.x; p.y = G.cp.y; p.vx = p.vy = 0; p.inv = 1.5; snapCamera(); }
-      else killPlayer(true);
-    }
+  /* ---------- Flight stage: the suit hangs in the jetpack, the tunnel scrolls ---------- */
+  function openSpan(x, y) {
+    // middle of the free height at this place that is nearest to y
+    const tx = Math.floor(x / T); let best = null, a = -1;
+    for (let ty = 0; ty <= G.lv.h; ty++) { const s = ty === G.lv.h || P.solid(tile(tx, ty)); if (!s && a < 0) a = ty; if (s && a >= 0) { if (ty - a >= 3) { const c = ((a + ty) / 2) * T + 35, d = Math.abs(c - y); if (!best || d < best[1]) best = [c, d]; } a = -1; } }
+    return best ? best[0] : null;
   }
-  function standsOnPlatform(p) {
-    const ty = Math.floor((p.y + 2) / T);
-    for (let tx = Math.floor((p.x - PW / 2) / T); tx <= Math.floor((p.x + PW / 2 - 0.01) / T); tx++) {
-      const id = tile(tx, ty);
-      if (Theme.solid(id)) return false;
-      if (id === TL.PLAT) return true;
+  function updateJet(p, it, dt) {
+    const lv = G.lv, end = lv.w * T - G.vw, fly = !idle();
+    if (G.phase !== "clear") G.jetX = Math.min(end, G.jetX + (fly ? JET_SCROLL : 60) * dt);
+    const at = G.jetX >= end;
+    let dx = (it.right ? 1 : 0) - (it.left ? 1 : 0), dy = (it.down ? 1 : 0) - ((it.up || it.jump) ? 1 : 0);
+    if (dx && dy) { dx *= 0.75; dy *= 0.75; }
+    const base = at || !fly ? (at ? 0 : 60) : JET_SCROLL;
+    p.vx += (dx * 330 - (p.vx - base)) * Math.min(1, dt * 9); p.vy += (dy * 330 - p.vy) * Math.min(1, dt * 9);
+    if (G.phase === "clear") { p.vx = p.vy = 0; }
+    p.onGround = false; p.crouch = false; p.gyro = 0;
+    const b = { x: p.x, y: p.y, w: K.PW, h: K.PH, vx: p.vx, vy: p.vy };
+    P.moveBody(lv, b, dt, { oneway: false });
+    p.x = b.x; p.y = b.y; p.vy = b.vy;
+    const lo = G.jetX + 40, hi = G.jetX + G.vw - 60;
+    if (p.x > hi) p.x = hi;
+    if (p.x < lo) {
+      // pushed on by the edge of the screen; walls hurt
+      p.x = lo;
+      if (boxSolid(p.x - K.PW / 2, p.y - K.PH, p.x + K.PW / 2, p.y - 1)) { hurtPlayer(25, 0, true); const y = openSpan(p.x + 30, p.y); if (y !== null) { p.x += 30; p.y = y; } p.vy = 0; }
     }
-    return !!p.mover;
+    p.y = U.clamp(p.y, K.PH + 4, lv.h * T - 4);
+    p.face = 1; if (it.aimAngle != null) p.face = Math.cos(it.aimAngle) >= 0 ? 1 : -1;
+    const q = Object.assign({}, it, { left: false, right: false }); aimPlayer(p, q, false);
+    if (it.aimAngle == null) p.aim = it.up && !it.down ? -Math.PI / 4 : it.down && !it.up ? Math.PI / 4 : 0;
+    A.loop("jet", fly || at);
+    if (Math.random() < dt * 50) Fx.add({ k: "smoke", x: p.x - 24, y: p.y - 24, vx: -120, vy: 90, size: 4, size2: 14, life: 0.5, drag: 1 });
+    shootPlayer(p, it, it.beam && fly, dt);
+    hitFields(playerBox());
   }
+
   function playerBox() {
     const p = G.player, ball = p.gyro > 0;
-    const w = ball ? GYRO_W : PW, h = ball ? GYRO_H : p.crouch ? PH_CROUCH : PH;
+    const w = ball ? K.GYRO_W : K.PW, h = ball ? K.GYRO_H : p.crouch ? K.PH_CROUCH : K.PH;
     return { x0: p.x - w / 2, y0: p.y - h, x1: p.x + w / 2, y1: p.y };
   }
   G.playerBox = playerBox;
-  function touchTile(b, id) {
-    for (let ty = Math.floor((b.y0 + 4) / T); ty <= Math.floor((b.y1 - 2) / T); ty++)
-      for (let tx = Math.floor((b.x0 + 3) / T); tx <= Math.floor((b.x1 - 3) / T); tx++)
-        if (tile(tx, ty) === id) return true;
-    return false;
-  }
 
   /* ---------- Damage ---------- */
   function hurtPlayer(dmg, fromX, hazard, liquid) {
     const p = G.player, run = G.run;
     if (p.dead > 0 || G.phase === "clear") return;
     if (!liquid && (p.inv > 0 || p.shield > 0 || p.gyro > 0)) return;
-    if (G.cheat) { if (!liquid) { p.inv = 0.6; Fx.hitSpark(p.x, p.y - 30, "255,220,120", 6); } return; }
+    if (G.cheat) { if (!liquid) { p.inv = 0.6; Fx.hitSpark(p.x, p.y - 35, "255,220,120", 6); } return; }
     run.energy -= dmg;
-    p.inv = 1.1; p.hurtT = 0.3;
+    p.inv = 1.2; p.hurtT = 0.3;
     A.sfx("playerHit");
-    Fx.hitSpark(p.x, p.y - 30, "255,120,80", 10);
+    Fx.hitSpark(p.x, p.y - 35, "255,120,80", 10);
     Fx.shake = Math.max(Fx.shake, 6);
-    if (fromX !== undefined && fromX !== 0) { p.vx = Math.sign(p.x - fromX) * 260; p.vy = Math.min(p.vy, -380); }
-    else if (hazard && !liquid) p.vy = -560;
+    if (!G.lv.jet) {
+      if (fromX !== undefined && fromX !== 0) { p.vx = Math.sign(p.x - fromX) * 260; p.vy = Math.min(p.vy, -380); }
+      else if (hazard && !liquid) p.vy = -560;
+    }
     if (run.energy <= 0) killPlayer(false);
   }
   G.hurtPlayer = (dmg, fromX) => hurtPlayer(dmg, fromX);
   function killPlayer(pit) {
     const p = G.player, run = G.run;
     if (p.dead > 0) return;
+    if (G.cheat) { p.x = G.cp.x; p.y = G.cp.y; p.vx = p.vy = 0; p.inv = 1.5; snapCamera(); return; }
     run.energy = 0;
     p.dead = 2.4; p.beam = null; p.gyro = 0;
-    A.sfx("playerDie");
-    if (!pit) { Fx.explode(p.x, p.y - 30, 50, { rgb: "120,220,255" }); Fx.chain(p.x, p.y - 30, 60, 60, 5, 0.6, 26); }
+    A.sfx("playerDie"); A.loop("jet", false);
+    if (!pit) { Fx.explode(p.x, p.y - 35, 50, { rgb: "120,220,255" }); Fx.chain(p.x, p.y - 35, 60, 60, 5, 0.6, 26); }
     run.lives--;
     run.power = Math.max(1, run.power - 1);
     if (run.lives < 0) { run.lives = 0; G.gameOverT = 3; p.dead = 99; A.say("Game over", { force: true }); }
   }
   function respawn() {
     const p = G.player;
-    if (G.arena && G.arena.locked) spawnPlayer(G.arena.x0 + 2 * T, G.arena.floor);
+    if (locked()) spawnPlayer(G.arena.x0 + 2 * T, G.arena.floor);
+    else if (G.lv.jet) { const x = G.jetX + 200; spawnPlayer(x, openSpan(x, p.y) || p.y); }
     else spawnPlayer(G.cp.x, G.cp.y);
-    G.player.face = p.face;
+    G.player.face = G.lv.jet ? 1 : p.face;
     G.run.lines = Math.max(G.run.lines, 2);
     G.run.gyros = Math.max(G.run.gyros, 2);
     if (G.time < 120) G.time = 120;
     G.eb.length = 0;
-    snapCamera();
+    if (!G.lv.jet) snapCamera();
   }
 
   /* ---------- Weapons ---------- */
-  const muzzlePos = (p) => {
-    const sy = p.y - (p.crouch ? 26 : 44);
-    return [p.x + Math.cos(p.aim) * 30, sy + Math.sin(p.aim) * 30];
-  };
+  const muzzlePos = (p) => [p.x + Math.cos(p.aim) * 38, gunY(p) + Math.sin(p.aim) * 38];
+  G.tileAtPx = (px, py) => tile(Math.floor(px / T), Math.floor(py / T));
   function pbullet(o) { const b = Object.assign({ t: 0, life: 1, hits: null, pierce: 0, dmg: 1, r: 6 }, o); b.max = b.life; G.pb.push(b); }
   function fireWeapon(p) {
     const run = G.run, lvl = run.power, a = p.aim;
@@ -413,7 +355,7 @@
       }
     }
     p.fireCd = cd; p.muzzle = 1; p.muzzleRGB = rgb;
-    if (run.weapon === "spread" || run.weapon === "bounce") if (Math.random() < 0.5) Fx.shell(p.x, p.y - 40, p.face);
+    if (run.weapon === "spread" || run.weapon === "bounce") if (Math.random() < 0.5) Fx.shell(p.x, p.y - 48, p.face);
   }
 
   function updateBeam(p, it, dt) {
@@ -440,7 +382,7 @@
     // ray cast to the first wall
     const len = 560, dx = Math.cos(bm.a), dy = Math.sin(bm.a);
     let L = len;
-    for (let d = 0; d < len; d += 8) { const x = mx + dx * d, y = my + dy * d; if (G.solidAt(x, y)) { L = d; hitTileAt(x, y, 0.5 * dt * 60 * 0.08); break; } }
+    for (let d = 0; d < len; d += 8) { const x = mx + dx * d, y = my + dy * d; if (G.solidAt(x, y)) { L = d; hitTileAt(x, y, 0.5 * dt * 60 * 0.16); break; } if (d % 24 === 0) { hitSwitch(x, y); if (G.tileAtPx(x, y) === TL.HIDDEN) { hitTileAt(x, y); L = d; break; } } }
     bm.x0 = mx; bm.y0 = my; bm.x1 = mx + dx * L; bm.y1 = my + dy * L; bm.L = L;
     bm.tick -= dt;
     const dps = 50;
@@ -476,15 +418,19 @@
       const l = G.lines[i];
       l.t += dt; l.x += l.d * 1100 * dt;
       if (l.t > 1.4) { G.lines.splice(i, 1); continue; }
-      for (const e of G.enemies) if (!e.dead && !l.hit.has(e) && Math.abs(e.x - l.x) < 40 && e.y > G.cam.y - 100 && e.y - e.h < G.cam.y + H + 100) { l.hit.add(e); damageEnemy(e, 45, l.x, e.y - e.h / 2, "line"); }
+      for (const e of G.enemies) if (!e.dead && !l.hit.has(e) && Math.abs(e.x - l.x) < 40 && e.y > G.cam.y - 100 && e.y - e.h < G.cam.y + G.vh + 100) { l.hit.add(e); damageEnemy(e, 45, l.x, e.y - e.h / 2, "line"); }
       for (let k = G.eb.length - 1; k >= 0; k--) { const b = G.eb[k]; if (Math.abs(b.x - l.x) < 40 && !b.solid) { Fx.hitSpark(b.x, b.y, "160,255,255", 3); G.eb.splice(k, 1); } }
       if (G.boss && !l.bossHit && G.boss.lineHit && Math.abs(G.boss.x - l.x) < 120) { l.bossHit = true; G.boss.lineHit(30); }
     }
   }
 
-  // damage tiles (cracked rock, prize blocks)
+  // damage tiles (cracked rock, bonus blocks, hidden blocks)
   function hitTileAt(x, y, dmg = 1) {
-    const tx = Math.floor(x / T), ty = Math.floor(y / T), id = tile(tx, ty), lv = G.lv, key = ty * lv.w + tx;
+    const tx = Math.floor(x / T), ty = Math.floor(y / T), id = tile(tx, ty), lv = G.lv, key = ty * lv.w + tx, cx = tx * T + T / 2, cy = ty * T + T / 2;
+    if (id === TL.HIDDEN) {
+      Levels.setTile(lv, tx, ty, TL.PRIZE); A.sfx("secret"); Fx.glow(cx, cy, 14, 60, "255,220,120", 0.35, { hot: true });
+      return true;
+    }
     if (id === TL.PRIZE) {
       const pr = lv.prizes.get(key) || { item: "diamonds", hp: 3 };
       pr.hp -= dmg;
@@ -494,11 +440,10 @@
       if (pr.hp <= 0) {
         Levels.setTile(lv, tx, ty, TL.USED);
         A.sfx("blockOpen");
-        Fx.explode(tx * T + T / 2, ty * T + T / 2, 16, { rgb: "255,220,120" });
-        const cx = tx * T + T / 2, cy = ty * T - 4;
-        if (pr.item === "diamonds") for (let i = 0; i < 5; i++) dropItem("diamond", cx, cy, U.rand(-160, 160), U.rand(-520, -300));
-        else dropItem(pr.item, cx, cy, U.rand(-40, 40), -420);
-        G.addScore(100, cx, cy - 20);
+        Fx.explode(cx, cy, 16, { rgb: "255,220,120" });
+        if (pr.item === "diamonds") for (let i = 0; i < 6; i++) dropItem("diamond", cx, cy - 24, U.rand(-160, 160), U.rand(-520, -300));
+        else dropItem(pr.item, cx, cy - 24, U.rand(-40, 40), -420);
+        G.addScore(100, cx, cy - 40);
       }
       return true;
     }
@@ -509,15 +454,40 @@
       if (hp <= 0) {
         Levels.setTile(lv, tx, ty, TL.EMPTY);
         A.sfx("crumble");
-        Fx.explode(tx * T + T / 2, ty * T + T / 2, 14, { rgb: "200,170,130", debris: "#6a5040" });
+        Fx.explode(cx, cy, 14, { rgb: "200,170,130", debris: G.th.rock });
         G.addScore(20);
       }
       return true;
     }
-    if (Theme.solid(id)) { if (Math.random() < 0.3) A.sfx("clang"); }
+    if (P.solid(id)) { if (Math.random() < 0.3) A.sfx("clang"); }
     return false;
   }
   G.hitTileAt = hitTileAt;
+  // red switches open the gate with the same number
+  function hitSwitch(x, y, r = 8) {
+    for (const s of G.lv.switches) if (!s.on && U.dist2(x, y, s.x, s.y) < (24 + r) ** 2) { openGate(s); return true; }
+    return false;
+  }
+  function openGate(s) {
+    s.on = true;
+    A.sfx("switch"); A.sfx("gate"); A.say("Gate open!", { gap: 200 });
+    Fx.glow(s.x, s.y, 20, 110, "120,255,150", 0.6, { hot: true });
+    G.msg = { s: `GATE ${s.id} IS OPEN`, t: 2.6 };
+    for (const [gx, gy, gw, gh] of G.lv.gates[s.id] || []) for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { Levels.setTile(G.lv, gx + i, gy + j, TL.EMPTY); Fx.explode((gx + i) * T + 20, (gy + j) * T + 20, 18, { rgb: "255,200,120", debris: "#7a828e", delay: 0.05 * (j * gw + i) }); }
+    G.addScore(1000, s.x, s.y - 30);
+  }
+  // crumbling ledges: they break shortly after somebody stood on them and grow back later
+  function stepOnCrumble(p) {
+    const ty = Math.floor((p.y + 2) / T);
+    for (let tx = Math.floor((p.x - 12) / T); tx <= Math.floor((p.x + 12) / T); tx++) if (tile(tx, ty) === TL.CRUMBLE) { const k = ty * G.lv.w + tx; if (!G.crumble.has(k)) { G.crumble.set(k, { tx, ty, t: 0.5, gone: false }); A.sfx("crack"); } }
+  }
+  function updateCrumble(dt) {
+    for (const [k, c] of G.crumble) {
+      c.t -= dt;
+      if (!c.gone) { if (Math.random() < dt * 20) Fx.dust((c.tx + Math.random()) * T, c.ty * T + 12, 1); if (c.t <= 0) { c.gone = true; c.t = 3.2; Levels.setTile(G.lv, c.tx, c.ty, TL.EMPTY); A.sfx("crumble"); for (let i = 0; i < 5; i++) Fx.add({ k: "debris", x: (c.tx + Math.random()) * T, y: c.ty * T + 6, vx: U.rand(-60, 60), vy: U.rand(-60, 40), life: 1, g: 900, rot: 0, vr: 9, s: 4, st: 9, col: G.th.rock }); } }
+      else if (c.t <= 0) { Levels.setTile(G.lv, c.tx, c.ty, TL.CRUMBLE); G.crumble.delete(k); }
+    }
+  }
 
   function updatePBullets(dt) {
     const L = G.pb;
@@ -539,6 +509,8 @@
       if (b.kind === "bounce") b.vy += 300 * dt;
       if (b.kind === "flame") { b.vy -= 200 * dt; const d = Math.max(0, 1 - 2.5 * dt); b.vx *= d; b.vy *= d; }
       const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt;
+      if (hitSwitch(nx, ny, b.r) && b.pierce < 9) { L.splice(i, 1); continue; }
+      if (G.tileAtPx(nx, ny) === TL.HIDDEN) { hitTileAt(nx, ny); L.splice(i, 1); continue; }
       if (G.solidAt(nx, ny)) {
         if (b.kind === "bounce" && b.bounces > 0) {
           b.bounces--;
@@ -553,7 +525,7 @@
           L.splice(i, 1); continue;
         }
       } else { b.x = nx; b.y = ny; }
-      if (b.life <= 0 || b.x < G.cam.x - 200 || b.x > G.cam.x + W + 200 || b.y < G.cam.y - 300 || b.y > G.cam.y + H + 200) { L.splice(i, 1); continue; }
+      if (b.life <= 0 || b.x < G.cam.x - 200 || b.x > G.cam.x + G.vw + 200 || b.y < G.cam.y - 300 || b.y > G.cam.y + G.vh + 200) { L.splice(i, 1); continue; }
       // vs enemies
       let gone = false;
       for (const e of G.enemies) {
@@ -573,7 +545,7 @@
           if (hr === "weak") G.boss.damage(b.dmg * (b.kind === "flame" ? 0.8 : 1), b.x, b.y);
           else { Fx.hitSpark(b.x, b.y, "200,200,220", 2); A.sfx("clang"); }
           if (b.kind === "homing") { Fx.explode(b.x, b.y, 14, { rgb: "220,160,255" }); A.sfx("boom"); }
-          if (!(b.kind === "laser" && hr === "weak" && b.pierce > 0) && b.kind !== "flame") gone = true;
+          if (b.kind !== "flame") gone = true;
           if (b.kind === "flame") b.life = Math.min(b.life, 0.05);
         }
       }
@@ -590,7 +562,7 @@
       for (const e of G.enemies) if (!e.dead && U.dist2(m.x, m.y, e.x, e.y - e.h / 2) < (e.r + 14) ** 2) boom = true;
       if (G.boss && G.boss.hitTest && G.boss.hitTest(m.x, m.y, 20)) boom = true;
       if (boom) {
-        G.mines.splice(i, 1);
+        G.mines.splice(i, 1); hitSwitch(m.x, m.y, 60);
         Fx.explode(m.x, m.y, 30, { rgb: "255,150,80" }); A.sfx("boom");
         for (const e of G.enemies) if (!e.dead && U.dist2(m.x, m.y, e.x, e.y - e.h / 2) < (e.r + 70) ** 2) damageEnemy(e, 12, m.x, m.y, "mine");
         if (G.boss && G.boss.hitTest && G.boss.hitTest(m.x, m.y, 70) === "weak") G.boss.damage(10, m.x, m.y);
@@ -606,7 +578,7 @@
     const diff = G.lv.stage.world;
     const e = Object.assign({ type, def, x, y, vx: 0, vy: 0, t: 0, hp: 1, w: 30, h: 30, r: 18, face: -1, flash: 0, dead: false, score: 100, dmg: 15, st: 0, cd: U.rand(0.5, 2) }, o);
     def.init(e, diff);
-    e.hp *= 1 + diff * 0.22;
+    e.hp *= 1 + diff * 0.16;
     e.maxHp = e.hp;
     G.enemies.push(e);
     G.stats.spawned++;
@@ -631,6 +603,7 @@
     const big = e.r > 30;
     Fx.explode(e.x, cy, big ? 48 : Math.max(20, e.r * 1.3), { rgb: e.boomRGB, debris: e.debris });
     if (big) Fx.chain(e.x, cy, e.w, e.h, 5, 0.5, 28, { rgb: e.boomRGB });
+    if (big) Fx.shake = Math.max(Fx.shake, 5);
     A.sfx(big ? "boomBig" : "boom");
     G.addScore(e.score, e.x, cy - 20);
     if (e.def.onDeath) e.def.onDeath(e);
@@ -638,27 +611,38 @@
     // drops
     const roll = Math.random();
     if (e.drop) dropItem(e.drop, e.x, cy, 0, -380);
-    else if (roll < 0.06) dropItem("diamond", e.x, cy, U.rand(-60, 60), -380);
-    else if (roll < 0.075) dropItem("health", e.x, cy, 0, -380);
+    else if (roll < 0.12) dropItem("diamond", e.x, cy, U.rand(-60, 60), -380);
+    else if (roll < 0.17) dropItem("health", e.x, cy, 0, -380);
   }
   G.killEnemy = killEnemy;
   G.eshoot = function (x, y, vx, vy, o = {}) {
-    G.eb.push(Object.assign({ x, y, vx, vy, t: 0, life: 4, r: 6, dmg: 10 + G.lv.stage.world * 2, kind: "orb", g: 0 }, o));
+    G.eb.push(Object.assign({ x, y, vx, vy, t: 0, life: 4, r: 6, dmg: 9 + G.lv.stage.world * 1.5, kind: "orb", g: 0 }, o));
   };
   G.aimAt = function (x, y, speed, spread = 0) {
-    const p = G.player, a = Math.atan2(p.y - 30 - y, p.x - x) + U.rand(-spread, spread);
+    const p = G.player, a = Math.atan2(p.y - 38 - y, p.x - x) + U.rand(-spread, spread);
     return [Math.cos(a) * speed, Math.sin(a) * speed, a];
   };
 
+  // many enemies do not come alone
+  const PACK = { walker: 1, hopper: 1, crawler: 1, bug: 1, soldier: 1, spider: 1, wasp: 2, orb: 2, jetpack: 2 };
+  function companion(s) {
+    const k = PACK[s.type]; if (!k || Math.random() > 0.4 + G.lv.index * 0.02) return;
+    for (const d of Math.random() < 0.5 ? [70, -70] : [-70, 70]) {
+      const x = s.x + d, y = s.y - (k === 2 ? 30 : 0);
+      if (boxSolid(x - 24, y - 60, x + 24, y - 2) || (k === 1 && !G.onSolidGround(x, y, 12))) continue;
+      const e = G.spawnEnemy(s.type, x, y, {}); if (e) G.stats.spawned--; // a bonus, does not count for the statistics
+      return;
+    }
+  }
   function updateEnemies(dt) {
-    const cam = G.cam;
+    const cam = G.cam, W = G.vw, H = G.vh;
     // activate spawns near the camera
     for (const s of G.spawns) {
       if (s.state !== "idle") continue;
       if (s.x > cam.x - 120 && s.x < cam.x + W + 160 && s.y > cam.y - 200 && s.y < cam.y + H + 200) {
         if (s.x > cam.x - 40 && s.x < cam.x + W + 40 && s.y > cam.y && s.y < cam.y + H && !(XA.Enemies.TYPES[s.type] && XA.Enemies.TYPES[s.type].popIn)) continue; // never pop in on screen
         const e = G.spawnEnemy(s.type, s.x, s.y, { spawn: s, role: s.role });
-        if (e) s.state = "alive";
+        if (e) { s.state = "alive"; companion(s); }
       }
     }
     const p = G.player;
@@ -686,16 +670,16 @@
       if (e.gyroCd > 0) e.gyroCd -= dt;
     }
     // flying waves from the screen edges
-    if (G.phase === "play" && !G.arena) {
+    if (G.phase === "play" && !G.arena && (G.lv.jet ? G.progress() < 0.92 : !G.lv.roof)) {
       G.waveT -= dt;
       if (G.waveT <= 0) {
         const diff = G.lv.stage.world;
-        G.waveT = U.rand(9, 14) - diff;
-        const side = Math.random() < 0.75 ? 1 : -1;
-        const pool = G.lv.world.pool.air;
+        G.waveT = (G.lv.jet ? 5 : U.rand(9, 14)) - diff * 0.4;
+        const side = G.lv.jet || Math.random() < 0.75 ? 1 : -1;
+        const pool = G.lv.world.air;
         const type = pool[Math.floor(Math.random() * pool.length)] === "bomber" ? "bomber" : "swarm";
         const n = type === "bomber" ? 1 : 3 + Math.floor(diff / 2);
-        const y0 = cam.y + U.rand(80, H * 0.45);
+        const y0 = G.lv.jet ? G.player.y : cam.y + U.rand(80, H * 0.45);
         for (let k = 0; k < n; k++) G.spawnEnemy(type, side > 0 ? cam.x + W + 40 + k * 60 : cam.x - 40 - k * 60, y0 + k * 18, { dir: -side, idx: k });
       }
     }
@@ -709,7 +693,7 @@
       if (b.g) b.vy += b.g * dt;
       if (b.homing && b.t < b.homing) {
         const a0 = Math.atan2(b.vy, b.vx), sp = Math.hypot(b.vx, b.vy);
-        const a = a0 + U.clamp(U.angDiff(Math.atan2(p.y - 30 - b.y, p.x - b.x), a0), -2.2 * dt, 2.2 * dt);
+        const a = a0 + U.clamp(U.angDiff(Math.atan2(p.y - 38 - b.y, p.x - b.x), a0), -2.2 * dt, 2.2 * dt);
         b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp;
         if (Math.random() < dt * 30) Fx.add({ k: "smoke", x: b.x, y: b.y, vx: 0, vy: 0, size: 3, size2: 10, life: 0.5, drag: 1 });
       }
@@ -785,41 +769,40 @@
     }
   }
 
-  /* ---------- Movers, crushers, checkpoints ---------- */
+  /* ---------- Lifts, presses, checkpoints ---------- */
   function updateWorld(dt) {
-    for (const m of G.movers) {
-      m.t += dt;
-      const ox = m.x, oy = m.yy;
-      if (m.axis === "x") { const f = 0.5 - 0.5 * Math.cos((m.t * m.speed) / Math.max(40, m.x1 - m.x0) * Math.PI); m.x = U.lerp(m.x0, m.x1, f); }
-      else { const f = 0.5 - 0.5 * Math.cos((m.t * m.speed) / Math.max(40, m.y1 - m.y0) * Math.PI); m.yy = U.lerp(m.y0, m.y1, f); m.x = m.x0; }
-      m.dx = m.x - ox; m.dy = m.yy - oy;
-    }
+    for (const m of G.movers) P.stepMover(m, dt);
     const p = G.player, pb = playerBox();
     for (const c of G.crushers) {
       c.st -= dt;
       const dist = c.floor - c.top;
       if (c.state === "up" && c.st <= 0) { c.state = "warn"; c.st = 0.6; }
       else if (c.state === "warn" && c.st <= 0) { c.state = "down"; }
-      else if (c.state === "down") { c.h = Math.min(dist, c.h + 1800 * dt); if (c.h >= dist) { c.state = "hold"; c.st = 0.35; A.sfx("crusher"); Fx.shake = Math.max(Fx.shake, 5); Fx.dust(c.x + c.w / 2, c.floor, 10); } }
+      else if (c.state === "down") { c.h = Math.min(dist, c.h + 1800 * dt); if (c.h >= dist) { c.state = "hold"; c.st = 0.35; if (Math.abs(c.x - p.x) < 700 && Math.abs(c.floor - p.y) < 420) { A.sfx("crusher"); Fx.shake = Math.max(Fx.shake, 5); Fx.dust(c.x + c.w / 2, c.floor, 10); } } }
       else if (c.state === "hold" && c.st <= 0) { c.state = "rise"; }
       else if (c.state === "rise") { c.h = Math.max(0, c.h - 300 * dt); if (c.h <= 0) { c.state = "up"; c.st = 1.4; } }
       // damage when moving down onto the player
       if (p.dead <= 0 && c.h > 10 && pb.x1 > c.x + 4 && pb.x0 < c.x + c.w - 4 && pb.y0 < c.top + c.h && pb.y1 > c.top) {
-        if (c.state === "down" || c.state === "hold") { hurtPlayer(35, 0, true); p.x += (p.x < c.x + c.w / 2 ? -1 : 1) * 30; }
+        if (c.state === "down" || c.state === "hold") { hurtPlayer(35, 0, true); const nx = p.x + (p.x < c.x + c.w / 2 ? -1 : 1) * 30; if (!boxSolid(nx - 14, p.y - 70, nx + 14, p.y - 1)) p.x = nx; }
       }
     }
     for (const cp of G.checkpoints) {
       cp.t += dt;
-      if (!cp.on && p.dead <= 0 && p.x > cp.x - 30) {
+      if (!cp.on && p.dead <= 0 && Math.abs(p.x - cp.x) < 46 && Math.abs(p.y - cp.y) < 90) {
         cp.on = true; G.cp = { x: cp.x, y: cp.y };
         A.sfx("checkpoint"); A.say("Checkpoint", { gap: 400 });
-        Fx.glow(cp.x, cp.y - 60, 30, 90, "120,255,160", 0.6, { a: 0.6 });
+        Fx.glow(cp.x, cp.y - 94, 30, 90, "120,255,160", 0.6, { a: 0.6 });
       }
     }
+    updateCrumble(dt);
+    if (G.msg) { G.msg.t -= dt; if (G.msg.t <= 0) G.msg = null; }
+    // the map remembers what has been in view
+    const lv = G.lv, mw = Math.ceil(lv.w / 4), q = 4 * T;
+    for (let y = Math.max(0, Math.floor((G.cam.y + 60) / q)); y <= (G.cam.y + G.vh - 60) / q; y++) for (let x = Math.max(0, Math.floor((G.cam.x + 40) / q)); x <= (G.cam.x + G.vw - 40) / q; x++) if (x < mw && y * mw + x < lv.seen.length) lv.seen[y * mw + x] = 1;
   }
 
   /* ---------- Stage flow ---------- */
-  G.progress = () => U.clamp(G.player.x / ((G.lv.w - 10) * T), 0, 1);
+  G.progress = () => (G.lv.jet ? U.clamp(G.jetX / (G.lv.w * T - G.vw), 0, 1) : 0);
   function updateFlow(dt) {
     const lv = G.lv, p = G.player;
     G.phaseT += dt;
@@ -835,21 +818,29 @@
         }
       }
       // exit teleporter
-      if (lv.exit && p.dead <= 0 && Math.abs(p.x - lv.exit.x) < 50 && p.y > lv.exit.y - 120 && p.y <= lv.exit.y + 4) {
-        G.phase = "clear"; G.phaseT = 0; A.sfx("portal"); A.jingle("clear"); A.say("Stage clear!", { force: true });
+      if (lv.exit && p.dead <= 0 && Math.abs(p.x - lv.exit.x) < 44 && p.y > lv.exit.y - 150 && p.y <= lv.exit.y + 4) {
+        G.phase = "clear"; G.phaseT = 0; A.sfx("portal"); A.jingle("clear"); A.say("Stage clear!", { force: true }); A.loop("jet", false);
         stageBonus();
       }
       // boss arena
-      if (lv.arena && !G.arena && p.x > lv.arena.x0 + 4 * T && p.dead <= 0) {
+      if (lv.arena && !G.arena && p.x > lv.arena.x0 + 4 * T && p.x < lv.arena.x1 - 2 * T && p.y > lv.arena.floor - 14 * T && p.y < lv.arena.floor + 10 && p.dead <= 0) {
         G.arena = Object.assign({ locked: true }, lv.arena);
         G.phase = "warning"; G.phaseT = 0;
         A.stopMusic(); A.sfx("alarm");
-        G.enemies.forEach((e) => { if (e.x < G.arena.x0 - 20) { e.dead = true; if (e.spawn) e.spawn.state = "dead"; } });
+        G.enemies.forEach((e) => { e.dead = true; if (e.spawn) e.spawn.state = "dead"; });
         G.boss = XA.Bosses.create(lv.arena.boss, G.arena);
-        A.say(`Warning! ${G.boss.name.toLowerCase()} approaching!`, { force: true, rate: 0.95, pitch: 0.6 });
+        A.say(`Warning! ${G.boss.name.toLowerCase()} approaching!`, { force: true, rate: 0.95, pitch: 0.6, key: "v_w_" + lv.arena.boss });
       }
     }
-    if (G.phase === "warning" && G.phaseT > 3) { G.phase = "boss"; G.phaseT = 0; A.playSong(lv.stage.boss === "overmind" ? "final" : "boss"); }
+    // supplies fall into the arena during a long fight
+    if (G.phase === "boss" && !G.bossDone) {
+      G.supplyT -= dt;
+      if (G.supplyT <= 0) {
+        G.supplyT = 16; const k = G.supplyN++, a = G.arena, low = G.run.energy < 55;
+        dropItem(low || k % 2 === 0 ? "health" : ["w_laser", "power", "w_spread", "line"][(k >> 1) % 4], U.rand(a.x0 + 160, a.x1 - 460), a.floor - 420, 0, 0);
+      }
+    }
+    if (G.phase === "warning" && G.phaseT > 3) { G.supplyT = 12; G.supplyN = 0; G.phase = "boss"; G.phaseT = 0; A.playSong(lv.stage.boss === "overmind" ? "final" : "boss"); }
     if (G.boss && G.boss.dead && !G.bossDone) {
       G.bossDone = true; G.phase = "bossdown"; G.phaseT = 0;
       A.stopMusic();
@@ -886,46 +877,48 @@
     updateEBullets(dt);
     updateItems(dt);
     updateCamera(dt);
-    Theme.ambient(G.ambient, G.th, G.cam.x, G.cam.y, dt);
+    Theme.ambient(G.ambient, G.lv, G.cam.x, G.cam.y, G.vw, G.vh, dt);
     Fx.update(dt);
   };
 
   /* ---------- Draw ---------- */
   G.draw = function (ctx) {
-    const cam = G.cam, lv = G.lv, th = G.th, t = G.t;
-    const cx = Math.round(cam.x), cy = Math.round(cam.y);
-    Theme.drawBackground(ctx, th, cx, cy, t, lv.variant, lv.h * T);
-    Theme.drawAmbient(ctx, G.ambient, th, cx, cy);
+    const cam = G.cam, lv = G.lv, th = G.th, t = G.t, z = G.zoom, vw = G.vw, vh = G.vh;
+    // the camera stops at whole device pixels, so the sprite pixels never shimmer
+    const k = z * (XA.Main.deviceScale || 1), cx = Math.round(cam.x * k) / k, cy = Math.round(cam.y * k) / k;
+    Object.assign(Gfx.snap, { k, x: cx, y: cy });
+    const L = cx - 40, R = cx + vw + 40, O = cy - 40, B = cy + vh + 40, vis = (x, y, m = 0) => x > L - m && x < R + m && y > O - m && y < B + m;
+    Theme.drawBackground(ctx, lv, cx, cy, vw, vh, t);
     ctx.save();
-    ctx.translate(-cx, -cy);
-    // checkpoints and exit (behind the tiles)
-    for (const cp of G.checkpoints) drawCheckpoint(ctx, cp, t);
-    if (lv.exit) drawExit(ctx, lv.exit, t);
+    ctx.scale(z, z); ctx.translate(-cx, -cy);
+    Theme.drawFalls(ctx, lv, cx, cy, vw, vh, t);
+    Theme.drawTiles(ctx, lv, cx, cy, vw, vh);
+    Theme.drawAmbient(ctx, G.ambient, lv);
+    Theme.drawFans(ctx, lv, cx, cy, vw, vh, t);
     if (G.boss && G.boss.drawBack) G.boss.drawBack(ctx);
-    ctx.restore();
-    Theme.drawTiles(ctx, th, lv, cx, cy, t);
-    ctx.save();
-    ctx.translate(-cx, -cy);
-    for (const m of G.movers) drawMover(ctx, m, th, t);
-    for (const c of G.crushers) drawCrusher(ctx, c, th, t);
-    for (const it of G.items) if (it.x > cx - 40 && it.x < cx + W + 40 && it.y > cy - 40 && it.y < cy + H + 40) Spr.item(ctx, it, t);
-    for (const e of G.enemies) if (e.x > cx - 200 && e.x < cx + W + 200) e.def.draw(ctx, e, t);
+    for (const cp of G.checkpoints) if (vis(cp.x, cp.y, 80)) drawCheckpoint(ctx, cp, t);
+    if (lv.exit && vis(lv.exit.x, lv.exit.y, 160)) drawExit(ctx, lv.exit, t);
+    for (const s of lv.switches) if (vis(s.x, s.y)) drawSwitch(ctx, s, t);
+    for (const c of G.crushers) if (vis(c.x, c.top, 400)) drawCrusher(ctx, c, t);
+    Theme.drawLive(ctx, lv, cx, cy, vw, vh, t, false, G.player);
+    for (const m of G.movers) if (vis(m.x + m.w / 2, m.yy, 140)) drawMover(ctx, m, t);
+    for (const it of G.items) if (vis(it.x, it.y)) Spr.item(ctx, it, t);
+    for (const e of G.enemies) if (vis(e.x, e.y, 120)) e.def.draw(ctx, e, t);
     if (G.boss) G.boss.draw(ctx);
+    Theme.drawFields(ctx, lv, cx, cy, vw, vh, t);
     drawPlayer(ctx);
     for (const m of G.mines) Spr.pbullet(ctx, Object.assign({ kind: "mine" }, m));
-    for (const b of G.pb) Spr.pbullet(ctx, b);
-    for (const b of G.eb) Spr.ebullet(ctx, b);
+    for (const b of G.pb) if (vis(b.x, b.y, 40)) Spr.pbullet(ctx, b);
+    for (const b of G.eb) if (vis(b.x, b.y, 40)) Spr.ebullet(ctx, b);
+    Theme.drawLive(ctx, lv, cx, cy, vw, vh, t, true, G.player);
     Fx.draw(ctx);
-    ctx.restore();
-    Theme.drawLiquid(ctx, th, lv, cx, cy, t);
-    ctx.save();
-    ctx.translate(-cx, -cy);
     const p = G.player;
     if (p.beam && p.beam.x0 !== undefined) {
       const b = p.beam;
-      Gfx.bolt(ctx, b.x0, b.y0, b.x1, b.y1, "120,200,255", 3, 16, b.seed || 0.5);
-      Gfx.bolt(ctx, b.x0, b.y0, b.x1, b.y1, "200,160,255", 1.5, 26, (b.seed || 0.5) * 0.7 + 0.1);
-      Gfx.glowAt(ctx, "140,210,255", b.x1, b.y1, 40, 0.8, true);
+      Gfx.bolt(ctx, b.x0, b.y0, b.x1, b.y1, "90,190,255", 5, 18, b.seed || 0.5);
+      Gfx.bolt(ctx, b.x0, b.y0, b.x1, b.y1, "200,160,255", 2, 30, (b.seed || 0.5) * 0.7 + 0.1);
+      Gfx.bolt(ctx, b.x0, b.y0, b.x1, b.y1, "160,240,255", 1.4, 40, (b.seed || 0.5) * 0.37 + 0.2);
+      Gfx.glowAt(ctx, "140,210,255", b.x1, b.y1, 46, 0.9, true); Gfx.glowAt(ctx, "140,210,255", b.x0, b.y0, 30, 0.9, true);
     }
     for (const l of G.lines) drawLine(ctx, l);
     ctx.restore();
@@ -939,70 +932,48 @@
     if (G.phase === "clear" && G.lv.exit) {
       // the suit is beamed away by the exit teleporter
       beamOut = Math.max(0, 1 - G.phaseT / 1.2);
-      Gfx.glowAt(ctx, "160,250,255", p.x, p.y - 40, 70 * (1.4 - beamOut), 0.8);
+      Gfx.glowAt(ctx, "160,250,255", p.x, p.y - 44, 80 * (1.4 - beamOut), 0.8);
       if (beamOut <= 0) return;
     }
     ctx.save(); ctx.globalAlpha = beamOut;
-    const state = p.gyro > 0 ? "gyro" : !p.onGround ? "jump" : p.crouch ? "crouch" : Math.abs(p.vx) > 30 ? "run" : "idle";
-    Spr.player(ctx, p.x, p.y, { face: p.face, state, t: G.t, aim: p.aim, run: p.runPh, muzzle: p.muzzle, muzzleRGB: p.muzzleRGB, roll: p.roll, flash: p.hurtT > 0.15 });
+    const state = p.gyro > 0 ? "gyro" : G.lv.jet || !p.onGround ? "jump" : p.crouch ? "crouch" : Math.abs(p.vx) > 30 ? "run" : "idle";
+    Spr.player(ctx, p.x, p.y, { face: p.face, state, t: G.t, aim: p.aim, run: p.runPh, back: p.vx * p.face < 0, vy: G.lv.jet ? 0 : p.vy, jet: G.lv.jet, muzzle: p.muzzle, muzzleRGB: p.muzzleRGB, roll: p.roll, flash: p.hurtT > 0.15 });
     if (p.shield > 0) {
       const a = p.shield < 2 ? (Math.floor(G.t * 10) % 2 ? 0.3 : 0.8) : 0.8;
-      ctx.save();
-      ctx.globalAlpha = a;
-      ctx.strokeStyle = "rgba(140,190,255,0.9)"; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(p.x, p.y - 30, 34, 40, 0, 0, TAU); ctx.stroke();
-      ctx.restore();
-      Gfx.glowAt(ctx, "120,170,255", p.x, p.y - 30, 52, 0.35 * a);
+      for (let i = 0; i < 14; i++) { const q = (i / 14) * TAU + G.t * 2.4, x = p.x + Math.cos(q) * 42, y = p.y - 38 + Math.sin(q) * 50; ctx.fillStyle = i % 2 ? `rgba(255,255,255,${a})` : `rgba(120,170,255,${a})`; ctx.fillRect(x - 2.4, y - 2.4, 4.8, 4.8); }
+      Gfx.glowAt(ctx, "120,170,255", p.x, p.y - 38, 64, 0.4 * a);
     }
     ctx.restore();
   }
   function drawCheckpoint(ctx, cp, t) {
-    const x = cp.x, y = cp.y;
-    ctx.fillStyle = "#30343e"; ctx.fillRect(x - 3, y - 90, 6, 90);
-    ctx.fillStyle = "#555b68"; ctx.fillRect(x - 10, y - 8, 20, 8);
-    const rgb = cp.on ? "100,255,150" : "255,90,70";
-    Gfx.glowAt(ctx, rgb, x, y - 92, 22 + 4 * Math.sin(t * 6), 0.9, true);
-    ctx.fillStyle = `rgb(${rgb})`; ctx.beginPath(); ctx.arc(x, y - 92, 5, 0, TAU); ctx.fill();
-    if (cp.on) { ctx.fillStyle = "rgba(100,255,150,0.25)"; ctx.beginPath(); ctx.moveTo(x + 3, y - 86); ctx.lineTo(x + 34 + 4 * Math.sin(t * 5), y - 76); ctx.lineTo(x + 3, y - 64); ctx.fill(); }
+    Gfx.spr(ctx, "beacon", cp.x, cp.y + 1, cp.on ? { tint: ["#20ff60", 1, "on", "color"] } : undefined);
+    Gfx.glowAt(ctx, cp.on ? "100,255,150" : "255,120,70", cp.x, cp.y - 90, (cp.on ? 38 : 22) + 4 * Math.sin(t * 6), 0.8, cp.on);
   }
   function drawExit(ctx, ex, t) {
     const x = ex.x, y = ex.y;
-    ctx.fillStyle = "#2a2e38"; ctx.fillRect(x - 46, y - 12, 92, 12);
-    ctx.fillStyle = "#3a404c"; ctx.fillRect(x - 40, y - 150, 10, 140); ctx.fillRect(x + 30, y - 150, 10, 140);
-    ctx.fillStyle = "#4a5260"; ctx.fillRect(x - 46, y - 162, 92, 14);
-    const g = ctx.createLinearGradient(0, y - 150, 0, y);
-    g.addColorStop(0, "rgba(120,240,255,0)"); g.addColorStop(1, `rgba(120,240,255,${0.45 + 0.15 * Math.sin(t * 6)})`);
-    ctx.fillStyle = g; ctx.fillRect(x - 30, y - 150, 60, 138);
-    for (let i = 0; i < 4; i++) { const yy = y - ((t * 90 + i * 35) % 140); Gfx.glowAt(ctx, "160,250,255", x + Math.sin(t * 3 + i) * 18, yy, 8, 0.8, true); }
-    ctx.font = "700 14px Orbitron, Arial"; ctx.textAlign = "center"; ctx.fillStyle = "rgba(200,250,255,0.9)";
-    ctx.fillText("EXIT", x, y - 172);
+    for (let i = 0; i < 9; i++) { const h = 8 + ((i * 37) % 30), yy = y - 14 - ((t * (60 + i * 13) + i * 31) % 104); ctx.fillStyle = i % 2 ? "rgba(120,240,255,0.55)" : "rgba(220,255,255,0.7)"; ctx.fillRect(x - 32 + i * 7.2, yy, 3.2, Math.min(h, y - 8 - yy)); }
+    ctx.fillStyle = `rgba(60,200,255,${0.22 + 0.1 * Math.sin(t * 6)})`; ctx.fillRect(x - 38, y - 118, 76, 112);
+    Gfx.spr(ctx, "portal", x, y + 1);
+    Gfx.glowAt(ctx, "110,235,255", x, y - 66, 110, 0.4 + 0.1 * Math.sin(t * 4));
   }
-  function drawMover(ctx, m, th, t) {
-    const [c1, c2] = th.metal;
-    const g = ctx.createLinearGradient(0, m.yy, 0, m.yy + 16);
-    g.addColorStop(0, c1); g.addColorStop(1, c2);
-    ctx.fillStyle = g; ctx.fillRect(m.x, m.yy, m.w, 16);
-    ctx.fillStyle = "rgba(255,255,255,0.35)"; ctx.fillRect(m.x, m.yy, m.w, 2);
-    ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(m.x, m.yy + 14, m.w, 2);
-    for (let i = 0; i < 2; i++) Gfx.glowAt(ctx, "255,180,80", m.x + 16 + i * (m.w - 32), m.yy + 20, 14 + 4 * Math.sin(t * 20 + i), 0.8, true);
+  function drawSwitch(ctx, s, t) {
+    Gfx.spr(ctx, "switch", s.x, s.y, s.on ? { tint: ["#20e060", 1, "on", "hue"] } : undefined);
+    if (!s.on) Gfx.glowAt(ctx, "255,60,40", s.x, s.y, 34 + 6 * Math.sin(t * 7), 0.7, true);
   }
-  function drawCrusher(ctx, c, th, t) {
-    const x = c.x, top = c.top, h = c.h;
-    ctx.fillStyle = "#24262c"; ctx.fillRect(x + c.w / 2 - 8, top - 40, 16, 40 + h);
-    ctx.fillStyle = "#4a4e58"; ctx.fillRect(x + c.w / 2 - 4, top - 40, 8, 40 + h);
-    const y = top + h - 30;
-    const g = ctx.createLinearGradient(0, y, 0, y + 30);
-    g.addColorStop(0, "#9aa0aa"); g.addColorStop(1, "#3a3e46");
-    ctx.fillStyle = g; ctx.fillRect(x, y, c.w, 30);
-    ctx.fillStyle = "#ffd040";
-    for (let k = 0; k < c.w; k += 16) { ctx.beginPath(); ctx.moveTo(x + k, y + 30); ctx.lineTo(x + k + 8, y + 30); ctx.lineTo(x + k + 2, y + 22); ctx.lineTo(x + k - 6 < x ? x : x + k - 6, y + 22); ctx.fill(); }
-    ctx.fillStyle = "#1a1c20";
-    for (let k = 4; k < c.w; k += 10) ctx.fillRect(x + k, y + 30, 4, 6);
-    if (c.state === "warn") Gfx.glowAt(ctx, "255,60,40", x + c.w / 2, y + 12, 26, Math.floor(t * 12) % 2 ? 0.9 : 0.3, true);
+  function drawMover(ctx, m, t) {
+    Gfx.spr(ctx, "lift", m.x + m.w / 2, m.yy - 1, { scale: m.w / 120 });
+    for (const q of [0.24, 0.76]) Gfx.glowAt(ctx, "255,170,70", m.x + m.w * q, m.yy + 34, 14 + 4 * Math.sin(t * 20 + q * 9), 0.7, true);
+  }
+  function drawCrusher(ctx, c, t) {
+    const x = c.x + c.w / 2, y = c.top + c.h;
+    ctx.fillStyle = "#0c0e12"; ctx.fillRect(x - 11.2, c.top - 2, 22.4, Math.max(0, c.h - 60)); ctx.fillStyle = "#6a7280"; ctx.fillRect(x - 8, c.top - 2, 16, Math.max(0, c.h - 60)); ctx.fillStyle = "#aab2be"; ctx.fillRect(x - 6.4, c.top - 2, 3.2, Math.max(0, c.h - 60));
+    ctx.save(); ctx.beginPath(); ctx.rect(c.x - 20, c.top - 2, c.w + 40, c.floor - c.top + 6); ctx.clip();
+    Gfx.spr(ctx, "crusher", x, Math.max(y, c.top + 26) + 2); ctx.restore();
+    if (c.state === "warn") Gfx.glowAt(ctx, "255,60,40", x, c.top + 20, 36, Math.floor(t * 12) % 2 ? 0.9 : 0.3, true);
   }
   function drawLine(ctx, l) {
     const f = Math.min(1, l.t * 3) * Math.max(0, 1 - (l.t - 1) / 0.4);
-    const y0 = G.cam.y - 20, y1 = G.cam.y + H + 20;
+    const y0 = G.cam.y - 20, y1 = G.cam.y + G.vh + 20;
     ctx.save(); ctx.globalCompositeOperation = "lighter";
     const g = ctx.createLinearGradient(l.x - 40 * l.d, 0, l.x, 0);
     g.addColorStop(0, "rgba(80,255,255,0)"); g.addColorStop(1, `rgba(160,255,255,${0.8 * f})`);
@@ -1010,6 +981,6 @@
     ctx.fillRect(Math.min(l.x - 60 * l.d, l.x), y0, 60, y1 - y0);
     ctx.fillStyle = `rgba(255,255,255,${f})`; ctx.fillRect(l.x - 3, y0, 6, y1 - y0);
     ctx.restore();
-    for (let k = 0; k < 3; k++) Gfx.bolt(ctx, l.x, y0 + U.rand(0, H), l.x - l.d * U.rand(20, 60), y0 + U.rand(0, H), "120,255,255", 1.2, 10);
+    for (let k = 0; k < 3; k++) Gfx.bolt(ctx, l.x, y0 + U.rand(0, G.vh), l.x - l.d * U.rand(20, 60), y0 + U.rand(0, G.vh), "120,255,255", 1.2, 10);
   }
 })(window.XA);
