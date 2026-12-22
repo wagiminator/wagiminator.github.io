@@ -1,6 +1,8 @@
-/* Aviation Strike: synthesized sound effects, a quiet drum-and-pad loop (Web Audio API)
-   and the voices of the soldiers – short radio calls made with Higgsfield (ElevenLabs v4), one file per army:
-   German for the Bundeswehr, Russian, American English and Mandarin. */
+/* Aviation Strike: the sound – recorded-style effects (assets/sound/sfx.mp3, one file with all of them), loops for
+   rotors, engines and the open land, three pieces of music (title, calm, fight; the battle mixes the last two by how much
+   is going on) and the voices of the soldiers, one file per army: German for the Bundeswehr, Russian, American English
+   and Mandarin. Far sounds arrive later, darker and from their side. While the files are loading, or when they cannot be
+   loaded (file://), the effects and a quiet drum-and-pad loop are synthesized (Web Audio API). */
 "use strict";
 
 (function (AS) {
@@ -12,7 +14,9 @@
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const ctx = (A.ctx = new AC());
-    A.master = ctx.createGain(); A.master.gain.value = A.muted ? 0 : 1; A.master.connect(ctx.destination);
+    A.master = ctx.createGain(); A.master.gain.value = A.muted ? 0 : 1; 
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 18; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.22; // many shots at once stay clear
+    A.master.connect(comp); comp.connect(ctx.destination);
     A.sfxBus = ctx.createGain(); A.sfxBus.gain.value = A.sfxVol; A.sfxBus.connect(A.master);
     A.musBus = ctx.createGain(); A.musBus.gain.value = A.musicVol; A.musBus.connect(A.master);
     const len = ctx.sampleRate * 1.5, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
@@ -32,7 +36,56 @@
     const dark = ctx.createBiquadFilter(); dark.type = "lowpass"; dark.frequency.value = 1400;
     A.verbIn = ctx.createGain(); A.verbIn.gain.value = 1.6;
     A.verbIn.connect(A.verb); A.verb.connect(dark); dark.connect(A.sfxBus);
-    A.startMusic();
+    loadFiles();
+  };
+
+  /* ---------- the sound files ---------- */
+  // start and length (s) of each effect in sfx.mp3, of each loop in loops.mp3, and the loop of the music
+  const SFX = {"tankgun":[0.05,1.9],"howitzer":[2.07,3.3],"explode":[5.49,4.0],"explode2":[9.61,2.881],"impact":[12.611,2.9],"distant":[15.631,3.6],"autocannon":[19.351,1.767],"mg":[21.239,1.656],"chaingun":[23.015,1.787],"revolver":[24.922,1.512],"rifle":[26.554,1.35],"rifle2":[28.024,0.96],"atgm":[29.104,3.2],"heliatgm":[32.424,2.6],"sam":[35.144,3.462],"mlrs":[38.726,5.6],"collapse":[44.446,3.6],"hitmetal":[48.166,1.3],"plane":[49.586,5.9]};
+  const LOOPS = {"rotor":[0.35,6.35],"engine":[7.3,6.35],"birds":[14.25,7.85],"front":[22.7,7.35]};
+  const MUSIC = {"theme":[0,75.05],"calm":[0.3,82.9441],"fight":[0.3,85.4441]};
+  // loudness and other names: [file, volume, speed]
+  const USE = { tankgun: ["tankgun", 0.95], howitzer: ["howitzer", 0.9], explode: ["explode", 1], impact: ["impact", 0.8], autocannon: ["autocannon", 0.75], mg: ["mg", 0.55], chaingun: ["chaingun", 0.65], revolver: ["revolver", 0.65], rifle: ["rifle", 0.42], atgm: ["atgm", 0.6], heliatgm: ["heliatgm", 0.62], rockets: ["heliatgm", 0.6, 1.25], manpads: ["atgm", 0.5, 1.18], sam: ["sam", 0.75], mlrs: ["mlrs", 0.7], mine: ["impact", 0.8, 0.9], plane: ["plane", 0.6], collapse: ["collapse", 0.6], hitmetal: ["hitmetal", 0.55] };
+  let sfxBuf = null; const musBuf = {};
+  const grab = (name, rate) => fetch("assets/sound/" + name + ".mp3").then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((ab) => { const c = rate && window.OfflineAudioContext ? new OfflineAudioContext(2, 1, rate) : A.ctx; return new Promise((ok, no) => c.decodeAudioData(ab, ok, no)); });
+  function loadFiles() {
+    if (typeof fetch === "undefined" || location.protocol === "file:") { A.startMusic(); return; }
+    grab("sfx").then((b) => { sfxBuf = b; }).catch(() => {});
+    grab("loops").then((b) => { for (const k in LOOPS) loopNode(b, k); }).catch(() => {});
+    A.scene(A.want || "title");
+  }
+  // one of the loops, silent until it is needed
+  const loopG = {};
+  function loopNode(b, k) {
+    const ctx = A.ctx, n = ctx.createBufferSource(), g = ctx.createGain(); n.buffer = b; n.loop = true; n.loopStart = LOOPS[k][0]; n.loopEnd = LOOPS[k][0] + LOOPS[k][1]; g.gain.value = 0;
+    n.connect(g); g.connect(A.sfxBus); n.start(0, LOOPS[k][0] + Math.random() * 3); loopG[k] = g;
+  }
+
+  /* ---------- music ---------- */
+  const trk = {}; let tens = 0;
+  function track(k) {
+    if (trk[k]) return trk[k];
+    const t = (trk[k] = { g: A.ctx.createGain(), n: null }); t.g.gain.value = 0; t.g.connect(A.musBus);
+    grab("music_" + k, 32000).then((b) => { musBuf[k] = b; if (trk[k] !== t) return; const n = (t.n = A.ctx.createBufferSource()); n.buffer = b; n.loop = true; n.loopStart = MUSIC[k][0]; n.loopEnd = MUSIC[k][0] + MUSIC[k][1]; n.connect(t.g); n.start(0, MUSIC[k][0]); })
+      .catch(() => { if (!A.synth) { A.synth = true; A.startMusic(); } });
+    return t;
+  }
+  function drop(k) { const t = trk[k]; if (!t) return; delete trk[k]; delete musBuf[k]; t.g.gain.setTargetAtTime(0, A.ctx.currentTime, 0.7); setTimeout(() => { if (t.n) try { t.n.stop(); } catch (e) { /* not started */ } t.g.disconnect(); }, 3500); }
+  A.scene = function (k) { // "title" or "battle"
+    A.want = k; if (!A.ctx || location.protocol === "file:") return;
+    const now = A.ctx.currentTime;
+    if (k === "title") { drop("calm"); drop("fight"); track("theme").g.gain.setTargetAtTime(0.9, now, 0.8); for (const l of ["birds", "front"]) if (loopG[l]) loopG[l].gain.setTargetAtTime(0, now, 0.5); }
+    else { drop("theme"); track("calm"); track("fight"); }
+  };
+  A.battle = (on) => { tens = 0; A.scene(on ? "battle" : "title"); };
+  A.tension = (v) => { tens = Math.min(1.6, tens + v); };
+  // each frame of a battle: the fight fades in quickly and dies away slowly
+  A.mood = function (dt, height) {
+    tens = Math.max(0, tens - dt * 0.075);
+    if (!A.ctx || !trk.calm) return;
+    const f = Math.min(1, Math.max(0, (tens - 0.35) / 0.5)), now = A.ctx.currentTime;
+    trk.calm.g.gain.setTargetAtTime(0.85 * Math.cos(f * Math.PI / 2), now, 1.1); trk.fight.g.gain.setTargetAtTime(0.8 * Math.sin(f * Math.PI / 2), now, 0.9);
+    if (loopG.birds) { loopG.birds.gain.setTargetAtTime(0.30 * Math.max(0, 1 - tens) * Math.min(1, 260 / height), now, 0.8); loopG.front.gain.setTargetAtTime(0.05 + 0.10 * Math.min(1, tens), now, 1.5); }
   };
   A.toggleVoices = () => { A.voices = !A.voices; Store.set("voices", A.voices); };
   A.toggleMute = () => { A.muted = !A.muted; Store.set("muted", A.muted); if (A.master) A.master.gain.value = A.muted ? 0 : 1; };
@@ -67,17 +120,32 @@
   }
   function chop(t, dur, rate, vol) { for (let k = 0; k < dur * rate; k++) noise(t + k / rate, 0.06, 900, 200, vol, "lowpass"); }
 
-  // vol: 0..1, e.g. from the distance to the camera; far sounds are quieter and drier
+  // vol: 0..1, e.g. from the distance to the camera; pan: -1..1; far: 0 (close) .. 1 (far: later and darker)
   let OUT = null, VOL = 1;
-  A.sfx = function (name, vol = 1) {
+  A.sfx = function (name, vol = 1, pan = 0, far = 0) {
     if (!A.ctx || A.muted || vol < 0.03) return;
     const now = A.ctx.currentTime;
     if (A.last[name] && now - A.last[name] < 0.06) return;
     A.last[name] = now;
+    const use = USE[name];
+    if (sfxBuf && use) {
+      let k = use[0]; if (far > 0.8 && (k === "explode" || k === "impact" || k === "tankgun" || k === "howitzer")) k = "distant"; else if (k === "explode" && Math.random() < 0.45) k = "explode2"; else if (k === "rifle" && Math.random() < 0.4) k = "rifle2";
+      sample(k, now + 0.005 + far * 0.55, use[1] * vol * (k === "distant" ? 1.5 : 1), (use[2] || 1) * (0.94 + Math.random() * 0.12), pan, far); return;
+    }
     const t = now + 0.01;
     VOL = vol; OUT = A.ctx.createGain(); OUT.gain.value = vol; OUT.connect(A.sfxBus);
     try { play(name, t); } finally { OUT = null; VOL = 1; }
   };
+  let live = 0;
+  function sample(k, t, vol, rate, pan, far) {
+    if (live > 26) return;
+    const ctx = A.ctx, n = ctx.createBufferSource(), g = ctx.createGain(); n.buffer = sfxBuf; n.playbackRate.value = rate; g.gain.value = vol; let o = n;
+    if (far > 0.12) { const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 9000 * Math.pow(0.09, far); o.connect(f); o = f; }
+    o.connect(g); o = g;
+    if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-0.85, Math.min(0.85, pan)); o.connect(p); o = p; }
+    o.connect(A.sfxBus); const w = ctx.createGain(); w.gain.value = 0.10 + far * 0.25; o.connect(w); w.connect(A.verbIn);
+    n.start(t, SFX[k][0], SFX[k][1]); live++; n.onended = () => { live--; w.disconnect(); };
+  }
   function play(name, t) {
     switch (name) {
       case "click": tone(t, 0.05, 900, 700, 0.08, "square"); break;
@@ -140,6 +208,11 @@
   A.loops = null;
   A.setLoops = function (rotor, engine) {
     if (!A.ctx) return;
+    if (loopG.rotor) { // the files; with many engines the sound gets fuller, not just louder
+      const now = A.ctx.currentTime; loopG.rotor.gain.setTargetAtTime(A.muted ? 0 : 0.42 * (1 - Math.exp(-rotor * 1.5)), now, 0.25); loopG.engine.gain.setTargetAtTime(A.muted ? 0 : 0.40 * (1 - Math.exp(-engine * 1.6)), now, 0.25);
+      if (A.loops) { A.loops.rotor.gain.setTargetAtTime(0, now, 0.2); A.loops.engine.gain.setTargetAtTime(0, now, 0.2); }
+      return;
+    }
     if (!A.loops) {
       const ctx = A.ctx, mk = (f0, q, lfoF, lfoD) => {
         const n = ctx.createBufferSource(); n.buffer = A.noiseBuf; n.loop = true;
@@ -228,5 +301,11 @@
     return true;
   };
   A.setSfxVol = (v) => { A.sfxVol = v; Store.set("sfxVol", v); if (A.sfxBus) A.sfxBus.gain.value = v; };
+  // menu entries: the loudness in steps
+  const STEPS = [0, 0.15, 0.35, 0.6, 1];
+  const nextStep = (v) => STEPS[(STEPS.reduce((b, x, i) => (Math.abs(x - v) < Math.abs(STEPS[b] - v) ? i : b), 0) + 1) % STEPS.length];
+  const dots = (v) => { const i = STEPS.reduce((b, x, k) => (Math.abs(x - v) < Math.abs(STEPS[b] - v) ? k : b), 0); return i ? "▮".repeat(i) + "▯".repeat(STEPS.length - 1 - i) : "off"; };
+  A.musicLabel = () => "Music: " + dots(A.musicVol); A.cycleMusic = () => A.setMusicVol(nextStep(A.musicVol));
+  A.sfxLabel = () => "Effects: " + dots(A.sfxVol); A.cycleSfx = () => A.setSfxVol(nextStep(A.sfxVol));
   A.setMusicVol = (v) => { A.musicVol = v; Store.set("musicVol", v); if (A.musBus) A.musBus.gain.value = v; };
 })(window.AS);

@@ -9,11 +9,11 @@
   const D = (AS.D = {});
   D.RES = 1.5; // terrain canvas pixels per metre
   D.FONT = "Rajdhani, 'Segoe UI', Arial, sans-serif";
-  D.LOGO = "Orbitron, 'Arial Black', Arial, sans-serif";
+  D.LOGO = "'Black Ops One', 'Arial Black', Arial, sans-serif";
   D.SIDE = { DE: "#3d8bff", RU: "#e5483a", US: "#3d8bff", CN: "#e5483a" };
 
   D.text = function (c, s, x, y, size, color, align = "left", weight = 700, font = D.FONT) {
-    c.font = `${weight} ${size}px ${font}`;
+    c.font = `${font === D.LOGO ? 400 : weight} ${size}px ${font}`;
     c.fillStyle = color; c.textAlign = align; c.textBaseline = "middle";
     c.fillText(s, x, y);
   };
@@ -29,19 +29,22 @@
     if (line) { c.fillText(line, x, yy); yy += size * lh; }
     return yy;
   };
-  D.panel = function (c, x, y, w, h, a = 0.78) {
-    c.fillStyle = `rgba(14,18,22,${a})`; c.fillRect(x, y, w, h);
-    c.strokeStyle = "rgba(255,255,255,0.14)"; c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  // a shape with cut corners (top right and bottom left)
+  D.cut = function (c, x, y, w, h, k = 9) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + w - k, y); c.lineTo(x + w, y + k); c.lineTo(x + w, y + h); c.lineTo(x + k, y + h); c.lineTo(x, y + h - k); c.closePath(); };
+  D.panel = function (c, x, y, w, h, a = 0.78, accent = true) {
+    const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, `rgba(22,29,36,${a})`); g.addColorStop(1, `rgba(9,12,16,${Math.min(1, a + 0.06)})`);
+    D.cut(c, x + 0.5, y + 0.5, w - 1, h - 1); c.fillStyle = g; c.fill(); c.strokeStyle = "rgba(190,210,225,0.20)"; c.lineWidth = 1; c.stroke();
+    if (accent) { c.fillStyle = "#ffb63d"; c.fillRect(x, y, 26, 2); }
   };
   D.button = function (c, b, focus) {
-    const on = !b.disabled;
-    c.fillStyle = b.active ? "rgba(255,211,106,0.32)" : focus && on ? "rgba(255,211,106,0.22)" : "rgba(20,26,32,0.82)";
-    c.fillRect(b.x, b.y, b.w, b.h);
-    c.strokeStyle = focus && on ? "#ffd36a" : b.active ? "#ffd36a" : "rgba(255,255,255,0.22)"; c.lineWidth = focus || b.active ? 2 : 1;
-    c.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
-    D.text(c, b.label, b.x + (b.align === "left" ? 10 : b.w / 2), b.y + b.h / 2 + 1, b.size || 16, on ? (b.color || "#fff") : "#7f8a94", b.align === "left" ? "left" : "center", 700);
+    const on = !b.disabled, hot = focus && on, g = c.createLinearGradient(0, b.y, 0, b.y + b.h);
+    if (b.active) { g.addColorStop(0, "rgba(255,182,61,0.46)"); g.addColorStop(1, "rgba(190,112,20,0.42)"); } else if (hot) { g.addColorStop(0, "rgba(74,90,104,0.92)"); g.addColorStop(1, "rgba(40,50,60,0.92)"); } else { g.addColorStop(0, "rgba(36,45,54,0.84)"); g.addColorStop(1, "rgba(16,21,26,0.88)"); }
+    D.cut(c, b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1, Math.min(8, b.h * 0.24)); c.fillStyle = g; c.fill();
+    c.strokeStyle = hot || b.active ? "#ffb63d" : "rgba(190,210,225,0.24)"; c.lineWidth = hot || b.active ? 1.6 : 1; c.stroke();
+    if (hot) { c.fillStyle = "#ffb63d"; c.fillRect(b.x, b.y + b.h * 0.25, 3, b.h * 0.5); }
+    D.text(c, b.label, b.x + (b.align === "left" ? 14 : b.w / 2), b.y + b.h / 2 + 1, b.size || 16, on ? (b.color || (hot ? "#fff" : "#e6ecf1")) : "#6f7a84", b.align === "left" ? "left" : "center", 700);
     if (b.cd) { c.fillStyle = "rgba(0,0,0,0.55)"; c.fillRect(b.x, b.y, b.w * b.cd, b.h); }
-    if (b.key) D.text(c, b.key, b.x + b.w - 5, b.y + 9, 11, "#ffd36a", "right", 700);
+    if (b.key) D.text(c, b.key, b.x + b.w - 5, b.y + 9, 11, "#ffb63d", "right", 700);
   };
   D.bar = function (c, x, y, w, h, f, col) {
     c.fillStyle = "rgba(0,0,0,0.6)"; c.fillRect(x - 1, y - 1, w + 2, h + 2);

@@ -1,3 +1,6 @@
+@font-face { font-family: "Rajdhani"; font-weight: 600; font-display: swap; src: url(assets/fonts/rajdhani-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Rajdhani"; font-weight: 700; font-display: swap; src: url(assets/fonts/rajdhani-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Black Ops One"; font-weight: 400; font-display: swap; src: url(assets/fonts/black-ops-one-latin-400-normal.woff2) format("woff2"); }
 /* Aviation Strike: the game draws everything into one canvas that fills the window */
 html, body {
   margin: 0;
