@@ -6,6 +6,7 @@
   const A = (XA.Audio = { ctx: null, muted: Store.get("muted", false), musicVol: Store.get("musicVol", 0.7), sfxVol: Store.get("sfxVol", 0.8), ready: false });
   const bufs = {}, last = {};
   let noise = null;
+  const VOICE = 1.5; // loudness of the story teller
 
   // name: [sample, pitch, volume, shortest pause between two of them]
   const MAP = {
@@ -20,7 +21,9 @@
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const c = (A.ctx = new AC());
     A.master = c.createGain(); const lim = c.createDynamicsCompressor(); lim.threshold.value = -8; lim.ratio.value = 8; lim.attack.value = 0.003; lim.release.value = 0.18; A.master.connect(lim); lim.connect(c.destination);
-    A.musicBus = c.createGain(); A.sfxBus = c.createGain(); A.musicBus.connect(A.master); A.sfxBus.connect(A.master); vols();
+    A.musicBus = c.createGain(); A.sfxBus = c.createGain(); A.back = c.createGain(); A.musicBus.connect(A.back); A.back.connect(A.master); A.sfxBus.connect(A.master); vols();
+    // the story teller: quiet and loud words come closer together, then everything is lifted
+    A.say = c.createDynamicsCompressor(); A.say.threshold.value = -26; A.say.knee.value = 12; A.say.ratio.value = 3.5; A.say.attack.value = 0.004; A.say.release.value = 0.16; const up = c.createGain(); up.gain.value = VOICE; A.say.connect(up); up.connect(A.sfxBus);
     const D = XA.SFXDATA; let n = 0; const all = Object.keys(D).length;
     for (const k in D) { const t = atob(D[k]), d = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) d[i] = t.charCodeAt(i); c.decodeAudioData(d.buffer, (b) => { bufs[k] = b; if (++n === all) A.ready = true; }, () => { n++; }); }
     const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), q = nb.getChannelData(0); for (let i = 0; i < q.length; i++) q[i] = Math.random() * 2 - 1; noise = nb;
@@ -40,11 +43,15 @@
     if (pan && A.ctx.createStereoPanner) { const p = A.ctx.createStereoPanner(); p.pan.value = Math.max(-0.8, Math.min(0.8, pan)); g.connect(p); p.connect(A.sfxBus); } else g.connect(A.sfxBus);
     s.start(); return s;
   };
-  // the story teller
+  // the story teller; the music steps back while he speaks
   let voice = null;
-  A.speak = (name) => { A.hush(); const b = A.ctx && bufs[name]; if (!b) return; const s = A.ctx.createBufferSource(), g = A.ctx.createGain(); s.buffer = b; g.gain.value = 1.25; s.connect(g); g.connect(A.sfxBus); s.start(); voice = { s, g, end: A.ctx.currentTime + b.duration }; };
+  const back = (v, t, k) => { const g = A.back.gain; g.cancelScheduledValues(t); g.setTargetAtTime(v, t, k); };
+  A.speak = (name) => {
+    A.hush(); const b = A.ctx && bufs[name]; if (!b) return; const s = A.ctx.createBufferSource(), g = A.ctx.createGain(), t = A.ctx.currentTime;
+    s.buffer = b; s.connect(g); g.connect(A.say); s.start(); voice = { s, g, end: t + b.duration }; back(0.5, t, 0.12); A.back.gain.setTargetAtTime(1, voice.end, 0.35);
+  };
   A.speaking = () => !!voice && A.ctx.currentTime < voice.end;
-  A.hush = () => { if (!voice) return; const t = A.ctx.currentTime, v = voice; voice = null; if (t < v.end) { v.g.gain.setValueAtTime(1.25, t); v.g.gain.linearRampToValueAtTime(0, t + 0.25); v.s.stop(t + 0.3); } };
+  A.hush = () => { if (!voice) return; const t = A.ctx.currentTime, v = voice; voice = null; if (t < v.end) { v.g.gain.setValueAtTime(1, t); v.g.gain.linearRampToValueAtTime(0, t + 0.25); v.s.stop(t + 0.3); back(1, t, 0.35); } };
 
   /* ---------- Music: whole tracks in memory, looped by the sound hardware without any gap ----------
      A file holds the start of the track, the loop and a little of the loop's beginning again, so the loop points
