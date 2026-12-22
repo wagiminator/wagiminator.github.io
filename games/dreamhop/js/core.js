@@ -181,9 +181,21 @@ window.XA = window.XA || {};
     snd("hurt"); if (!p.mode && !p.swim) { p.vy = -620 * p.g; p.vx = src && src.x > p.x ? -330 : 330; p.ground = false; }
     return true;
   };
+  // cheat: Lulu comes in again from above - over the last firm ground, in the cart over the next one, in flight inside the picture
+  function comeback(how) {
+    const p = s.p, firm = (c, r) => tile(c, r) === T.ROCK || !!SL[tile(c, r)], w = lv.w; let x = s.safe ? s.safe.x : lv.start[0], y = s.safe ? s.safe.y : lv.start[1]; p.g = 1;
+    if (p.mode === "fly" && s.auto) { x = s.auto.x + 200; const c0 = Math.floor(x / TS); let c = c0, r = 4; for (let q = 0; q < 12; q++) { c = c0 + (q >> 2); r = 3 + (q % 4) * 2; if (!C.solid(tile(c, r)) && !C.solid(tile(c, r - 1)) && !C.solid(tile(c + 1, r))) break; } p.x = c * TS + 32; p.y = r * TS + 40; }
+    else {
+      if (p.mode === "cart") { for (let c = Math.floor(p.x / TS) + 1; c < w - 4; c++) { let r = 0; while (r < lv.h && !firm(c, r)) r++; if (r === 0) { while (r < lv.h && firm(c, r)) r++; while (r < lv.h && !firm(c, r)) r++; } if (r < lv.h && firm(c + 1, r) && firm(c + 2, r) && !C.solid(tile(c, r - 1)) && !C.solid(tile(c + 1, r - 1)) && !C.solid(tile(c + 2, r - 1))) { x = (c + 1) * TS + 32; y = r * TS; break; } } }
+      else if (p.mode !== "fly") p.mode = "";
+      // as high as the ceiling allows
+      const c = Math.floor(x / TS); let r = Math.floor((y - 4) / TS), k = 0; while (k < 6 && r - 1 >= 0 && !C.solid(tile(c, r - 1))) { r--; k++; } p.x = x; p.y = k > 1 ? Math.max(r * TS + p.h + 6, y - k * TS) : y;
+    }
+    p.vx = 0; p.vy = 0; p.on = -1; p.ground = false; p.pound = 0; p.slide = false; p.swim = false; snd("burrow"); fx("warp", p.x, p.y);
+  }
   C.die = function (how) {
     const p = s.p; if (p.dead || s.phase !== "play") return;
-    if (C.cheat) { s.run.cheated = true; if (how === "fall") { p.vy = -1900 * p.g; p.y = clamp(p.y, 0, lv.h * TS - 4); snd("bounce"); } return; }
+    if (C.cheat) { s.run.cheated = true; if (how === "fall" || how === "crash" || how === "crush") comeback(how); return; }
     s.run.hearts = 0; p.dead = 0.001; p.vx = 0; p.vy = 0; p.how = how || ""; snd("die"); fx("die", p.x, p.y - 40); if (C.hook) C.hook.died();
   };
 
@@ -316,7 +328,7 @@ window.XA = window.XA || {};
   }
   function wind(dt) {
     const p = s.p;
-    for (const z of lv.zones) if (z.k === "wind" && p.x > z.x0 && p.x < z.x1 && p.y > z.y0 && p.y - p.h < z.y1) {
+    for (const z of lv.zones) if (z.k === "wind" && p.x > z.x0 && p.x < z.x1 && p.y > z.y0 && p.y - p.h < z.y1 && p.y < lv.h * TS + 6) {
       const on = !z.per || (s.t + (z.ph || 0)) % z.per < z.per * (z.duty || 0.5); if (!on) continue;
       if (z.fy) { p.vy += z.fy * dt; if (p.vy < (z.max || -520)) p.vy = z.max || -520; if (!p.swim) { p.ground = false; p.coy = 0; } }
       if (z.fx) { if (p.swim) p.vx += z.fx * dt; else moveX(p, z.fx * dt); }
@@ -331,6 +343,7 @@ window.XA = window.XA || {};
       if (id === T.SPIKE && y > r * TS + 26 && !p.slide) C.hurt(); else if (id === T.SPIKED && y < r * TS + 38) C.hurt();
       else if (id === T.LIQ && y > r * TS + 22) { if (s.shield > 0 && p.vy > 0) { p.vy = -1500; } else C.die("liquid"); return; }
     }
+    if (C.cheat && p.ground && p.on < 0 && (p.tid === T.ROCK || SL[p.tid])) s.safe = { x: p.x, y: p.y };
     if (s.rise && s.rise.on && p.y - 20 > s.rise.y) C.die("liquid");
     if (p.g > 0 ? p.y - p.h > lv.h * TS + 20 : p.y + p.h < -20) C.die("fall");
   }

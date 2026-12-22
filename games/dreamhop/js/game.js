@@ -5,7 +5,7 @@
   const { U, Gfx } = XA, A = XA.Audio, I = XA.Input, As = XA.Assets, C = XA.Core, L = XA.Levels, { TS, T, E } = C, TAU = Math.PI * 2, W = U.W, H = U.H;
   const G = (XA.G = { cheat: false, bot: null, run: null, lv: null, cam: { x: 0, y: 0, k: 0 }, t: 0, ready: false });
   const spr = Gfx.spr, fr = Gfx.fr, clamp = U.clamp;
-  let scene = null, ground = null, cape = [], eyes = [], bolts = 0, lastStep = 0, deadCb = null, tipA = 0, combo = 0;
+  let scene = null, ground = null, cape = null, eyes = [], bolts = 0, lastStep = 0, deadCb = null, tipA = 0, combo = 0;
 
   /* ---------- Starting a level ---------- */
   const HOP = 0.55; // seconds of the hop into bed at the end of a level
@@ -25,7 +25,7 @@
   G.start = function (n, at) {
     const same = G.lv && G.lv.n === n; C.cheat = G.cheat;
     G.lv = L.build(n); C.start(G.lv, G.run, at); if (at && at.got) C.s.got = at.got; G.run.level = n;
-    if (!same || !scene) scene = Gfx.Scene(G.lv); ground = Gfx.Ground(G.lv); Gfx.parts.length = 0; cape = []; eyes = []; G.t = 0; deadCb = null; G.over = false; G.done = false;
+    if (!same || !scene) scene = Gfx.Scene(G.lv); ground = Gfx.Ground(G.lv); Gfx.parts.length = 0; cape = null; eyes = []; G.t = 0; deadCb = null; G.over = false; G.done = false;
     const c = camGoal(); G.cam.x = c[0]; G.cam.y = c[1]; G.cam._x = undefined; G.al = 1; G.look = 0; G.deco = decorate(G.lv); G.near = [];
     G.song = G.lv.def.music; A.playSong(G.song);
   };
@@ -69,7 +69,7 @@
   }
   G.input = readInput;
   // The rules run in steps of 1/60 s, pictures come whenever the screen wants one: everything that moves is drawn between its last two places.
-  const movers = (s, f) => { f(s.p); f(G.cam); for (const e of s.ents) f(e); for (const q of Gfx.parts) f(q); for (const q of cape) f(q); if (s.boss) { f(s.boss); if (s.boss.f) for (const q of s.boss.f) f(q); } if (s.rise) f(s.rise); };
+  const movers = (s, f) => { f(s.p); f(G.cam); for (const e of s.ents) f(e); for (const q of Gfx.parts) f(q); if (s.boss) { f(s.boss); if (s.boss.f) for (const q of s.boss.f) f(q); } if (s.rise) f(s.rise); };
   const mark = (o) => { o._x = o.x || 0; o._y = o.y || 0; }, remember = (s) => movers(s, mark);
   function between(s, al) {
     const L0 = []; movers(s, (o) => { if (o._x === undefined) return; const x = o.x || 0, y = o.y || 0, dx = x - o._x, dy = y - o._y; if ((!dx && !dy) || Math.abs(dx) > 110 || Math.abs(dy) > 110) return; L0.push(o, o.x, o.y); if (o.x !== undefined) o.x = o._x + dx * al; o.y = o._y + dy * al; });
@@ -95,17 +95,18 @@
   };
 
   /* ---------- Lulu ---------- */
+  // the cape is a picture that turns around the collar: it streams behind her, hangs down when she stands and opens like a parachute
+  // place of the collar in every pose, measured from the anchor of the figure
+  const NECK = { l_idle: [3, -57], l_run: [3, -57], l_jump: [6, -60], l_fall: [2, -50], l_slide: [2, -38], l_cart: [3, -62], l_fly: [1, 2], l_swim: [12, 5], l_climb: [0, -3], l_cheer: [3, -62], l_sleep: [-5, -38] };
   function stepCape(dt) {
-    const p = C.s.p, n = 6, nx = p.x - p.face * 6, ny = p.y - 52 * p.g; if (!cape.length || Math.hypot(cape[0].x - nx, cape[0].y - ny) > 300) { cape = []; for (let i = 0; i < n; i++) cape.push({ x: nx - p.face * i * 9, y: ny + i * 5 }); }
-    cape[0].x = nx; cape[0].y = ny; const t = G.t;
-    for (let i = 1; i < n; i++) { const a = cape[i - 1], b = cape[i]; b.x += (-p.vx * 0.10 - p.face * 34) * dt * 3 + Math.sin(t * 9 - i) * 0.5; b.y += (p.glide ? -160 : 190) * p.g * dt - p.vy * 0.05 * dt * 6 + Math.cos(t * 11 - i * 1.3) * (0.5 + Math.abs(p.vx) * 0.002); const d = Math.hypot(b.x - a.x, b.y - a.y) || 1, l = 10.5; b.x = a.x + ((b.x - a.x) / d) * l; b.y = a.y + ((b.y - a.y) / d) * l; }
+    const p = C.s.p, still = p.ground && !p.mode && !p.slide && Math.abs(p.vx) < 30, v = p.mode === "loop" ? 900 : p.mode === "cart" ? 620 : p.mode === "fly" ? 420 : p.swim ? 200 : Math.abs(p.vx);
+    const goal = p.mode === "loop" || p.mode === "cart" ? 0.06 : clamp(Math.atan2(190 - p.vy * p.g * 0.75, v + 60), -1.15, 1.2); if (!cape) cape = { a: goal, t: 0, still: 0 };
+    cape.a += (goal - cape.a) * Math.min(1, dt * 11); cape.t += dt * (7 + Math.min(11, (v + Math.abs(p.vy) * 0.5) / 60)); cape.still = still ? cape.still + dt : 0;
   }
-  function drawCape(g, p) {
-    if (C.s.run.power < 1 || p.dead || !cape.length) return; g.save(); g.lineJoin = "round";
-    if (p.glide) { // spread out like a parachute
-      const x = p.x, y = p.y - 98, f = Math.sin(G.t * 14) * 3; g.beginPath(); g.moveTo(x - 58, y + 20 + f); g.quadraticCurveTo(x - 40, y - 34, x, y - 36); g.quadraticCurveTo(x + 40, y - 34, x + 58, y + 20 - f); g.quadraticCurveTo(x + 30, y + 4, x, y + 8); g.quadraticCurveTo(x - 30, y + 4, x - 58, y + 20 + f);
-    } else { const L1 = [], R1 = []; cape.forEach((c, i) => { const q = cape[Math.min(cape.length - 1, i + 1)], o = cape[Math.max(0, i - 1)], dx = q.x - o.x, dy = q.y - o.y, d = Math.hypot(dx, dy) || 1, w = 9 + i * 4.2; L1.push([c.x - (dy / d) * w, c.y + (dx / d) * w]); R1.push([c.x + (dy / d) * w, c.y - (dx / d) * w]); }); g.beginPath(); g.moveTo(...L1[0]); for (let i = 1; i < L1.length; i++) g.lineTo(...L1[i]); for (let i = R1.length - 1; i >= 0; i--) g.lineTo(...R1[i]); g.closePath(); }
-    g.strokeStyle = "#1a1040"; g.lineWidth = 7; g.stroke(); g.fillStyle = "#3a62d8"; g.fill(); g.clip(); g.fillStyle = "#ffd84a"; for (let i = 0; i < 9; i++) { const c = p.glide ? { x: p.x - 44 + i * 11, y: p.y - 112 + (i % 2) * 12 } : cape[1 + (i % 5)] || p; g.beginPath(); g.arc(c.x + (p.glide ? 0 : ((i * 7) % 17) - 8), c.y + (p.glide ? 0 : ((i * 5) % 15) - 7), 2.6, 0, TAU); g.fill(); } g.restore();
+  // called inside the frame of the figure: right is where she looks
+  function drawCape(g, n) {
+    const q = NECK[n.replace(/\d+$/, "")]; if (!q || !cape) return;
+    if (n.startsWith("l_climb")) spr(g, fr("capeB", G.t * 6, 1), q[0], q[1]); else if (cape.still > 0.08) spr(g, fr("capeH", G.t, 7), q[0], q[1]); else spr(g, fr("capeF", cape.t, 1), q[0], q[1], { rot: -cape.a });
   }
   function anim(p, s) {
     const t = G.t; if (p.dead) return [fr("l_ouch", t, 14), "c"]; if (s.phase === "clear") return [fr("l_cheer", t, 12), "b"];
@@ -129,8 +130,9 @@
     if (p.mode === "warp") { k = p.mt < 0.45 ? 1 - p.mt / 0.45 : (p.mt - 0.45) / 0.45; rot = (1 - k) * 8; k = Math.max(0.01, Math.min(1, k)); y = p.y - 40 * (1 - k); }
     if (p.dead) rot = p.dead > 0.45 ? (p.dead - 0.45) * 5 : 0; if (!p.ground && !p.mode && !p.swim && !p.dead) { const q = clamp(Math.abs(p.vy) / 5200, 0, 0.16); sx *= 1 - q * 0.6; sy *= 1 + q; } if (p.ground && p.land && G.t) p.sq = 0;
     if (s.shield > 0) { const a = s.shield < 2 ? 0.4 + 0.6 * Math.abs(Math.sin(G.t * 12)) : 1; Gfx.glow(g, p.x, p.y - 42 * p.g, 86, "rgba(150,220,255,1)", 0.35 * a); }
-    if (p.mode !== "cart" && p.mode !== "loop" && p.mode !== "warp" && p.mode !== "fly" && p.mode !== "shot") drawCape(g, p);
-    spr(g, n, p.x, y, { sx, sy, rot, s: k });
+    const caped = s.run.power >= 1 && !p.dead, back = n.startsWith("l_climb");
+    if (caped && p.glide) spr(g, fr("capeG", G.t, 12), p.x + Math.sin(G.t * 5) * 1.5, p.y - 84 * p.g, { sy: p.g });
+    g.save(); g.translate(p.x, y); g.rotate(rot); g.scale(sx * k, sy * k); if (caped && !p.glide && !back) drawCape(g, n); spr(g, n, 0, 0); if (caped && back) drawCape(g, n); g.restore();
     if (s.run.power >= 2 && p.mode !== "fly" && !p.dead) { const q = p.shoot > 0 ? 1 : 0; if (q) spr(g, "i_wand", p.x + p.face * 40, p.y - 46 * p.g, { s: 0.75, rot: p.face * (0.5 + p.shoot * 3), sx: p.face }); }
     if (s.shield > 0) { const a = s.shield < 2 ? 0.4 + 0.6 * Math.abs(Math.sin(G.t * 12)) : 1; g.save(); g.globalAlpha = a; g.strokeStyle = "#e8fbff"; g.lineWidth = 3; g.fillStyle = "rgba(190,240,255,0.16)"; g.beginPath(); g.ellipse(p.x, p.y - 42 * p.g, 64 + Math.sin(G.t * 5) * 3, 64 - Math.sin(G.t * 5) * 3, 0, 0, TAU); g.fill(); g.stroke(); g.fillStyle = "rgba(255,255,255,0.8)"; g.beginPath(); g.ellipse(p.x - 26, p.y - 70, 11, 6, -0.7, 0, TAU); g.fill(); g.restore(); }
     if (p.idle > 7 && p.ground && !p.mode) Gfx.text(g, "z Z z".slice(0, 1 + (Math.floor(G.t * 2) % 5)), p.x + 44, p.y - 96 + Math.sin(G.t * 2) * 5, 24, "#ffffff");
@@ -160,9 +162,9 @@
         case T.ONE: if (C.tile(c - 1, r) !== T.ONE) { let n = 1; while (C.tile(c + n, r) === T.ONE) n++; ground.ledge(g, c * TS, r * TS, n); } break;
         case T.CLOUD: spr(g, "q_puff", x + Math.sin(t + c) * 2, r * TS + 26, { s: 1.75, rot: Math.sin(c * 3) * 0.2 }); if ((c * 5 + r) % 3 === 0) spr(g, "q_star", x, r * TS + 18, { s: 0.5 + 0.1 * Math.sin(t * 4 + c) }); break;
         case T.SPIKE: spr(g, "spike", x, (r + 1) * TS + 6, { sx: c % 2 ? 1 : -1, s: 1.08 }); break;
-        case T.SPIKED: spr(g, "spike", x, r * TS - 6, { sx: c % 2 ? 1 : -1, sy: -1, s: 1.08 }); break;
+        case T.SPIKED: spr(g, "spike", x, r * TS - 9, { sx: c % 2 ? 1 : -1, sy: -1, s: 1.08 }); break;
         case T.CONVR: case T.CONVL: { const y0 = r * TS, d = id === T.CONVR ? 1 : -1, o = ((t * 210 * d) % 32 + 32) % 32; g.fillStyle = "#2a1a30"; g.fillRect(c * TS, y0 - 3, TS + 1, 26); g.save(); g.beginPath(); g.rect(c * TS, y0, TS + 1, 20); g.clip(); g.fillStyle = "#4a3a58"; g.fillRect(c * TS, y0, TS + 1, 20); g.strokeStyle = "#ffcf4a"; g.lineWidth = 5; for (let k = -1; k < 3; k++) { const X = c * TS + k * 32 + o; g.beginPath(); g.moveTo(X, y0 + 3); g.lineTo(X + 8 * d, y0 + 10); g.lineTo(X, y0 + 17); g.stroke(); } g.restore(); break; }
-        case T.VINE: { const y0 = r * TS, a = Math.sin(t * 1.5 + r * 0.8) * 5, a2 = Math.sin(t * 1.5 + (r + 1) * 0.8) * 5; g.lineCap = "round"; for (const [wd, col] of [[20, "#17401c"], [13, "#4cae3a"], [4, "#a6ea6a"]]) { g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); g.moveTo(x + a - (wd < 5 ? 3 : 0), y0 - 2); g.bezierCurveTo(x + a + 14, y0 + 20, x + a2 - 14, y0 + 44, x + a2 - (wd < 5 ? 3 : 0), y0 + TS + 2); g.stroke(); } const d = r % 2 ? 1 : -1; g.fillStyle = "#6cd04a"; g.strokeStyle = "#17401c"; g.lineWidth = 3.5; g.beginPath(); g.moveTo(x, y0 + 30); g.quadraticCurveTo(x + d * 16, y0 + 4, x + d * 40, y0 + 14); g.quadraticCurveTo(x + d * 26, y0 + 36, x, y0 + 32); g.fill(); g.stroke(); break; }
+        case T.VINE: { const y0 = r * TS, a = Math.sin(t * 1.5 + r * 0.8) * 5, a2 = Math.sin(t * 1.5 + (r + 1) * 0.8) * 5; g.save(); g.transform(1, 0, (a2 - a) / TS, 1, x + a, y0); spr(g, "vine" + (r & 1), 0, 0, { sy: 1.012 }); g.restore(); break; }
       }
     }
   }
@@ -193,7 +195,7 @@
       case "sheep": { spr(g, fr("sheep", G.t + (e.ph || 0), 14), x, y + 84, { s: 1.05 }); break; }
       case "sail": base("p_meadow"); break;
       case "cog": { spr(g, "gear", x, y + 26, { rot: G.t * 1.2, s: 0.5 }); base("p_brass"); break; }
-      case "pend": { g.strokeStyle = "#3a2010"; g.lineWidth = 13; g.beginPath(); g.moveTo(e.cx, e.cy); g.lineTo(x, y); g.stroke(); g.strokeStyle = "#d8a040"; g.lineWidth = 6; g.stroke(); spr(g, "gear", e.cx, e.cy, { s: 0.45, rot: e.ang || 0 }); base("p_brass"); break; }
+      case "pend": { rod(g, x, y + 8, e.cx, e.cy, 20); spr(g, "gear", e.cx, e.cy, { s: 0.45, rot: e.ang || 0 }); base("p_brass"); break; }
       case "choc": { const y0 = e.y0 + 60; if (e.y0 - y > 4) { const l = g.createLinearGradient(x - 40, 0, x + 40, 0); l.addColorStop(0, "#5a2c0e"); l.addColorStop(0.4, "#a4622c"); l.addColorStop(1, "#4a2208"); g.fillStyle = l; g.beginPath(); g.moveTo(x - 34, y + 30); for (let q = 0; q <= 1; q += 0.1) g.lineTo(x - 34 - q * 14 + Math.sin(q * 14 + G.t * 14) * 5, y + 30 + (y0 - y) * q); for (let q = 1; q >= 0; q -= 0.1) g.lineTo(x + 34 + q * 14 + Math.sin(q * 14 - G.t * 14) * 5, y + 30 + (y0 - y) * q); g.fill(); } else if (Math.sin(G.t * 9) > 0.3) Gfx.fx("spark", x, y); spr(g, "p_choc", x, y, { s: 0.98 }); break; }
       case "train": { spr(g, "p_wagon", x - 105, y, { s: 1.1 }); spr(g, "p_wagon", x + 65, y, { s: 1.1 }); spr(g, "loco", x + 240, y + 62, {}); g.strokeStyle = "#3a1a20"; g.lineWidth = 7; g.beginPath(); g.moveTo(e.x0 - 220, e.y0 + 70); g.lineTo(e.x1 + 340, e.y1 + 70); g.stroke(); g.strokeStyle = "#c8a070"; g.lineWidth = 3; g.stroke(); if (e.st === 1 && Math.random() < 0.3) Gfx.parts.push({ k: "puff", x: x + 306, y: y - 74, vx: -80, vy: -90, g: 0, t: 0, l: 1, s: 0.8, r: 0, vr: 1 }); break; }
       case "rock": base("p_crystal"); break; case "cloud": base("p_cloud"); break;
@@ -251,17 +253,19 @@
       case "cstar": Gfx.glow(g, x, y - 32, 70, "rgba(160,200,255,1)", e.on ? 0.3 : 0.7); spr(g, fr("star", e.on ? 0 : t, 9), x, y - 32 + Math.sin(t * 2) * 5, { s: e.on ? 0.8 : 1.15, a: e.on ? 0.6 : 1 }); if (!e.on) for (let i = 1; i <= Math.min(5, e.seg.length); i++) { const q = e.seg[Math.min(e.seg.length - 1, i * 3)]; g.globalAlpha = 0.25 + 0.25 * Math.sin(t * 4 - i); g.fillStyle = "#ffffff"; g.beginPath(); g.arc(q[0] * TS + 32, q[1] * TS + 20, 4, 0, TAU); g.fill(); } g.globalAlpha = 1; break;
       case "mill": break;
       case "deco": { const f = s.wob && e.sk === "crystal" ? 1 + 0.06 * Math.sin(t * 5) : 1; if (e.sk === "crystal" && s.light > 0) Gfx.glow(g, x, y - 200, 420, "rgba(190,120,255,1)", 0.5); spr(g, "d_" + e.sk, x, y + 10, { s: (e.sc || 1) * f * 0.8 }); break; }
-      case "stal": spr(g, "icicle", x + (e.st > 0 && e.st < 0.4 ? Math.sin(t * 80) * 4 : 0), y - 92, { s: 1.5 }); break;
-      case "stamp": { const h = e.y - 130; g.fillStyle = "#3a2010"; g.fillRect(x - 17, e.y0 - 700, 34, h - e.y0 + 702); g.fillStyle = "#c88a3c"; g.fillRect(x - 11, e.y0 - 700, 22, h - e.y0 + 702); g.fillStyle = "#ffd98a"; g.fillRect(x - 8, e.y0 - 700, 5, h - e.y0 + 702); g.lineWidth = 6; g.strokeStyle = "#2a1330"; const l = g.createLinearGradient(x - 66, 0, x + 66, 0); l.addColorStop(0, "#ff7a9a"); l.addColorStop(0.5, "#e83a6a"); l.addColorStop(1, "#a01a4a"); g.fillStyle = l; g.beginPath(); g.roundRect(x - 64, e.y - 126, 128, 122, 18); g.fill(); g.stroke(); g.fillStyle = "#ffe45a"; g.beginPath(); g.roundRect(x - 70, e.y - 30, 140, 28, 8); g.fill(); g.stroke(); g.fillStyle = "#2a1330"; const q = e.kk > 0 && e.kk < 1 ? 3 : 0; g.beginPath(); g.ellipse(x - 22, e.y - 78, 7, 11 - q, 0, 0, TAU); g.ellipse(x + 22, e.y - 78, 7, 11 - q, 0, 0, TAU); g.fill(); g.lineWidth = 7; g.beginPath(); g.moveTo(x - 40, e.y - 104); g.lineTo(x - 12, e.y - 94); g.moveTo(x + 40, e.y - 104); g.lineTo(x + 12, e.y - 94); g.stroke(); break; }
-      case "bertha": { const k = e.H / 300, n = e.st === 2 ? fr("bertha", t, 10) : "bertha0", h = Gfx.size("bertha0")[1]; spr(g, n, x + 30, y + 14 + (e.st === 0 || e.st === 3 ? 40 * (300 - e.H) / 130 + 0 : 0), { s: 1, sy: 0.72 + 0.28 * (e.H - 170) / 130 }); if (e.st === 0) { Gfx.text(g, "Z", x + 190 + Math.sin(t) * 8, y - 230 - ((t * 30) % 70), 40, "#ffffff", "center", 1 - ((t * 30) % 70) / 70); } break; }
+      case "stal": spr(g, "icicle", x + (e.st > 0 && e.st < 0.4 ? Math.sin(t * 80) * 4 : 0), y - 94, { s: 1.5 }); break;
+      case "stamp": rod(g, x, e.y - 150, x, e.y0 - 760, 30); spr(g, e.hits ? "stamp1" : "stamp0", x, e.y + 3); break;
+      case "bertha": { const k = e.H / 300, n = e.st === 2 ? fr("bertha", t, 10) : "bertha0", h = Gfx.size("bertha0")[1]; spr(g, n, x + 30, y + 14 + (e.st === 0 || e.st === 3 ? 40 * (300 - e.H) / 130 + 0 : 0), { s: 0.91, sy: 0.72 + 0.28 * (e.H - 170) / 130 }); if (e.st === 0) { Gfx.text(g, "Z", x + 190 + Math.sin(t) * 8, y - 230 - ((t * 30) % 70), 40, "#ffffff", "center", 1 - ((t * 30) % 70) / 70); } break; }
       case "gob": { if (!e.on) break; g.save(); g.fillStyle = "rgba(20,0,20,0.25)"; g.beginPath(); g.ellipse(x, y, 150, 16, 0, 0, TAU); g.fill(); g.restore(); spr(g, fr("gob", t, 11), x, y - e.R, { rot: e.a, s: 0.98 }); break; }
       case "zap": { if (e.t < 0.7) { g.globalAlpha = 0.25 + 0.3 * Math.abs(Math.sin(t * 30)); g.fillStyle = "#fff6a0"; g.fillRect(x - 6, y - 900, 12, 900); g.globalAlpha = 1; Gfx.text(g, "!", x, y - 60, 44, "#fff06a"); } else if (e.t < 0.92) { Gfx.glow(g, x, y - 300, 380, "rgba(210,170,255,1)", 0.8); g.strokeStyle = "#ffffff"; g.lineWidth = 14; g.lineJoin = "bevel"; g.beginPath(); g.moveTo(x, y - 900); for (let q = 1; q <= 9; q++) g.lineTo(x + (q < 9 ? Math.sin(q * 77 + t * 60) * 34 : 0), y - 900 + q * 100); g.stroke(); g.strokeStyle = "#c08aff"; g.lineWidth = 5; g.stroke(); } break; }
     }
   }
+  // a brass rod between two points
+  function rod(g, x0, y0, x1, y1, w) {
+    const [rw, rh] = Gfx.size("rod"), k = w / rw, L = Math.hypot(x1 - x0, y1 - y0); g.save(); g.translate(x0, y0); g.rotate(Math.atan2(x1 - x0, y0 - y1)); g.beginPath(); g.rect(-w, -L, w * 2, L); g.clip(); for (let q = 0; q < L; q += rh * k - 1) spr(g, "rod", 0, -q, { s: k }); g.restore();
+  }
   function loopTrack(g, e) {
-    const R = e.R + 24, x = e.x + 20, y = e.y - e.R; g.lineCap = "round";
-    for (const [w, c] of [[46, "#5a1c24"], [36, "#ffb4d6"], [20, "#ff7ab8"]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, y, R, 0, TAU); g.stroke(); }
-    g.save(); g.setLineDash([26, 30]); g.strokeStyle = "#ffffff"; g.lineWidth = 8; g.beginPath(); g.arc(x, y, R, 0, TAU); g.stroke(); g.restore();
+    spr(g, "ring", e.x + 20, e.y - e.R, { s: (e.R + 1) / (0.75 * 201) });
   }
 
   /* ---------- Bosses ---------- */

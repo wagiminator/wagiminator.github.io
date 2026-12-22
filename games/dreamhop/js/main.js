@@ -11,7 +11,7 @@
   const ctx = canvas.getContext("2d");
   const view = { scale: 1, ox: 0, oy: 0, dpr: 1 };
 
-  const Main = (XA.Main = { state: "boot", alpha: 1, view, scanlines: Store.get("scanlines", true) });
+  const Main = (XA.Main = { state: "boot", alpha: 1, view, scanlines: Store.get("scanlines", false) });
   let cur = States.boot;
 
   function setState(name, arg) {

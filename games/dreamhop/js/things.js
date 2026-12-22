@@ -141,7 +141,7 @@
   // comes down hard, goes up slowly
   E.stamp = {
     w: 120, h: 130, always: true, init(e) { e.A = e.A || 260; e.per = e.per || 2.6; e.pw = 0; },
-    step(e, dt, p) { const s = S(), f = (((s.t + (e.ph || 0)) / e.per) % 1 + 1) % 1, k = f < 0.4 ? 0 : f < 0.47 ? (f - 0.4) / 0.07 : f < 0.62 ? 1 : 1 - (f - 0.62) / 0.38, was = e.kk || 0; e.kk = k; e.y = e.y0 + e.A * k; if (k === 1 && was < 1 && Math.abs(p.x - e.x) < 800) { C.snd("thud"); s.shake = Math.max(s.shake, 0.15); C.fx("dust", e.x, e.y, 5); } if (C.hit(e, -8)) C.hurt(e); },
+    step(e, dt, p) { const s = S(), f = (((s.t + (e.ph || 0)) / e.per) % 1 + 1) % 1, k = f < 0.4 ? 0 : f < 0.47 ? (f - 0.4) / 0.07 : f < 0.62 ? 1 : 1 - (f - 0.62) / 0.38, was = e.kk || 0; e.kk = k; e.hits = f > 0.42 && f < 0.66; e.y = e.y0 + e.A * k; if (k === 1 && was < 1 && Math.abs(p.x - e.x) < 800) { C.snd("thud"); s.shake = Math.max(s.shake, 0.15); C.fx("dust", e.x, e.y, 5); } if (C.hit(e, -8)) C.hurt(e); },
   };
   // shots of enemies
   E.es = { w: 26, h: 26, always: true, step(e, dt, p) { e.vy += (e.g === undefined ? 1500 : e.g) * dt; e.x += e.vx * dt; e.y += e.vy * dt; if (C.hit(e, -4) && !p.dead) { C.hurt(e); e.gone = 1; } if (e.t > (e.life || 4) || (e.t > 0.1 && !e.thru && C.solidAt(e.x, e.y - 12))) { e.gone = 1; C.fx("puff", e.x, e.y - 12, e.sk); } } };
