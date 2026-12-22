@@ -8,34 +8,38 @@
   let scene = null, ground = null, cape = [], eyes = [], bolts = 0, lastStep = 0, deadCb = null, tipA = 0, combo = 0;
 
   /* ---------- Starting a level ---------- */
+  const HOP = 0.55; // seconds of the hop into bed at the end of a level
   const KIND = { bug: "bug0", clocky: "clocky0", toybox: "toybox" };
   G.newGame = (level = 0) => { G.run = C.newRun(); G.run.level = level; G.run.cheated = !!G.cheat; };
+  function pagesOf(lv) { const pages = new Set(As.GROUPS[lv.def.world + 1]); for (const e of lv.ents) for (const k of [e.k + "0", e.sk + "0", "d_" + e.sk]) if (As.FR[k]) pages.add(As.FR[k][0]); if (lv.def.fly) pages.add(As.FR.blimp0[0]); return pages; }
   // loads the pictures a level needs
   G.need = function (n) {
-    const lv = L.build(n), pages = new Set(), jobs = [As.group(lv.def.world + 1), As.load("sky" + lv.def.sky), As.load("tex" + (lv.def.world + 1)), As.load("cap" + (lv.def.world + 1))];
-    for (const e of lv.ents) for (const k of [e.k + "0", e.sk + "0", "d_" + e.sk]) if (As.FR[k]) pages.add(As.FR[k][0]);
-    if (lv.def.fly) pages.add(As.FR.blimp0[0]);
-    for (const p of pages) jobs.push(As.load("atlas" + p).then((im) => { As.pages[p] = im; }));
+    const lv = L.build(n), jobs = [As.load("sky" + lv.def.sky), As.load("tex" + (lv.def.world + 1)), As.load("cap" + (lv.def.world + 1))];
+    for (const p of pagesOf(lv)) jobs.push(As.load("atlas" + p).then((im) => { As.pages[p] = im; }));
     return Promise.all(jobs);
   };
+  // further tunes that a level can switch to
+  G.songs = (n) => { const lv = L.build(n); return lv.ents.some((e) => e.k === "arena") ? [lv.def.world === 4 ? "final" : "boss"] : lv.rooms.some((r) => r.side) ? ["bonus"] : []; };
+  // sets the pictures of other worlds free
+  G.tidy = function (n) { const lv = L.build(n), keep = new Set(["sky" + lv.def.sky]); for (const p of pagesOf(lv)) keep.add("atlas" + p); As.keep(keep); };
   G.start = function (n, at) {
     const same = G.lv && G.lv.n === n; C.cheat = G.cheat;
     G.lv = L.build(n); C.start(G.lv, G.run, at); if (at && at.got) C.s.got = at.got; G.run.level = n;
     if (!same || !scene) scene = Gfx.Scene(G.lv); ground = Gfx.Ground(G.lv); Gfx.parts.length = 0; cape = []; eyes = []; G.t = 0; deadCb = null; G.over = false; G.done = false;
-    const c = camGoal(); G.cam.x = c[0]; G.cam.y = c[1]; G.look = 0; G.deco = decorate(G.lv); G.near = [];
-    G.song = G.lv.def.music; A.playSong(G.song); if (G.lv.ents.some((e) => e.k === "arena")) A.prepare(G.lv.def.world === 4 ? "final" : "boss"); else if (G.lv.rooms.length > 1) A.prepare("bonus");
+    const c = camGoal(); G.cam.x = c[0]; G.cam.y = c[1]; G.cam._x = undefined; G.al = 1; G.look = 0; G.deco = decorate(G.lv); G.near = [];
+    G.song = G.lv.def.music; A.playSong(G.song);
   };
   C.hook = {
     fx(n, x, y, a) { Gfx.fx(n, x, y, a); if (n === "star" && a < 3) { A.sfx("yippee"); } if (n === "flip" || n === "flipg") G.pulse = 0.25; },
     snd(n) { A.sfx(n, 1, 0); if (n === "bossin") { A.playSong(G.lv.def.world === 4 ? "final" : "boss"); } },
     tile(c, r) { ground && ground.dirty(c, r); },
     died() { A.stopMusic(0.2); A.sfx("uhoh"); G.over = true; },
-    cleared() { A.stopMusic(0.5); A.sfx("cheer"); A.sfx("star"); G.done = true; },
+    cleared() { const b = C.s.ents.find((e) => e.in); if (b) for (const e of C.s.ents) if ((E[e.k].foe || e.k === "es") && Math.abs(e.x - b.x) < 1000 && Math.abs(e.y - b.y) < 800) { e.gone = 1; Gfx.fx("dust", e.x, e.y - 20, 7); } /* nobody disturbs her sleep */ A.stopMusic(0.5); A.sfx("cheer"); A.sfx("star"); G.done = true; },
     bossdead() { A.stopMusic(0.8); }, storm() { A.sfx("wheee"); },
   };
   // plants on the ground, always at the same places
   function decorate(lv) {
-    const D = [], names = Gfx.SMALL[lv.def.world], busy = new Set(); for (const e of lv.ents) if (e.k !== "gem" && e.k !== "trig") for (let d = -1; d <= 1; d++) busy.add(Math.floor(e.x / TS) + d + "," + Math.round(e.y / TS));
+    const D = [], names = Gfx.SMALL[lv.def.world], busy = new Set(); for (const e of lv.ents) if (e.k !== "gem" && e.k !== "trig") for (let d = e.k === "bed" ? -2 : -1; d <= (e.k === "bed" ? 2 : 1); d++) busy.add(Math.floor(e.x / TS) + d + "," + Math.round(e.y / TS));
     for (let c = 1; c < lv.w - 1; c++) for (let r = 1; r < lv.h; r++) { const t = lv.map[r * lv.w + c], u = lv.map[(r - 1) * lv.w + c]; if (t !== T.ROCK || (u !== T.AIR && u !== T.WATER)) continue; const h = U.hash(c * 31 + r, lv.n + 5); if (h > 0.3 || busy.has(c + "," + r)) continue; const f = lv.map[r * lv.w + c - 1] === T.ROCK && lv.map[r * lv.w + c + 1] === T.ROCK; if (!f) continue; const nm = names[Math.floor(U.hash(c * 7 + r, lv.n) * names.length)]; D.push([nm, c * TS + 32 + (h - 0.15) * 90, r * TS + 7, 0.8 + U.hash(c, 9) * 0.35, U.hash(c, 11) < 0.5 ? -1 : 1, u === T.WATER]); }
     return D;
   }
@@ -45,6 +49,7 @@
   function camGoal() {
     const s = C.s, p = s.p, R = room(); let x = p.x - W / 2 + (G.look || 0), y = G.cam.gy === undefined ? p.y - 440 : G.cam.gy;
     y = clamp(y, p.y - 530, p.y - 250); if (p.ground || p.swim || p.mode) y += (p.y - 430 - y) * (p.swim || p.mode ? 0.06 : 0.07); G.cam.gy = y;
+    if (s.phase === "clear") { const b = s.ents.find((e) => e.in); if (b) return [clamp(b.x - W / 2, R.x0 * TS, Math.max(R.x0 * TS, R.x1 * TS - W)), b.y - 622]; } // room for the result above the bed
     if (s.auto) x = s.auto.x; let x0 = R.x0 * TS, x1 = R.x1 * TS - W, y0 = (R.y0 || 0) * TS, y1 = R.y1 * TS - H - 14;
     if (s.arena) { x0 = s.arena.x0; x1 = s.arena.x1 - W; if (s.boss) { y = s.boss.fy - H + 140; y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
     return [x1 < x0 ? (x0 + x1) / 2 : clamp(x, x0, x1), clamp(y, y0, Math.max(y0, y1))];
@@ -63,10 +68,18 @@
     return inp;
   }
   G.input = readInput;
+  // The rules run in steps of 1/60 s, pictures come whenever the screen wants one: everything that moves is drawn between its last two places.
+  const movers = (s, f) => { f(s.p); f(G.cam); for (const e of s.ents) f(e); for (const q of Gfx.parts) f(q); for (const q of cape) f(q); if (s.boss) { f(s.boss); if (s.boss.f) for (const q of s.boss.f) f(q); } if (s.rise) f(s.rise); };
+  const mark = (o) => { o._x = o.x || 0; o._y = o.y || 0; }, remember = (s) => movers(s, mark);
+  function between(s, al) {
+    const L0 = []; movers(s, (o) => { if (o._x === undefined) return; const x = o.x || 0, y = o.y || 0, dx = x - o._x, dy = y - o._y; if ((!dx && !dy) || Math.abs(dx) > 110 || Math.abs(dy) > 110) return; L0.push(o, o.x, o.y); if (o.x !== undefined) o.x = o._x + dx * al; o.y = o._y + dy * al; });
+    const back = (1 - al) / 60, t = G.t, st = s.t; G.t -= back; s.t -= back; return () => { for (let i = 0; i < L0.length; i += 3) { L0[i].x = L0[i + 1]; L0[i].y = L0[i + 2]; } G.t = t; s.t = st; };
+  }
   G.update = function (dt, first) {
-    const s = C.s, it = G.bot ? G.bot(s) : inp; C.inp = it;
+    const s = C.s, it = G.bot ? G.bot(s) : inp; C.inp = it; remember(s);
     const was = s.p.mode; C.step(it, dt); G.t += dt; Gfx.updateParts(dt); const p = C.s.p;
     if (!was && p.mode === "cart") A.sfx("here"); if (was !== "loop" && p.mode === "loop") A.sfx("wheee"); if (s.phase === "clear" && s.phaseT < dt * 1.5) A.sfx("yippee");
+    if (s.phase === "clear" && s.phaseT >= HOP && s.phaseT - dt < HOP) { const b = s.ents.find((e) => e.in); if (b) { A.sfx("land", 1.6); A.sfx("spring", 0.35); for (let i = 0; i < 14; i++) Gfx.parts.push({ k: i % 2 ? "star" : "puff", x: b.x - 90 + i * 14, y: b.y - 66, vx: (i - 6.5) * 34, vy: -90 - (i * 37) % 130, g: 260, t: 0, l: 0.75, r: i, vr: 3, s: i % 2 ? 0.5 : 0.8 }); } }
     if (p.mode === "cart" && p.ground) { G.ct = (G.ct || 0) - dt; if (G.ct <= 0) { G.ct = 2.6; A.sfx("cart", 0.5); } if (Math.random() < 0.3) Gfx.parts.push({ k: "spark", x: p.x - 24, y: p.y - 4, vx: -260 - Math.random() * 200, vy: -Math.random() * 200, g: 900, t: 0, l: 0.25, r: 0, vr: 0, s: 1, c: "#ffd070" }); }
     if (p.slide && p.ground && Math.random() < 0.4) Gfx.fx("dust", p.x - p.face * 20, p.y, 1);
     if (s.storm || G.lv.def.storm) { if (Math.random() < dt * 0.09) { bolts = 0.5; A.sfx("thunder", 0.35); } } bolts = Math.max(0, bolts - dt);
@@ -88,7 +101,7 @@
     for (let i = 1; i < n; i++) { const a = cape[i - 1], b = cape[i]; b.x += (-p.vx * 0.10 - p.face * 34) * dt * 3 + Math.sin(t * 9 - i) * 0.5; b.y += (p.glide ? -160 : 190) * p.g * dt - p.vy * 0.05 * dt * 6 + Math.cos(t * 11 - i * 1.3) * (0.5 + Math.abs(p.vx) * 0.002); const d = Math.hypot(b.x - a.x, b.y - a.y) || 1, l = 10.5; b.x = a.x + ((b.x - a.x) / d) * l; b.y = a.y + ((b.y - a.y) / d) * l; }
   }
   function drawCape(g, p) {
-    if (C.s.run.power < 1 || p.dead) return; g.save(); g.lineJoin = "round";
+    if (C.s.run.power < 1 || p.dead || !cape.length) return; g.save(); g.lineJoin = "round";
     if (p.glide) { // spread out like a parachute
       const x = p.x, y = p.y - 98, f = Math.sin(G.t * 14) * 3; g.beginPath(); g.moveTo(x - 58, y + 20 + f); g.quadraticCurveTo(x - 40, y - 34, x, y - 36); g.quadraticCurveTo(x + 40, y - 34, x + 58, y + 20 - f); g.quadraticCurveTo(x + 30, y + 4, x, y + 8); g.quadraticCurveTo(x - 30, y + 4, x - 58, y + 20 + f);
     } else { const L1 = [], R1 = []; cape.forEach((c, i) => { const q = cape[Math.min(cape.length - 1, i + 1)], o = cape[Math.max(0, i - 1)], dx = q.x - o.x, dy = q.y - o.y, d = Math.hypot(dx, dy) || 1, w = 9 + i * 4.2; L1.push([c.x - (dy / d) * w, c.y + (dx / d) * w]); R1.push([c.x + (dy / d) * w, c.y - (dx / d) * w]); }); g.beginPath(); g.moveTo(...L1[0]); for (let i = 1; i < L1.length; i++) g.lineTo(...L1[i]); for (let i = R1.length - 1; i >= 0; i--) g.lineTo(...R1[i]); g.closePath(); }
@@ -101,8 +114,14 @@
     if (p.inv > 1.45 && s.hits) return [fr("l_ouch", t, 14), "c"]; if (!p.ground) return p.vy * p.g < 40 ? [fr("l_jump", t, 10), "b"] : [fr("l_fall", t, 12), "b"];
     if (Math.abs(p.vx) > 25) return [fr("l_run", p.run * 12, 1), "b"]; return p.idle > 7 ? [fr("l_sleep", t, 7), "b"] : [fr("l_idle", t, 10), "b"];
   }
+  // the hop into bed: a high somersault that ends on the mattress
+  function hop(g, b, t, p) {
+    if (t >= HOP) return; const k = t / HOP, x0 = b.fx === undefined ? b.x : b.fx, y0 = b.fy === undefined ? b.y : b.fy, x = x0 + (b.x - 20 - x0) * k, y = y0 - 44 + (b.y - 74 - y0 + 44) * k - Math.sin(k * Math.PI) * 120, d = p.face || 1;
+    spr(g, fr("l_ball", G.t, 16), x, y, { rot: k * TAU * d, sx: d });
+  }
   function drawLulu(g, s) {
-    const p = s.p; if (p.mode === "cannon" || (s.phase === "clear" && s.phaseT > 0.9)) return;
+    const p = s.p; if (p.mode === "cannon") return;
+    if (s.phase === "clear") { const b = s.ents.find((e) => e.in); if (b) { hop(g, b, s.phaseT, p); return; } if (s.phaseT > 0.9 && !(s.boss && s.boss.sad)) return; }
     if (p.inv > 0 && !p.dead && s.phase === "play" && Math.floor(p.inv * 14) % 2 && s.hits && p.inv < 1.5) return;
     const [n, m] = anim(p, s); let sx = p.face, sy = p.g, rot = 0, y = p.y, k = 1; if (m === "c") y = p.y - (p.mode === "fly" ? 34 : 44) * p.g;
     if (p.mode === "climb") sx = 1; if (p.mode === "loop") { rot = -p.la; } if (p.slide && p.ground && C.SL[p.slope]) { const q = C.SL[p.slope]; rot = Math.atan2(q[0] - q[1], 1); } if (p.mode === "cart" && p.ground && C.SL[p.slope]) { const q = C.SL[p.slope]; rot = Math.atan2(q[0] - q[1], 1); } else if (p.mode === "cart") rot = clamp(p.vy * 0.0004, -0.3, 0.3);
@@ -212,7 +231,14 @@
       case "es": if (e.sk === "spore") { spr(g, "q_puff", x, y - 22, { s: 0.9 + Math.sin(t * 20) * 0.1, rot: t * 5 }); Gfx.glow(g, x, y - 22, 40, "rgba(170,255,90,1)", 0.6); } else if (e.sk === "jball") spr(g, "ball0", x, y + 6, { s: 0.5, rot: t * 8 }); else if (e.sk === "mare") { Gfx.glow(g, x, y - 12, 44, "rgba(190,90,255,1)", 0.9); g.fillStyle = "#2a0f50"; g.beginPath(); g.arc(x, y - 12, 14, 0, TAU); g.fill(); g.fillStyle = "#ffe45a"; g.beginPath(); g.arc(x - 4, y - 14, 3, 0, TAU); g.arc(x + 5, y - 14, 3, 0, TAU); g.fill(); } else spr(g, "q_" + e.sk, x, y - 13, { rot: e.sk === "rain" ? 0 : t * 7, s: e.sk === "rain" ? 0.8 : 1 }); break;
       case "spring": if (e.sk === "sheep") { const q = e.sq > 0 ? Math.sin(e.sq * 24) * 0.25 * (e.sq / 0.3) : Math.sin(t * 3 + x) * 0.02; spr(g, "sheep" + (e.sq > 0 ? 1 : 0), x, y + 8, { sx: 1 + q, sy: 1 - q, s: 0.94 }); } else { const q = e.sq > 0 ? Math.sin(e.sq * 28) * 0.5 * (e.sq / 0.3) : 0; spr(g, "spring", x, y + 3, { sy: 1 + q }); } break;
       case "check": { const q = e.on ? "check1" : "check0"; if (e.on) Gfx.glow(g, x, y - 60, 90, "rgba(255,230,130,1)", 0.4); spr(g, q, x, y + 4, { sx: 1 + Math.sin(t * 3) * 0.02, sy: 1 - Math.sin(t * 3) * 0.02 }); if (!e.on) Gfx.text(g, "z", x + 44, y - 92 + Math.sin(t * 2) * 5, 22); break; }
-      case "bed": { if (e.lock && s.boss && !s.boss.over) break; if (!e.lock || (s.boss && s.boss.over)) { Gfx.glow(g, x, y - 60, 190, "rgba(255,230,150,1)", 0.35 + 0.1 * Math.sin(t * 2)); const j = e.in ? Math.max(0, 1 - s.phaseT * 2) * Math.sin(s.phaseT * 24) * 0.12 : 0; spr(g, "bed", x, y + 6, { sx: 1 + j, sy: 1 - j }); if (!e.in) { Gfx.text(g, "z", x - 20 + Math.sin(t) * 6, y - 160 - ((t * 24) % 50), 24, "#ffffff", "center", 1 - ((t * 24) % 50) / 50); spr(g, "q_star", x + 70, y - 170 + Math.sin(t * 3) * 6, { s: 0.6, rot: t }); } else if (s.phaseT > 0.9) { spr(g, "l_sleep" + (Math.floor(t * 7) % 10), x - 14, y - 58, { s: 0.72 }); } } break; }
+      case "bed": {
+        if (e.lock && s.boss && !s.boss.over) break; const T1 = e.in ? s.phaseT - HOP : -1; Gfx.glow(g, x, y - 70, 210, "rgba(255,230,150,1)", 0.35 + 0.1 * Math.sin(t * 2));
+        const j = T1 > 0 ? Math.max(0, 1 - T1 * 1.7) * Math.cos(T1 * 22) * 0.13 : 0, b = T1 > 0.6 ? Math.sin((T1 - 0.6) * 2.6) * 0.011 : 0; // the bed bounces, then Lulu breathes
+        spr(g, T1 > 0 ? "bedlulu" : "bed", x, y + 5, { sx: 1 + j, sy: 1 - j + b });
+        if (T1 > 0.7) for (let i = 0; i < 3; i++) { const f = ((T1 - 0.7) * 0.45 + i / 3) % 1; if ((T1 - 0.7) * 0.45 + i / 3 >= 1 || i === 0) Gfx.text(g, i % 2 ? "z" : "Z", x - 62 + f * 46 + Math.sin(f * 9 + i) * 7, y - 104 - f * 74, 20 + f * 16, "#ffffff", "center", Math.sin(f * Math.PI)); }
+        if (!e.in) Gfx.text(g, "z", x - 62 + Math.sin(t) * 6, y - 108 - ((t * 24) % 50), 24, "#ffffff", "center", 1 - ((t * 24) % 50) / 50);
+        break;
+      }
       case "sign": spr(g, "signpost", x, y + 4); break;
       case "lamp": if (e.on) Gfx.glow(g, x, y - 60, 150, "rgba(255,210,100,1)", 0.7); spr(g, e.on ? "lamp1" : "lamp0", x, y + 4); break;
       case "flip": spr(g, e.g < 0 ? "flipU" : "flipD", x, y - 58 + Math.sin(t * 3) * 4, { s: s.p.g === e.g ? 0.85 : 1, a: s.p.g === e.g ? 0.55 : 1 }); break;
@@ -263,9 +289,10 @@
 
   /* ---------- The whole picture ---------- */
   let dk = null;
-  G.render = function (g, alphaT) {
+  G.render = function (g, al = 1) { const undo = al < 1 ? between(C.s, al) : null; try { picture(g); } finally { if (undo) undo(); } };
+  function picture(g) {
     const s = C.s, lv = G.lv, p = s.p, t = G.t; let cx = G.cam.x, cy = G.cam.y; if (s.shake > 0) { cx += Math.sin(t * 71) * s.shake * 22; cy += Math.cos(t * 83) * s.shake * 16; }
-    cx = Math.round(cx * 2) / 2; cy = Math.round(cy * 2) / 2; const prog = p.x / (lv.rooms[0].x1 * TS);
+    const px = XA.Main.view.scale * 4; cx = Math.round(cx * px) / px; cy = Math.round(cy * px) / px; G.shownX = cx; const prog = p.x / (lv.rooms[0].x1 * TS);
     scene.back(g, cx, cy, t, prog); g.save(); g.translate(-cx, -cy);
     const vis = (e, m = 260) => e.x > cx - m && e.x < cx + W + m && e.y > cy - m && e.y < cy + H + 420;
     // wind columns
@@ -291,7 +318,7 @@
     if (lv.def.storm) { g.strokeStyle = "rgba(210,225,255,0.32)"; g.lineWidth = 2; g.beginPath(); for (let i = 0; i < 90; i++) { const x = ((U.hash(i, 8) * 1500 - t * 500 - cx * 0.6) % 1500 + 1500) % 1500 - 100, y = (U.hash(i, 9) * 900 + t * 1300) % 900 - 80; g.moveTo(x, y); g.lineTo(x - 14, y + 34); } g.stroke(); if (bolts > 0) { g.fillStyle = `rgba(235,230,255,${Math.abs(Math.sin(bolts * 26)) * bolts * 0.7})`; g.fillRect(0, 0, W, H); } }
     if (s.flash > 0) { g.fillStyle = `rgba(255,255,255,${Math.min(0.85, s.flash * 1.6)})`; g.fillRect(0, 0, W, H); } if (G.pulse > 0) { g.strokeStyle = `rgba(${lv.def.flipJump ? (s.sw ? "90,170,255" : "255,100,100") : "255,130,230"},${G.pulse * 2.4})`; g.lineWidth = 26; g.strokeRect(0, 0, W, H); }
     if (s.freeze > 0) { g.fillStyle = "rgba(120,190,255,0.14)"; g.fillRect(0, 0, W, H); }
-  };
+  }
   function seaLight(g, t, cx) { g.save(); g.globalCompositeOperation = "lighter"; for (let i = 0; i < 7; i++) { const x = ((i * 260 - cx * 0.3) % 1820 + 1820) % 1820 - 260 + Math.sin(t * 0.4 + i) * 40, w = 60 + 30 * Math.sin(t * 0.7 + i * 2); const l = g.createLinearGradient(0, 0, 0, H); l.addColorStop(0, "rgba(150,240,255,0.13)"); l.addColorStop(1, "rgba(150,240,255,0)"); g.fillStyle = l; g.beginPath(); g.moveTo(x, -10); g.lineTo(x + w, -10); g.lineTo(x + w - 190, H); g.lineTo(x - 260, H); g.fill(); } g.restore(); }
   function rails(g, cx, cy) {
     const lv = G.lv; for (let c = Math.floor(cx / TS) - 1; c <= Math.floor((cx + W) / TS) + 1; c++) { if (c < 19) continue; for (let r = 5; r < lv.h; r++) { const id = C.tile(c, r), q = C.SL[id]; if (!(q || (id === T.ROCK && !C.HARD[C.tile(c, r - 1)] && !C.SL[C.tile(c, r - 1)]))) continue; const x = c * TS, y0 = q ? (r + 1) * TS - q[0] * TS : r * TS, y1 = q ? (r + 1) * TS - q[1] * TS : r * TS; g.lineCap = "round"; for (let k = 0; k < 2; k++) { const f = 0.25 + k * 0.5, X = x + TS * f, Y = y0 + (y1 - y0) * f; g.strokeStyle = "#3a2018"; g.lineWidth = 13; g.beginPath(); g.moveTo(X, Y - 2); g.lineTo(X, Y + 10); g.stroke(); g.strokeStyle = "#a8703c"; g.lineWidth = 8; g.stroke(); } for (const [w, col, d] of [[9, "#241c3a", -4], [5, "#b8c4e8", -5]]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x - 1, y0 + d); g.lineTo(x + TS + 1, y1 + d); g.stroke(); } break; } }

@@ -11,7 +11,7 @@
   const ctx = canvas.getContext("2d");
   const view = { scale: 1, ox: 0, oy: 0, dpr: 1 };
 
-  const Main = (XA.Main = { state: "boot", scanlines: Store.get("scanlines", true) });
+  const Main = (XA.Main = { state: "boot", alpha: 1, view, scanlines: Store.get("scanlines", true) });
   let cur = States.boot;
 
   function setState(name, arg) {
@@ -94,7 +94,12 @@
 
   /* ---------- Loop ---------- */
   const STEP = 1 / 60;
-  let last = performance.now(), acc = 0;
+  let last = performance.now(), acc = 0, per = 1 / 60, drift = 0;
+  // the times that arrive waver a little although the screen shows its pictures evenly: small deviations are spread over many pictures
+  function even(dt) {
+    if (dt < 0.003 || Math.abs(dt - per) > per * 0.35) { if (dt > 0.003 && dt < 0.03) per += (dt - per) * 0.1; drift = 0; return dt; }
+    per += (dt - per) * 0.02; drift += dt - per; const c = drift * 0.05; drift -= c; return per + c;
+  }
 
   function render() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -131,6 +136,7 @@
     last = now;
     if (dt > 0.25) dt = 0.25;
     if (dt < 0) dt = 0;
+    dt = even(dt);
     I.poll(dt);
     updateWakeLock(dt);
     checkSecret();
@@ -140,6 +146,7 @@
     let n = 0;
     while (acc >= STEP && n < 6) { if (cur.update) cur.update(STEP); XA.UI.iris.update(STEP); acc -= STEP; n++; }
     if (n === 6) acc = 0;
+    Main.alpha = acc / STEP; // how far the picture lies between the last two steps
     render();
     I.endFrame();
   }

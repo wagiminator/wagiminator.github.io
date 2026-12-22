@@ -42,8 +42,9 @@
   };
   // the story teller
   let voice = null;
-  A.speak = (name) => { A.hush(); voice = A.sfx(name, 1.25); };
-  A.hush = () => { if (voice) { try { voice.stop(); } catch (e) { /* has ended */ } voice = null; } };
+  A.speak = (name) => { A.hush(); const b = A.ctx && bufs[name]; if (!b) return; const s = A.ctx.createBufferSource(), g = A.ctx.createGain(); s.buffer = b; g.gain.value = 1.25; s.connect(g); g.connect(A.sfxBus); s.start(); voice = { s, g, end: A.ctx.currentTime + b.duration }; };
+  A.speaking = () => !!voice && A.ctx.currentTime < voice.end;
+  A.hush = () => { if (!voice) return; const t = A.ctx.currentTime, v = voice; voice = null; if (t < v.end) { v.g.gain.setValueAtTime(1.25, t); v.g.gain.linearRampToValueAtTime(0, t + 0.25); v.s.stop(t + 0.3); } };
 
   /* ---------- Music: whole tracks in memory, looped by the sound hardware without any gap ----------
      A file holds the start of the track, the loop and a little of the loop's beginning again, so the loop points
@@ -57,7 +58,7 @@
       return new Promise((ok, no) => A.ctx.decodeAudioData(d.buffer, ok, no));
     }).then((buf) => { M.bufs.set(name, buf); delete M.wait[name]; for (const k of M.bufs.keys()) { if (M.bufs.size <= 3) break; if (!M.cur || k !== M.cur.name) M.bufs.delete(k); } return buf; }, (e) => { delete M.wait[name]; throw e; }));
   };
-  A.prepare = (name) => { if (A.ctx) M.load(name).catch(() => {}); };
+  A.prepare = (name) => (A.ctx ? M.load(name).catch(() => {}) : Promise.resolve());
   A.playSong = function (name) {
     if (!A.ctx) { A.want = name; return; }
     if (M.cur && M.cur.name === name) return;
