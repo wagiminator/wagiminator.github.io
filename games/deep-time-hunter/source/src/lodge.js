@@ -196,6 +196,7 @@ export class Lodge {
 
   enter() { this.pos.set(0.5, 0, 4.4); this.yaw = 0; this.pitch = -0.08; this.vel.set(0, 0, 0); }
 
+  turn(dy, dp) { this.yaw -= dy; this.pitch = clamp(this.pitch - dp, -1.3, 1.3); }
   look(dx, dy, sens) { this.yaw -= dx * sens; this.pitch = clamp(this.pitch - dy * sens, -1.3, 1.3); }
 
   // the station the hunter looks at and is close to
@@ -214,10 +215,10 @@ export class Lodge {
   update(dt, input, active) {
     this.t += dt;
     let mx = 0, mz = 0;
-    if (active) { if (input.f) mz -= 1; if (input.b) mz += 1; if (input.l) mx -= 1; if (input.r) mx += 1; }
+    if (active) { if (input.f) mz -= 1; if (input.b) mz += 1; if (input.l) mx -= 1; if (input.r) mx += 1; mx += input.mx; mz += input.mz; }
     const ml = Math.hypot(mx, mz), sp = input.run ? 4.2 : 2.4;
     const want = new THREE.Vector3();
-    if (ml) { const s = Math.sin(this.yaw), c = Math.cos(this.yaw); want.set((mx * c + mz * s) / ml, 0, (-mx * s + mz * c) / ml).multiplyScalar(sp); }
+    if (ml) { const s = Math.sin(this.yaw), c = Math.cos(this.yaw); want.set((mx * c + mz * s) / ml, 0, (-mx * s + mz * c) / ml).multiplyScalar(sp * Math.min(1, ml)); }
     this.vel.lerp(want, Math.min(1, dt * 10));
     this.pos.addScaledVector(this.vel, dt);
     // walls and furniture

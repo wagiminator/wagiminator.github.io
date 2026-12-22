@@ -8,6 +8,7 @@ import { rng, clamp } from "./noise.js";
 import { MISSIONS, RESERVE_FAUNA, FAUNA, GEAR } from "./data.js";
 import { doneCount, scannerRange } from "./profile.js";
 import { buildAnchor, buildStand, buildDartProjectile } from "./weapons.js";
+import { keyName } from "./pad.js";
 
 const G = 9.81;
 
@@ -150,7 +151,7 @@ export class Expedition {
     P.onStand = this.stand.placed;
     this.g.audio.play("stand", { gain: 0.9, verb: 0.1 });
     this.g.noise(P.pos, 40);
-    this.g.msg("Stand set up (G climbs down)");
+    this.g.msg(`Stand set up (${keyName("G")} climbs down)`);
   }
 
   // ---------- shooting ----------
@@ -188,7 +189,8 @@ export class Expedition {
   }
   shoot() {
     const g = this.g, P = g.player, cam = g.world.camera, Wp = P.W;
-    if (!P.fire()) { if (Wp.kind !== "camera" && P.mag <= 0 && P.reserve > 0) g.msg("Empty – press R to reload"); return; }
+    if (!P.fire()) { if (Wp.kind !== "camera" && P.mag <= 0 && P.reserve > 0) g.msg(`Empty – press ${keyName("R")} to reload`); return; }
+    if (P.cur === "double") g.pad.rumble(1, 0.8, 260); else if (P.cur === "rifle") g.pad.rumble(0.8, 0.5, 180); else g.pad.rumble(0, 0.35, 70);
     const dir = cam.getWorldDirection(new THREE.Vector3()), o = cam.position.clone();
     if (Wp.kind === "camera") { this.photo(); return; }
     this.shots++;
@@ -313,7 +315,7 @@ export class Expedition {
     }
   }
   onSleep(d) {
-    this.g.msg(`${d.sp.name} is asleep – take the sample (hold E)`, true);
+    this.g.msg(`${d.sp.name} is asleep – take the sample (hold ${keyName("E")})`, true);
   }
   takeSample(d) {
     d.sampled = true; this.samples.push({ sp: d.key, t: this.t });

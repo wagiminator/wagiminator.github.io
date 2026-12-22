@@ -462,8 +462,8 @@ export class Dino {
       this.obj.rotation.set(R.pitch * f + pitch * 0.8 * (1 - f), 0, R.side * f);
       // once the fall is over, the body sinks until its flank lies on the ground (a few points may dip into the grass)
       if (R.drop == null && (this.lieT = (this.lieT || 0) + (dist < 450 ? dt : 0)) > 2.8) R.drop = this.groundGap();
-      const s = R.drop == null ? 0 : clamp((this.deadT - R.dropT0) / 0.5, 0, 1);
       if (R.drop != null && R.dropT0 == null) R.dropT0 = this.deadT;
+      const s = R.drop == null ? 0 : clamp((this.deadT - R.dropT0) / 0.5, 0, 1);
       this.pos.y = R.y0 + (R.y - 0.05 - R.y0) * f - (R.drop || 0) * s;
       this.roll.position.y = this.pos.y;
     }

@@ -105,18 +105,21 @@ export class Player {
     this.sway = (this.sway || 0) + dx * 0.00015;
   }
 
+  // turning by an angle: the stick of a gamepad
+  turn(dy, dp) { this.yaw -= dy; this.pitch = clamp(this.pitch - dp, -1.45, 1.45); this.sway = (this.sway || 0) + dy * 0.07; }
+
   update(dt, input) {
     const W = this.g.world, T = W.terrain, cam = W.camera;
     const run = this.alive && input.run && !input.crouch && this.aim < 0.3 && !this.onStand;
     this.crouch += ((input.crouch ? 1 : 0) - this.crouch) * Math.min(1, dt * 8);
     let mx = 0, mz = 0;
-    if (this.alive && !this.onStand) { if (input.f) mz -= 1; if (input.b) mz += 1; if (input.l) mx -= 1; if (input.r) mx += 1; }
-    const ml = Math.hypot(mx, mz);
+    if (this.alive && !this.onStand) { if (input.f) mz -= 1; if (input.b) mz += 1; if (input.l) mx -= 1; if (input.r) mx += 1; mx += input.mx; mz += input.mz; }
+    const ml = Math.hypot(mx, mz), full = Math.min(1, ml);   // a stick pushed halfway walks slowly
     const inWater = T.heightAt(this.pos.x, this.pos.z) < WATER - 0.2;
     let sp = run ? 6.2 : 2.8;
     sp *= 1 - this.crouch * 0.55; sp *= inWater ? 0.55 : 1; sp *= 1 - this.aim * 0.5; sp *= this.g.slow || 1;
     const want = new THREE.Vector3();
-    if (ml > 0) { const s = Math.sin(this.yaw), c = Math.cos(this.yaw); want.set((mx * c + mz * s) / ml, 0, (-mx * s + mz * c) / ml).multiplyScalar(sp); }
+    if (ml > 0) { const s = Math.sin(this.yaw), c = Math.cos(this.yaw); want.set((mx * c + mz * s) / ml, 0, (-mx * s + mz * c) / ml).multiplyScalar(sp * full); }
     this.vel.lerp(want, Math.min(1, dt * 9));
     if (!this.onStand) {
       const nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.z * dt;
