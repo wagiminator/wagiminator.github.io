@@ -100,6 +100,62 @@
         "d6:2 d6:2 r:2 f#6:2 r:2 b6:2 a6:2 g6:2 g6:4 d6:4 b5:4 d6:4 " +
         "e6:4 g6:4 b6:4 g6:4 f#6:4 e6:4 c#6:4 a#5:4 ",
     },
+    ridge: {
+      bpm: 132, drums: DR.rock, bass: "R.RRO.R.R.RR5.O.", arp: 1, pad: true, lead: "saw",
+      chords: "Am F C G Am F Dm E",
+      mel: "a5:4 c6:2 e6:2 a6:6 g6:2 f6:4 c6:4 a5:4 c6:4 " +
+        "g6:6 e6:2 c6:4 e6:4 d6:4 b5:2 d6:2 g6:8 " +
+        "e6:4 a6:4 c7:4 b6:2 a6:2 a6:6 g6:2 f6:4 c6:4 " +
+        "d6:4 f6:4 a6:4 f6:4 g#6:4 e6:4 b5:4 e6:4 ",
+    },
+    temple: {
+      bpm: 118, drums: DR.broken, bass: "R...R.O.R..5R.O.", arp: 2, pad: true, stab: "......x.......x.", lead: "fm",
+      chords: "Em F Em G Am F Em B",
+      mel: "e5:3 f5:1 g5:2 b5:2 e6:4 b5:4 c6:4 a5:4 f5:4 a5:4 " +
+        "b5:2 e6:2 g6:4 f6:2 e6:2 b5:4 d6:4 b5:4 g5:8 " +
+        "e6:4 c6:2 a5:2 c6:4 e6:4 f6:4 e6:2 c6:2 a5:8 " +
+        "g5:2 b5:2 e6:4 f6:2 e6:2 b5:4 d#6:4 f#6:4 b5:8 ",
+    },
+    dive: {
+      bpm: 104, drums: DR.calm, bass: "R.....5.O.....5.", arp: 2, pad: true, lead: "soft",
+      chords: "Dm7 Am7 Bb C Dm7 Fmaj7 Gm A",
+      mel: "d5:4 f5:4 a5:4 c6:4 e6:6 c6:2 a5:8 " +
+        "bb5:4 d6:4 f6:4 d6:4 e6:4 c6:4 g5:8 " +
+        "a5:4 d6:4 f6:6 e6:2 c6:4 e6:4 a5:8 " +
+        "bb5:4 d6:4 g6:4 d6:4 c#6:4 e6:4 a5:8 ",
+    },
+    brood: {
+      bpm: 126, drums: DR.broken, acid: true, bass: "R.RbRR.OR.R5R.bO", arp: 0, pad: true, stab: "...x..x....x..x.", lead: "pluck",
+      chords: "F#m F#m D E F#m A Bm C#",
+      mel: "f#5:2 r:2 a5:2 c#6:2 r:4 b5:2 a5:2 f#5:2 r:2 c#6:2 f#6:2 e6:4 c#6:4 " +
+        "d6:2 r:2 a5:2 f#5:2 r:4 a5:4 g#5:2 r:2 b5:2 e6:2 r:8 " +
+        "f#6:2 r:2 c#6:2 a5:2 f#5:4 a5:4 c#6:2 r:2 e6:2 a6:2 g#6:4 e6:4 " +
+        "f#6:4 d6:4 b5:4 d6:4 c#6:4 f6:4 g#6:8 ",
+    },
+    tower: {
+      bpm: 140, drums: DR.indust, bass: "RRR.RRO.RRR.R5O.", arp: 1, stab: "x...x...x.x.x...", lead: "square",
+      chords: "Dm C Bb C Dm F Gm A",
+      mel: "d5:2 d5:2 a5:4 f5:2 g5:2 a5:4 g5:2 g5:2 e5:4 c5:4 e5:4 " +
+        "f5:2 f5:2 bb5:4 d6:4 bb5:4 c6:2 bb5:2 g5:4 e5:4 g5:4 " +
+        "a5:2 a5:2 d6:4 f6:2 e6:2 d6:4 c6:4 a5:2 c6:2 f6:8 " +
+        "g6:2 f6:2 d6:4 bb5:4 d6:4 e6:2 e6:2 c#6:4 a5:8 ",
+    },
+    fly: {
+      bpm: 156, drums: DR.drive, bass: "ROROROROROROR5R5", arp: 1, pad: true, lead: "saw",
+      chords: "Em G D A Em C D B",
+      mel: "e6:6 b5:2 g5:4 b5:4 d6:6 b5:2 g5:8 " +
+        "f#6:6 d6:2 a5:4 d6:4 e6:4 c#6:4 a5:8 " +
+        "g6:6 e6:2 b5:4 e6:4 g6:4 e6:4 c6:4 e6:4 " +
+        "a6:4 f#6:4 d6:4 f#6:4 d#6:4 f#6:4 b6:8 ",
+    },
+    brain: {
+      bpm: 148, drums: DR.hard, acid: true, bass: "RRORRRORRR5RRROb", arp: 1, stab: "x.....x.....x...", lead: "saw",
+      chords: "Cm Ab Fm G Cm Eb Ab G",
+      mel: "c6:3 g5:3 eb5:2 g5:4 c6:4 ab5:3 c6:3 eb6:2 c6:8 " +
+        "f6:3 c6:3 ab5:2 c6:4 f6:4 d6:4 b5:4 g5:8 " +
+        "c6:2 d6:2 eb6:4 g6:4 eb6:4 bb5:4 eb6:4 g6:8 " +
+        "ab6:4 eb6:4 c6:4 eb6:4 d6:4 g6:4 b5:8 ",
+    },
     boss: {
       bpm: 160, drums: DR.boss, bass: "RRORRORRRRORRORO", arp: 1, pad: false, lead: "saw",
       chords: "Em F Em F Em F G F#",
@@ -363,7 +419,7 @@
     }
   }
 
-  const ALIAS = { fly: "level5", ending: "shop", dive: "level2" }; // synthesized stand-ins for tracks that only exist as recordings
+  const ALIAS = { ending: "shop" }; // synthesized stand-in for a track that only exists as a recording
   A.playSong = function (name) {
     if (A.songName === name) return;
     A.songName = name;
@@ -531,66 +587,60 @@
     } catch (e) { /* speech not available */ }
   };
 
-  /* ---------- Sampled soundtrack: two audio elements per track that cross-fade at the loop point ---------- */
-  const XF = 1.6; // cross-fade seconds
+  /* ---------- Sampled soundtrack: whole tracks in memory, looped by the sound hardware without any gap ----------
+     A file holds the start of the track, the loop and a little of the loop's beginning again, so the loop points
+     (js/music.js) lie in equal surroundings. The tracks are base64 scripts: they load from file:// as well. */
   const Mus = {
-    cur: null,
-    old: [],
+    cur: null, bufs: new Map(), wait: {},
     gain() { return A.muted ? 0 : A.musicVol * 0.9; },
-    // an element routed through the track bus carries only its fade; the loudness is the bus's
-    setV(e, v) { e._v = v; e.volume = e._bus ? Math.max(0, Math.min(1, v)) : Math.min(1, Mus.gain() * v); },
-    vol() {
-      if (A.trackBus) A.trackBus.gain.value = Mus.gain();
-      if (Mus.cur) for (const e of Mus.cur.els) Mus.setV(e, e._v || 0);
-    },
-    el(name) {
-      const e = new Audio("assets/music/" + name + ".mp3");
-      e.preload = "auto"; e._v = 0;
-      if (A.trackBus) { try { A.ctx.createMediaElementSource(e).connect(A.trackBus); e._bus = true; } catch (err) { /* plays directly */ } }
-      return e;
+    vol() { if (A.trackBus) A.trackBus.gain.value = Mus.gain(); },
+    // loads and decodes a track once; the last three stay in memory
+    load(name) {
+      const b = Mus.bufs.get(name);
+      if (b) { Mus.bufs.delete(name); Mus.bufs.set(name, b); return Promise.resolve(b); }
+      if (Mus.wait[name]) return Mus.wait[name];
+      return (Mus.wait[name] = new Promise((ok, no) => {
+        const s = document.createElement("script");
+        s.src = "assets/music/" + name + ".js"; s.onload = ok; s.onerror = no;
+        document.head.appendChild(s);
+      }).then(() => {
+        const t = atob(XA.MUSIC[name]), d = new Uint8Array(t.length);
+        delete XA.MUSIC[name];
+        for (let i = 0; i < t.length; i++) d[i] = t.charCodeAt(i);
+        return new Promise((ok, no) => A.ctx.decodeAudioData(d.buffer, ok, no));
+      }).then((buf) => {
+        Mus.bufs.set(name, buf); delete Mus.wait[name];
+        for (const k of Mus.bufs.keys()) { if (Mus.bufs.size <= 3) break; if (!Mus.cur || k !== Mus.cur.name) Mus.bufs.delete(k); }
+        return buf;
+      }, (e) => { delete Mus.wait[name]; throw e; }));
     },
     play(name, once) {
       Mus.stop();
-      const els = once ? [Mus.el(name)] : [Mus.el(name), Mus.el(name)];
-      Mus.cur = { name, els, act: 0, once, xf: false };
-      const e = els[0];
-      Mus.setV(e, 1);
-      const p = e.play(); if (p && p.catch) p.catch(() => { A.pendingSong = A.songName; });
+      const c = (Mus.cur = { name });
+      Mus.load(name).then((buf) => {
+        if (Mus.cur !== c) return; // something else is playing by now
+        const s = A.ctx.createBufferSource(), g = A.ctx.createGain(), l = XA.LOOPS[name];
+        s.buffer = buf;
+        if (!once && l) { s.loop = true; s.loopStart = l[0]; s.loopEnd = l[1]; }
+        s.connect(g); g.connect(A.trackBus); s.start();
+        c.src = s; c.g = g;
+      }, () => { /* no music file: the game goes on without */ });
     },
     stop() {
-      if (!Mus.cur) return;
-      for (const e of Mus.cur.els) if (!e.paused) Mus.old.push(e);
-      Mus.cur = null;
-    },
-    tick(dt) {
-      for (const e of Mus.old) { Mus.setV(e, Math.max(0, (e._v || 0) - dt / 0.5)); if (e._v <= 0) e.pause(); }
-      Mus.old = Mus.old.filter((e) => !e.paused);
-      const c = Mus.cur;
-      if (!c || c.once) return;
-      const a = c.els[c.act], b = c.els[1 - c.act];
-      if (!a.duration || isNaN(a.duration)) return;
-      if (!c.xf && a.currentTime > a.duration - XF) {
-        c.xf = true; b.currentTime = 0; Mus.setV(b, 0);
-        const p = b.play(); if (p && p.catch) p.catch(() => {});
-      }
-      if (c.xf) {
-        Mus.setV(b, Math.min(1, b._v + dt / XF)); Mus.setV(a, Math.max(0, 1 - b._v));
-        if (b._v >= 1 || a.ended) { a.pause(); c.act = 1 - c.act; c.xf = false; }
-      }
+      const c = Mus.cur; Mus.cur = null;
+      if (!c || !c.src) return;
+      const t = A.ctx.currentTime;
+      c.g.gain.setValueAtTime(1, t); c.g.gain.linearRampToValueAtTime(0, t + 0.4); c.src.stop(t + 0.45);
     },
   };
-  let lastTick = performance.now();
-  setInterval(() => { const now = performance.now(); Mus.tick(Math.min(0.5, (now - lastTick) / 1000)); lastTick = now; }, 50);
+  // fetches a track that will be needed soon
+  A.prepare = (name) => { if (A.sampled && A.ctx) Mus.load(name).catch(() => {}); };
   A.Mus = Mus;
   A.sampled = Store.get("sampled", true);
   A.setSampled = (on) => {
     A.sampled = on; Store.set("sampled", on);
     const s = A.songName; A.songName = null; A.stopMusic(); if (s) A.playSong(s);
   };
-  // the music elements must be unlocked by a user gesture: retry a song that was refused
-  window.addEventListener("pointerdown", () => { if (A.pendingSong && A.ctx) { const s = A.pendingSong; A.pendingSong = null; A.songName = null; A.playSong(s); } });
-  window.addEventListener("keydown", () => { if (A.pendingSong && A.ctx) { const s = A.pendingSong; A.pendingSong = null; A.songName = null; A.playSong(s); } });
-
   /* ---------- Sampled sound effects and voices (base64 in js/sfx.js, decoded once) ---------- */
   A.buf = {};
   // effect: [sample, playback rate, gain]

@@ -77,7 +77,7 @@
   /* 7 Brood Chamber: tick - runs up and bursts */
   def("tick", {
     init(e) { Object.assign(e, { hp: 9, w: 46, h: 46, r: 27, score: 350, dmg: 16, face: dx(e) > 0 ? 1 : -1, onGround: false, fuse: -1, debris: "#8a3a10", boomRGB: "255,200,60" }); },
-    burst(e) { ring(e.x, e.y - 24, 10, 300, { kind: "spore", g: 260, r: 7, life: 2 }, U.rand(1)); Fx.explode(e.x, e.y - 24, 38, { rgb: "255,220,80" }); A.sfx("boomBig"); },
+    burst(e) { ring(e.x, e.y - 24, 10, 300, { kind: "spore", g: 260, r: 7, life: 2 }, U.rand(1)); Fx.explode(e.x, e.y - 24, 24, { rgb: "255,220,80" }); A.sfx("boomBig"); },
     onDeath(e) { this.burst(e); },
     update(e, dt) {
       const near = Math.abs(dx(e)) < 380 && Math.abs(dy(e)) < 110;

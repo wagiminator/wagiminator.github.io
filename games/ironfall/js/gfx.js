@@ -204,7 +204,7 @@
     Fx.glow(x, y, size * 5, size * 6.5, tint || "255,170,90", 0.38, { a: 0.35, delay: d0 });
     if (size > 7) {
       const big = size > 34 ? 2 : 1, m = size > 60 ? 7 : size > 34 ? 4 : size > 22 ? 2 : 0;
-      Fx.add({ k: "boom", x, y, vx: 0, vy: 0, life: 0.55, sc: size > 60 ? 4 : size > 34 ? 3 : size > 18 ? 2 : 1, delay: d0 });
+      Fx.add({ k: "boom", x, y, vx: 0, vy: 0, life: 0.55, sc: o.sc || (size > 60 ? 4 : size > 34 ? 3 : size > 18 ? 2 : 1), delay: d0 });
       for (let i = 0; i < m * Fx.q; i++) { const a = U.rand(TAU), q = size * U.rand(0.7, 1.7); Fx.add({ k: "boom", x: x + Math.cos(a) * q, y: y + Math.sin(a) * q, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60 - 30, life: U.rand(0.4, 0.6), sc: U.randi(1, big + 1), delay: d0 + U.rand(0.03, 0.28) }); }
     }
     for (let i = 0; i < n * 0.2; i++) {
