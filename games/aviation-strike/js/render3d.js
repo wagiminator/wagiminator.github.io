@@ -3,12 +3,14 @@
    (lib/three.min.js, loaded when the 3D view is used for the first time). The terrain is the height grid of the
    map with the photo map (or the painted terrain) on top; units are 3D models made with Higgsfield (Tripo) from
    the pictures of Aviation General, or simple bodies built by code while a model is missing or loading.
-   The HUD stays the 2D canvas on top of the 3D canvas. */
+   The HUD stays the 2D canvas on top of the 3D canvas.
+   The other parts of the 3D view: env3d.js (light, sky, haze, picture finish), flora3d.js (trees, bushes, grass),
+   fx3d.js (explosions, smoke, tracers, debris, decals). They share the context AS.X3. */
 "use strict";
 
 (function (AS) {
   const { U } = AS;
-  const M = AS.Map, G = AS.G;
+  const M = AS.Map, G = AS.G, X = AS.X3, E = AS.Env3, F = AS.Flora3, FX = AS.Fx3;
   const R3 = (AS.R3 = { on: false, ready: false, failed: false, loading: false });
   let THREE = null;
 
@@ -97,7 +99,15 @@
   R3.load = function (cb) {
     if (R3.ready) { cb(true); return; }
     if (R3.failed) { cb(false); return; }
-    const done = (ok) => { R3.loading = false; if (ok) { THREE = window.THREE; R3.ready = !!THREE; if (R3.ready) temps(); } else R3.failed = true; (R3.waiting || []).forEach((f) => f(R3.ready)); R3.waiting = []; };
+    const tell = () => { R3.loading = false; (R3.waiting || []).forEach((f) => f(R3.ready)); R3.waiting = []; };
+    const done = (ok) => {
+      THREE = ok ? window.THREE : null;
+      if (!THREE) { R3.failed = true; tell(); return; }
+      X.THREE = THREE; E.initOnce(THREE); temps();
+      // the pictures of the leaves and of the effects belong to every battle
+      let left = 2; const one = () => { if (--left === 0) { R3.ready = true; tell(); } };
+      F.load(one); FX.load(one);
+    };
     (R3.waiting = R3.waiting || []).push(cb);
     if (R3.loading) return;
     R3.loading = true;
@@ -110,13 +120,13 @@
   // scratch objects, made once three.js is there
   function temps() {
     colTmp = new THREE.Color(); ray = new THREE.Vector3(); org = new THREE.Vector3(); tmpV = new THREE.Vector3();
-    upV = new THREE.Vector3(0, 1, 0); mtx = new THREE.Matrix4(); qq = new THREE.Quaternion(); vv = new THREE.Vector3(); ss = new THREE.Vector3();
+    lookM = new THREE.Matrix4(); lookI = new THREE.Matrix4(); zeroV = new THREE.Vector3(); upV = new THREE.Vector3(0, 1, 0); mtx = new THREE.Matrix4(); qq = new THREE.Quaternion(); q2 = new THREE.Quaternion(); vv = new THREE.Vector3(); ss = new THREE.Vector3();
   }
 
   /* =====================================================================================
      Renderer and canvas
      ===================================================================================== */
-  let renderer = null, canvas = null, scene = null, camera = null, sun = null, hemi = null;
+  let renderer = null, canvas = null, scene = null, camera = null, sun = null;
   let W3 = { m: null, S: null };
   function initRenderer() {
     if (renderer) return true;
@@ -127,11 +137,13 @@
     Object.assign(top.style, { position: "fixed", left: "0", top: "0", zIndex: "1" });
     document.body.insertBefore(canvas, top);
     try {
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: AS.Store.get("gfx", "auto") !== "low", powerPreference: "high-performance" });
+      // smooth edges come from the render target of the picture finish; only a card that was measured as weak gets them here
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: R3.gfxSetting() === "auto" && /low|minimal/.test(AS.Store.get("gfxLevel", "")), powerPreference: "high-performance" });
     } catch (e) { renderer = null; R3.failed = true; return false; }
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.setScissorTest(true);
+    X.renderer = renderer;
     return true;
   }
   R3.show = function (on) { if (canvas) canvas.style.display = on ? "block" : "none"; };
@@ -140,7 +152,14 @@
      Heights: the terrain follows the bilinear height of the 8 m grid; bridges have a deck
      ===================================================================================== */
   let bridges3 = [];
-  function hS(x, y) { return M.heightS(W3.m, x, y); }
+  // outside the map the land goes on: mirrored, rising into low hills towards the horizon
+  let hillN = null;
+  function hS(x, y) {
+    const m = W3.m;
+    if (x >= 0 && y >= 0 && x <= m.w && y <= m.h) return M.heightS(m, x, y);
+    const mir = (v, L) => { v = Math.abs(v) % (2 * L); return v > L ? 2 * L - v : v; }, d = Math.max(-x, -y, x - m.w, y - m.h, 0), k = U.clamp((d - 60) / 900, 0, 1);
+    return M.heightS(m, mir(x, m.w), mir(y, m.h)) + k * k * (3 - 2 * k) * (hillN(x / 620, y / 620) * 95 - 12);
+  }
   function ground(x, y) {
     const m = W3.m, k = M.idx(m, x, y);
     if (k >= 0 && m.bridge[k]) {
@@ -158,7 +177,7 @@
   // the height of the terrain mesh itself (its triangles over the cell corners), so feet and wheels sit on what is drawn
   function meshH(x, y) {
     const m = W3.m, vh = W3.vh;
-    if (!vh) return hS(x, y);
+    if (!vh || x < 0 || y < 0 || x > m.w || y > m.h) return hS(x, y);
     const C = M.CELL, fx = U.clamp(x / C, 0, m.cw - 1e-6), fy = U.clamp(y / C, 0, m.ch - 1e-6), i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, nx = m.cw + 1;
     const a = vh[j * nx + i], b = vh[j * nx + i + 1], c = vh[(j + 1) * nx + i], d = vh[(j + 1) * nx + i + 1];
     return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
@@ -191,8 +210,8 @@
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.premultiplyAlpha = false;
       t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); set(t);
     });
-    load("detail_a.webp", (t) => { detailA = t; if (tUni) tUni.detA.value = t; });
-    load("detail_b.webp", (t) => { detailB = t; if (tUni) tUni.detB.value = t; });
+    load("detail_a2.webp", (t) => { detailA = t; if (tUni) tUni.detA.value = t; });
+    load("detail_b2.webp", (t) => { detailB = t; if (tUni) tUni.detB.value = t; });
   }
   // the kind of ground per 8 m cell as weights for the detail (blended by the linear filter): A = meadow, field,
   // forest, gravel (yards, roads, houses); B = water, marsh, rows across (every other parcel of fields)
@@ -204,30 +223,13 @@
       if (c < 4) a[k * 4 + c] = 255; else b[k * 4 + c - 4] = 255;
       if (c === 1 && m.parcel[k] & 1) b[k * 4 + 2] = 255;
     }
-    const mk = (d) => { const t = new THREE.DataTexture(d, m.cw, m.ch); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+    const mk = (d) => { const t = new THREE.DataTexture(d, m.cw, m.ch); t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.needsUpdate = true; return t; };
     return [mk(a), mk(b)];
   }
-  function padTexture() {
-    const cv = document.createElement("canvas"); cv.width = cv.height = 128;
-    const c = cv.getContext("2d");
-    c.fillStyle = "#8d9086"; c.fillRect(0, 0, 128, 128);
-    c.strokeStyle = "rgba(60,62,58,0.35)"; c.lineWidth = 1; for (let x = 0; x < 128; x += 7) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 128); c.stroke(); }
-    c.strokeStyle = "#ecebe4"; c.lineWidth = 6; c.beginPath(); c.arc(64, 64, 40, 0, Math.PI * 2); c.stroke();
-    c.lineWidth = 7; c.beginPath(); c.moveTo(48, 40); c.lineTo(48, 88); c.moveTo(80, 40); c.lineTo(80, 88); c.moveTo(48, 64); c.lineTo(80, 64); c.stroke();
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
-  }
-  function softDot() {
-    const cv = document.createElement("canvas"); cv.width = cv.height = 64;
-    const c = cv.getContext("2d"), g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.5, "rgba(255,255,255,0.55)"); g.addColorStop(1, "rgba(255,255,255,0)");
-    c.fillStyle = g; c.fillRect(0, 0, 64, 64);
-    return new THREE.CanvasTexture(cv);
-  }
-
   /* =====================================================================================
      The terrain
      ===================================================================================== */
-  let terrain = null, terrainTex = null, fogTex = null, fogData = null, goTex = null, goMob = null, groundTex = null, tUni = null;
+  let terrain = null, terrainTex = null, aoTex = null, hTex = null, fogTex = null, fogData = null, goTex = null, goMob = null, groundTex = null, tUni = null;
   function canUseCanvas(cv) {
     try { cv.getContext("2d").getImageData(0, 0, 1, 1); return true; } catch (e) { return false; }
   }
@@ -250,6 +252,9 @@
     geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
     geo.computeVertexNormals();
+    const wat = new Float32Array(nx * ny); // how much water is around each corner
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let w = 0; for (const [a, b] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) if (m.ter[U.clamp(j + b, 0, ch - 1) * cw + U.clamp(i + a, 0, cw - 1)] === M.K.WATER) w += 0.25; wat[j * nx + i] = w; }
+    geo.setAttribute("wat", new THREE.BufferAttribute(wat, 1)); watAt = (x, y) => wat[U.clamp(Math.round(y / C), 0, ch) * nx + U.clamp(Math.round(x / C), 0, cw)];
     // the picture: the photo map (or the painted terrain) with the craters of the battle
     let src = P.terrain;
     R3.tainted = !canUseCanvas(src);
@@ -257,65 +262,146 @@
     terrainTex = new THREE.CanvasTexture(src);
     terrainTex.flipY = false; terrainTex.colorSpace = THREE.SRGBColorSpace;
     terrainTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    terrainTex.wrapS = terrainTex.wrapT = THREE.MirroredRepeatWrapping;
+    hTex = new THREE.DataTexture(vh, nx, ny, THREE.RedFormat, THREE.FloatType); hTex.needsUpdate = true; // the heights, for the grass
     // fog of war: one value per 32 m cell
     fogData = new Uint8Array(S.fogW * S.fogH);
     fogTex = new THREE.DataTexture(fogData, S.fogW, S.fogH, THREE.RedFormat, THREE.UnsignedByteType);
     fogTex.magFilter = fogTex.minFilter = THREE.LinearFilter; fogTex.needsUpdate = true;
+    fogShow = new Float32Array(S.fogW * S.fogH); for (let i = 0; i < fogShow.length; i++) fogShow[i] = S.fog[i] ? 255 : 0;
+    E.U.uFow.value = fogTex; E.U.uFowSize.value.set(S.fogW * 32, S.fogH * 32);
     detailTextures();
     if (groundTex) for (const t of groundTex) t.dispose();
     groundTex = groundTextures(m);
     const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blank.needsUpdate = true;
     goTex = blank; goMob = null;
+    aoTex = aoTexture(m);
     tUni = {
-      fogTex: { value: fogTex }, fogSize: { value: new THREE.Vector2(S.fogW * 32, S.fogH * 32) },
       goTex: { value: goTex }, goOn: { value: 0 }, mapSize: { value: new THREE.Vector2(m.w, m.h) },
-      detA: { value: detailA }, detB: { value: detailB }, terA: { value: groundTex[0] }, terB: { value: groundTex[1] },
+      detA: { value: detailA }, detB: { value: detailB }, terA: { value: groundTex[0] }, terB: { value: groundTex[1] }, aoTex: { value: aoTex },
       cellSpan: { value: new THREE.Vector2(cw * C, ch * C) }, detailOn: { value: GFX[gfxLevel].detail },
     };
     const mat = new THREE.MeshLambertMaterial({ map: terrainTex });
+    mat.key3 = "terrain3";
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, tUni);
-      sh.vertexShader = "varying vec3 vW3;\n" + sh.vertexShader.replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\n vW3 = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-      sh.fragmentShader = "varying vec3 vW3;\nuniform sampler2D fogTex, goTex, detA, detB, terA, terB;\nuniform vec2 fogSize, mapSize, cellSpan;\nuniform float goOn, detailOn;\n" +
-        sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
-          // detail by the kind of ground, fading out with the distance; the kind of field (plough, wheat, crop)
-          // follows the colour of the photo
-          float dk = clamp(1.0 - (length(vW3 - cameraPosition) - 90.0) / 330.0, 0.0, 1.0);
-          if (dk > 0.0 && detailOn > 0.5) {
-            vec2 tu = vW3.xz / 17.0, tu2 = vW3.xz / 53.0 + 0.37;
-            vec4 dA = (texture2D(detA, tu) * 0.7 + texture2D(detA, tu2) * 0.3) - 0.5;
-            vec4 dB = (texture2D(detB, tu) * 0.7 + texture2D(detB, tu2) * 0.3) - 0.5;
-            vec4 wA = texture2D(terA, vW3.xz / cellSpan), wB = texture2D(terB, vW3.xz / cellSpan);
-            if (wB.b > 0.01) dA = mix(dA, (texture2D(detA, tu.yx) * 0.7 + texture2D(detA, tu2.yx) * 0.3) - 0.5, wB.b);
-            vec3 pc = diffuseColor.rgb;
-            float green = smoothstep(0.0, 0.03, pc.g - pc.r), wheat = (1.0 - green) * smoothstep(0.45, 0.65, (pc.g - pc.b) / max(pc.r, 0.01));
-            float dF = mix(mix(dA.g, dA.b, wheat), dA.a * 0.7, green);
-            float d = wA.r * dA.r + wA.g * dF + wA.b * dB.a + wA.a * dB.b + wB.r * dB.g * 0.6 + wB.g * dB.r;
-            diffuseColor.rgb *= 1.0 + d * 1.1 * dk;
+      E.bind(sh); Object.assign(sh.uniforms, tUni);
+      sh.vertexShader = sh.vertexShader.replace("void main() {", "attribute float wat; varying float vWat;\nvoid main() { vWat = wat;");
+      sh.fragmentShader = sh.fragmentShader
+        .replace("void main() {", `varying float vWat; uniform sampler2D goTex, detA, detB, terA, terB, aoTex; uniform vec2 mapSize, cellSpan; uniform float goOn, detailOn;
+        vec4 det(sampler2D t, vec2 a, vec2 b, float k) { return mix(texture2D(t, b), texture2D(t, a), k) - 0.5; }
+        void main() { float tWat = 0.0, tShore = 0.0;`)
+        .replace("#include <map_fragment>", `
+          vec4 ph = texture2D(map, vMapUv, uHi > 0.5 ? -0.7 : -0.3);
+          float gd = length(vW3 - cameraPosition);
+          vec4 wA = vec4(0.0), wB = vec4(0.0);
+          #ifndef LOW3
+            wA = texture2D(terA, vW3.xz / cellSpan); wB = texture2D(terB, vW3.xz / cellSpan);
+          #else
+            wB.r = vWat;
+          #endif
+          // the photo is hazy: a little more contrast and colour
+          vec3 pc = landCol(ph.rgb);
+          vec3 sc = sqrt(ph.rgb);
+          // water: the cells of the river, their border refined by the colour of the photo (dark or bluish)
+          float blue = smoothstep(-0.03, 0.05, sc.b - max(sc.r, sc.g * 0.96) + 0.02) + smoothstep(0.42, 0.30, dot(sc, vec3(0.333)));
+          if (wB.r > 0.02) {
+            float wm = wB.r + (clamp(blue, 0.0, 1.0) - 0.5) * 0.55 + (texture2D(uCloudTex, vW3.xz / 61.0).b - 0.5) * 0.25;
+            tWat = smoothstep(0.47, 0.62, wm); tShore = smoothstep(0.30, 0.50, wm) * (1.0 - tWat);
           }
-          if (goOn > 0.5) { vec4 gg = texture2D(goTex, vW3.xz / mapSize); diffuseColor.rgb = mix(diffuseColor.rgb, gg.rgb, gg.a * 0.85); }
-          float fv = texture2D(fogTex, vW3.xz / fogSize).r;
-          diffuseColor.rgb *= mix(0.52, 1.0, fv);`);
+          pc *= 1.0 - tShore * 0.35;
+          // detail by the kind of ground in two sizes, fading out with the distance; the kind of field (plough, wheat, crop)
+          // follows the colour of the photo
+          float dk = clamp(1.0 - (gd - 160.0) / 700.0, 0.0, 1.0);
+          #ifdef LOW3
+            // one cheap grain near the camera
+            if (gd < 420.0) pc *= 1.0 + (texture2D(detA, vW3.xz / 13.0).r - 0.5) * 0.75 * clamp(1.0 - (gd - 120.0) / 300.0, 0.0, 1.0) * (1.0 - tWat);
+          #else
+          if (dk > 0.0) {
+            float nr = clamp(1.0 - (gd - 60.0) / 260.0, 0.0, 1.0) * 0.72;
+            vec2 tu = vW3.xz / 9.0, tu2 = vW3.zx / 37.0 + 0.37;
+            vec4 dA = det(detA, tu, tu2, nr), dB = det(detB, tu, tu2, nr);
+            if (wB.b > 0.01) dA = mix(dA, det(detA, tu.yx, tu2.yx, nr), wB.b);
+            float green = smoothstep(0.0, 0.03, ph.g - ph.r), wheat = (1.0 - green) * smoothstep(0.45, 0.65, (ph.g - ph.b) / max(ph.r, 0.01));
+            float dF = mix(mix(dA.g, dA.b, wheat), dA.a * 0.8, green);
+            float d = wA.r * dA.r + wA.g * dF + wA.b * dB.a + wA.a * dB.b * 0.7 + wB.g * dB.r;
+            // the low sun grazes the grain: compare with the height a little towards the sun
+            #ifndef MED3
+            if (nr > 0.02) {
+              vec2 so = uSunDir.xz * 0.010; vec4 eA = texture2D(detA, tu + so) - 0.5, eB = texture2D(detB, tu + so) - 0.5; if (wB.b > 0.5) eA = texture2D(detA, tu.yx + so.yx) - 0.5;
+              float d2 = wA.r * eA.r + wA.g * mix(mix(eA.g, eA.b, wheat), eA.a * 0.8, green) + wA.b * eB.a + wA.a * eB.b * 0.7 + wB.g * eB.r;
+              d = d * 0.7 - (d2 - d) * 0.85 * nr;
+            }
+            #endif
+            d *= 1.0 - tWat;
+            pc *= clamp(1.0 + d * 2.1 * dk, 0.25, 2.2);
+            // patches of slightly different colour, so large meadows do not look painted
+            vec2 pn = texture2D(uCloudTex, vW3.xz / 140.0).gb - 0.5; pc *= 1.0 + vec3(pn.x * 0.35, pn.x * 0.12, pn.y * 0.25) * dk;
+          }
+          #endif
+          // the ground is darker close to trees and houses
+          float ao = texture2D(aoTex, vW3.xz / mapSize).r; pc *= mix(1.0, ao, uHi > 0.5 ? 0.62 : 0.85);
+          diffuseColor.rgb = pc;
+          if (goOn > 0.5) { vec4 gg = texture2D(goTex, vW3.xz / mapSize); if (vW3.x > 0.0 && vW3.z > 0.0 && vW3.x < mapSize.x && vW3.z < mapSize.y) { diffuseColor.rgb = mix(diffuseColor.rgb, gg.rgb, gg.a * 0.8); tWat *= 1.0 - gg.a; } }`)
+        .replace("#include <opaque_fragment>", `
+          if (tWat > 0.0) {
+            vec3 vd = normalize(cameraPosition - vW3); vec2 wp = vW3.xz;
+            float far = clamp(gd / 900.0, 0.0, 1.0);
+            vec2 w1 = texture2D(uCloudTex, wp / 9.5 + uTime * vec2(0.050, 0.022)).ba - 0.5, w2 = texture2D(uCloudTex, wp / 26.0 - uTime * vec2(0.018, 0.026)).ab - 0.5;
+            vec3 wn = normalize(vec3((w1.x + w2.x) * mix(0.30, 0.07, far), 1.0, (w1.y + w2.y) * mix(0.30, 0.07, far)));
+            vec3 rf = reflect(-vd, wn); float fr = 0.03 + 0.97 * pow(1.0 - max(dot(wn, vd), 0.0), 5.0);
+            vec3 skyR = mix(uSkyHor, uSkyZen, pow(clamp(rf.y, 0.0, 1.0), 0.45)) * 1.15;
+            float cs = cloudShade(vW3); vec3 body = mix(vec3(0.030, 0.062, 0.058), ph.rgb * 0.55, 0.35) * (0.55 + 0.75 * cs) * (uSunCol * 0.7 + uSkyZen * 0.6);
+            vec3 wc = mix(body, skyR, clamp(fr * 1.15 + 0.10, 0.0, 1.0));
+            wc += uSunCol * pow(max(dot(rf, uSunDir), 0.0), 260.0) * 14.0 * cs;
+            float fo = texture2D(uCloudTex, wp / 9.0 + uTime * vec2(0.02, -0.013)).b; float edge = 1.0 - smoothstep(0.0, 0.55, tWat); wc = mix(wc, vec3(0.62, 0.66, 0.64) * (0.4 + 0.6 * cs), edge * smoothstep(0.48, 0.72, fo) * 0.55);
+            outgoingLight = mix(outgoingLight, wc, tWat);
+          }
+          #include <opaque_fragment>`);
     };
     terrain = new THREE.Mesh(geo, mat);
     terrain.receiveShadow = true;
     scene.add(terrain);
-    // the edges of the map: a dark skirt down to below the lowest point
-    const sk = [], low = -30;
-    const edge = (pts) => { for (let i = 0; i < pts.length - 1; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1]; const h0 = hS(x0, y0), h1 = hS(x1, y1); sk.push(x0, h0, y0, x1, h1, y1, x0, low, y0, x1, h1, y1, x1, low, y1, x0, low, y0); } };
-    const line = (fx) => { const p = []; for (let t = 0; t <= 64; t++) p.push(fx(t / 64)); return p; };
-    edge(line((t) => [t * m.w, 0])); edge(line((t) => [m.w, t * m.h])); edge(line((t) => [m.w - t * m.w, m.h])); edge(line((t) => [0, m.h - t * m.h]));
-    const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.Float32BufferAttribute(sk, 3)); sg.computeVertexNormals();
-    scene.add(new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ color: 0x3a3428, side: THREE.DoubleSide })));
-    const base = new THREE.Mesh(new THREE.PlaneGeometry(m.w * 8, m.h * 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x1b2026 }));
-    base.position.set(m.w / 2, low, m.h / 2); scene.add(base);
+    buildApron(mat);
+  }
+  // the land around the map: a coarse mesh with the mirrored picture, up to the horizon; a short skirt hides the seam
+  function buildApron(mat) {
+    const m = W3.m, ext = 2600, st = 40, pos = [], uv = [], idx = [], gx = [], gy = [];
+    const line = (L, a) => { for (let v = -ext; v < 0; v += v < -800 ? 130 : st) a.push(v); for (let i = 0, n = Math.round(L / st); i <= n; i++) a.push(L * i / n); for (let v = st; v <= ext; v += v >= 800 ? 130 : st) a.push(L + v); };
+    line(m.w, gx); line(m.h, gy);
+    const W = gx.length; for (const y of gy) for (const x of gx) { pos.push(x, hS(x, y), y); uv.push(x / m.w, y / m.h); }
+    for (let j = 0; j < gy.length - 1; j++) for (let i = 0; i < W - 1; i++) { if (gx[i] >= 0 && gx[i + 1] <= m.w && gy[j] >= 0 && gy[j + 1] <= m.h) continue; const a = j * W + i, b = a + 1, c = a + W, d = c + 1; idx.push(a, c, b, b, c, d); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    { const mir = (v, L) => { v = Math.abs(v) % (2 * L); return v > L ? 2 * L - v : v; }, w = []; for (const y of gy) for (const x of gx) w.push(watAt(mir(x, m.w), mir(y, m.h))); g.setAttribute("wat", new THREE.Float32BufferAttribute(w, 1)); }
+    const ap = new THREE.Mesh(g, mat); ap.receiveShadow = false; ap.position.y = -0.03; scene.add(ap);
+    const sk = [], su = [], sn = [];
+    const edge = (n, fx) => { for (let i = 0; i < n; i++) { const [x0, y0] = fx(i / n), [x1, y1] = fx((i + 1) / n), h0 = meshH(x0, y0) + 0.02, h1 = meshH(x1, y1) + 0.02; for (const [x, h, y] of [[x0, h0, y0], [x1, h1, y1], [x0, h0 - 5, y0], [x1, h1, y1], [x1, h1 - 5, y1], [x0, h0 - 5, y0]]) { sk.push(x, h, y); su.push(x / m.w, y / m.h); sn.push(0, 1, 0); } } };
+    edge(m.cw, (t) => [t * m.w, 0]); edge(m.ch, (t) => [m.w, t * m.h]); edge(m.cw, (t) => [m.w - t * m.w, m.h]); edge(m.ch, (t) => [0, m.h - t * m.h]);
+    const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.Float32BufferAttribute(sk, 3)); sg.setAttribute("uv", new THREE.Float32BufferAttribute(su, 2)); sg.setAttribute("normal", new THREE.Float32BufferAttribute(sn, 3)); sg.setAttribute("wat", new THREE.Float32BufferAttribute(new Float32Array(sn.length / 3), 1));
+    const sm = mat.clone(); sm.onBeforeCompile = mat.onBeforeCompile; sm.key3 = mat.key3; sm.side = THREE.DoubleSide; scene.add(new THREE.Mesh(sg, sm));
+  }
+  // soft darkness under trees and along houses, one pixel per 2 m; filled when the trees and houses are placed
+  let aoCv = null;
+  function aoTexture(m) {
+    aoCv = document.createElement("canvas"); aoCv.width = Math.ceil(m.w / 2); aoCv.height = Math.ceil(m.h / 2);
+    const c = aoCv.getContext("2d"); c.fillStyle = "#fff"; c.fillRect(0, 0, aoCv.width, aoCv.height);
+    const t = new THREE.CanvasTexture(aoCv); t.flipY = false; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; return t;
+  }
+  function paintAo(pts) {
+    const c = aoCv.getContext("2d"), sp = document.createElement("canvas"); sp.width = sp.height = 32; const q = sp.getContext("2d"), g = q.createRadialGradient(16, 16, 1, 16, 16, 16);
+    g.addColorStop(0, "rgba(0,0,0,0.62)"); g.addColorStop(0.55, "rgba(0,0,0,0.34)"); g.addColorStop(1, "rgba(0,0,0,0)"); q.fillStyle = g; q.fillRect(0, 0, 32, 32);
+    const blob = (p, r) => c.drawImage(sp, (p[0] - r + 0.8) / 2, (p[1] - r + 0.9) / 2, r, r);
+    for (const p of pts.spruce) blob(p, 4.6); for (const p of pts.broad) blob(p, 5.6); for (const p of pts.bush) blob(p, 2.9);
+    c.filter = "blur(1px)"; c.fillStyle = "rgba(0,0,0,0.6)";
+    for (const h of W3.m.houses) { c.save(); c.translate(h.x / 2, h.y / 2); c.rotate(h.ang || 0); c.fillRect(-h.l / 4 - 0.8, -h.w / 4 - 0.8, h.l / 2 + 1.6, h.w / 2 + 1.6); c.restore(); }
+    c.filter = "none"; aoTex.needsUpdate = true;
   }
   // craters are drawn into the terrain picture by play.js; upload it again now and then (it is large)
-  let texDirty = false, texT = 0;
-  R3.terrainChanged = () => { texDirty = true; };
-  function updateFog() {
-    const S = W3.S;
-    for (let i = 0; i < S.fog.length; i++) fogData[i] = S.fog[i] ? 255 : 0;
+  // (for the 2D view); in 3D they are decals
+  R3.crater = (x, y, r) => { if (FX.decal) FX.decal(x, y, r * 1.15, 0); };
+  let fogShow = null, watAt = null;
+  function updateFog(dt) {
+    const S = W3.S, k = Math.min(1, dt * 3.2);
+    for (let i = 0; i < S.fog.length; i++) { fogShow[i] += ((S.fog[i] ? 255 : 0) - fogShow[i]) * k; fogData[i] = fogShow[i]; }
     fogTex.needsUpdate = true;
   }
   function updateGo(P) {
@@ -334,107 +420,67 @@
   /* =====================================================================================
      Forests, houses, bridges
      ===================================================================================== */
-  let trees = [], treeHide = null, houses = null;
-  const HIDE_N = 32;
+  let treeHide = null, houses = null;
+  const HIDE_N = F.HIDE_N;
   /* Graphics quality (menu "Graphics"): "auto" measures the frame rate and steps down while the frames are slow
      (weak graphics cards) and up again while they are fast; the level found is kept for the next battle.
      dpr: largest pixel ratio (below 1 the picture is drawn smaller and scaled up), shadow: size of the shadow map,
-     lod: distance (m) beyond which trees and bushes are drawn simple, detail: detail textures of the ground. */
+     cards: distance (m) up to which trees are leaf cards (beyond: pictures of them), detail: detail of the ground,
+     post: picture finish (bloom, grading) with msaa samples, rich: reflections, light of explosions, second cloud layer,
+     grass: tufts per side of the grid and their spacing (m), sprites: most effect sprites at once, fx: number of parts of an effect. */
   const GFX = {
-    high: { dpr: 1.5, shadow: 2048, treeShadow: true, bushShadow: true, lod: 600, detail: 1 },
-    medium: { dpr: 1, shadow: 2048, treeShadow: true, bushShadow: false, lod: 320, detail: 1 },
-    low: { dpr: 0.7, shadow: 1024, treeShadow: false, bushShadow: false, lod: 150, detail: 0 },
+    high: { dpr: 1.5, shadow: 3072, treeShadow: true, bushShadow: true, cards: 330, detail: 1, post: true, msaa: 4, rich: true, tier: "", grass: 210, grassStep: 1.05, sprites: 2400, fx: 1 },
+    medium: { dpr: 1, shadow: 2048, treeShadow: true, bushShadow: false, cards: 150, detail: 1, post: true, msaa: 2, rich: true, tier: "MED3", grass: 120, grassStep: 1.45, sprites: 1300, fx: 0.75 },
+    low: { dpr: 0.7, shadow: 1024, treeShadow: false, bushShadow: false, cards: 0, detail: 0, post: false, msaa: 0, rich: false, tier: "LOW3", grass: 0, grassStep: 2, sprites: 500, fx: 0.4 },
+    minimal: { dpr: 0.5, shadow: 512, noShadow: true, treeShadow: false, bushShadow: false, cards: 0, detail: 0, post: false, msaa: 0, rich: false, tier: "LOW3", grass: 0, grassStep: 2, sprites: 260, fx: 0.3 },
   };
-  const GFX_ORDER = ["high", "medium", "low"];
+  const GFX_ORDER = ["high", "medium", "low", "minimal"];
   let gfxLevel = "high", gfxAuto = null;
   R3.gfxSetting = () => { const s = AS.Store.get("gfx", "auto"); return GFX[s] ? s : "auto"; };
   R3.gfxLevel = () => gfxLevel;
-  R3.info = () => renderer && { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+  R3.info = () => renderer && { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, sprites: FX.live };
   R3.setGfx = function (s) { AS.Store.set("gfx", s); if (scene) gfxStart(); };
   R3.gfxLabel = () => { const s = R3.gfxSetting(); return "Graphics: " + (s === "auto" ? "auto" + (scene ? " (" + gfxLevel + ")" : "") : s); };
-  R3.cycleGfx = () => { const L = ["auto", "high", "medium", "low"]; R3.setGfx(L[(L.indexOf(R3.gfxSetting()) + 1) % L.length]); };
+  R3.cycleGfx = () => { const L = ["auto", "high", "medium", "low", "minimal"]; R3.setGfx(L[(L.indexOf(R3.gfxSetting()) + 1) % L.length]); };
+  // the first battle on a device: a careful guess by the name of the graphics card, measured from then on
+  function guess() {
+    let n = ""; try { const gl = renderer.getContext(), x = gl.getExtension("WEBGL_debug_renderer_info"); n = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch (e) { /* unknown */ }
+    if (/swiftshader|llvmpipe|software|basic render/i.test(n)) return "minimal";
+    if (/mali|powervr|adreno|intel.*(hd|uhd) graphics|geforce (gt |mx|[4-9]\d\dm?\b)|radeon.*(hd|r[2-7]\b|vega)/i.test(n)) return "medium";
+    return "high";
+  }
   function gfxStart() {
-    const s = R3.gfxSetting(), kept = AS.Store.get("gfxAuto", "high");
+    const s = R3.gfxSetting(), kept = AS.Store.get("gfxLevel", "") || guess();
     gfxLevel = s !== "auto" ? s : GFX[kept] ? kept : "high";
-    gfxAuto = s === "auto" ? { t: -3, n: 0, sum: 0, down: false } : null;
+    gfxAuto = s === "auto" ? { t: -4, n: 0, sum: 0, down: false, last: 0 } : null;
     applyGfx();
   }
   function applyGfx() {
-    const q = GFX[gfxLevel];
+    const q = GFX[gfxLevel]; X.q = q;
+    if (sun) sun.castShadow = !q.noShadow;
     if (sun && sun.shadow.mapSize.x !== q.shadow) { sun.shadow.mapSize.set(q.shadow, q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-    if (tUni) tUni.detailOn.value = q.detail;
+    if (tUni) { tUni.detailOn.value = q.detail; F.quality(q); }
+    E.applyQuality(scene, q);
   }
   // auto: windows of 4 s (after 3 s for loading); below 40 frames/s one level down, above 57 one level up (not again
   // after a step down in this battle, so it does not swing)
-  function gfxMeasure(dt) {
-    const a = gfxAuto;
-    if (!a || !(dt > 0)) return;
+  function gfxMeasure() {
+    const a = gfxAuto, now = performance.now(); // the real time: the time of the game is capped
+    if (!a) return;
+    const dt = (now - a.last) / 1000; a.last = now;
+    if (!(dt > 0) || dt > 2 || document.hidden) return;
     a.t += dt;
     if (a.t <= 0) return;
     a.n++; a.sum += dt;
-    if (a.t < 4) return;
+    const crawl = a.n >= 8 && a.sum > 1.2 && a.n / a.sum < 16; // far too slow: do not wait, go down two levels
+    if (a.t < 4 && !crawl) return;
     const fps = a.n / a.sum, i = GFX_ORDER.indexOf(gfxLevel);
     let to = i;
-    if (fps < 40 && i < GFX_ORDER.length - 1) { to = i + 1; a.down = true; } else if (fps > 57 && i > 0 && !a.down) to = i - 1;
+    if (fps < (gfxLevel === "low" ? 24 : 40) && i < GFX_ORDER.length - 1) { to = Math.min(GFX_ORDER.length - 1, i + (crawl ? 2 : 1)); a.down = true; } else if (fps > 57 && i > 0 && !a.down) to = i - 1;
     a.t = 0; a.n = 0; a.sum = 0;
     if (to === i) return;
-    gfxLevel = GFX_ORDER[to]; AS.Store.set("gfxAuto", gfxLevel); applyGfx();
+    gfxLevel = GFX_ORDER[to]; AS.Store.set("gfxLevel", gfxLevel); applyGfx();
     a.t = -1.5;
-  }
-  /* Foliage and bark: two small textures drawn by code, laid over crowns, bushes and trunks by triplanar projection
-     in object space (so the low-poly shapes get no seams); the position of each tree shifts the pattern, so
-     neighbours do not look alike. Crown or trunk is told by the vertex colour (crowns are light, trunks brown). */
-  let foliageTex = null;
-  function foliageTextures() {
-    if (foliageTex) return foliageTex;
-    const mk = (n, draw) => { const cv = document.createElement("canvas"); cv.width = cv.height = n; draw(cv.getContext("2d"), n); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); return t; };
-    const R = prng(2718), wrap = (c, n, f) => { for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) f(dx, dy); };
-    const leaf = mk(256, (c, N) => {
-      c.fillStyle = "#6e6e6e"; c.fillRect(0, 0, N, N);
-      // dark gaps between the clumps of leaves
-      for (let i = 0; i < 70; i++) { const x = R() * N, y = R() * N, r = 6 + R() * 14, v = 40 + R() * 30; wrap(c, N, (dx, dy) => { c.fillStyle = `rgba(${v},${v},${v},0.55)`; c.beginPath(); c.ellipse(x + dx, y + dy, r, r * 0.7, R() * 3, 0, 7); c.fill(); }); }
-      // the leaves: small ellipses in many shades, lighter on top
-      for (let i = 0; i < 2600; i++) {
-        const x = R() * N, y = R() * N, a = R() * Math.PI, rx = 2.2 + R() * 4, ry = 1 + R() * 1.8, v = 120 + R() * 135, warm = (R() - 0.5) * 18;
-        wrap(c, N, (dx, dy) => { c.fillStyle = `rgb(${v + warm},${v},${v - warm})`; c.beginPath(); c.ellipse(x + dx, y + dy, rx, ry, a, 0, 7); c.fill(); });
-        if (R() < 0.3) wrap(c, N, (dx, dy) => { c.fillStyle = "rgba(255,255,240,0.35)"; c.beginPath(); c.ellipse(x + dx - 0.6, y + dy - 0.6, rx * 0.5, ry * 0.4, a, 0, 7); c.fill(); });
-      }
-    });
-    const bark = mk(128, (c, N) => {
-      c.fillStyle = "#a8a8a8"; c.fillRect(0, 0, N, N);
-      for (let i = 0; i < 140; i++) { const x = R() * N, w = 1 + R() * 3, v = R() < 0.6 ? 60 + R() * 50 : 190 + R() * 50, y0 = R() * N, l = 20 + R() * 90; wrap(c, N, (dx, dy) => { c.fillStyle = `rgba(${v},${v},${v},0.7)`; c.fillRect(x + dx, y0 + dy, w, l); }); }
-      for (let i = 0; i < 40; i++) { const y = R() * N, x = R() * N; wrap(c, N, (dx, dy) => { c.fillStyle = "rgba(50,50,50,0.5)"; c.fillRect(x + dx, y + dy, 6 + R() * 10, 1.2); }); }
-    });
-    foliageTex = { leaf, bark };
-    return foliageTex;
-  }
-  function treeMaterial(hideTrees = true) {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), tx = foliageTextures();
-    if (hideTrees) treeHide = { hide: { value: Array.from({ length: HIDE_N }, () => new THREE.Vector3(-1e5, -1e5, 0)) }, hideN: { value: 0 } };
-    const hide = hideTrees ? treeHide : null;
-    mat.customProgramCacheKey = () => (hideTrees ? "foliage-hide" : "foliage"); // the same onBeforeCompile source would share one program
-    mat.onBeforeCompile = (sh) => {
-      sh.uniforms.leafTex = { value: tx.leaf }; sh.uniforms.barkTex = { value: tx.bark };
-      if (hide) Object.assign(sh.uniforms, hide);
-      // see-through: decided once per tree (its position is the same for all its vertices), not per pixel
-      sh.vertexShader = "varying float vHide;\nvarying vec3 vObjP;\nvarying vec3 vObjN;\nvarying float vLeaf;\nvarying vec2 vOff;\n" + (hide ? `uniform vec3 hide[${HIDE_N}];\nuniform int hideN;\n` : "") +
-        sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
-        vHide = 0.0;` + (hide ? `
-        vec2 io = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz;
-        for (int i = 0; i < ${HIDE_N}; i++) { if (i >= hideN) break; if (distance(io, hide[i].xy) < hide[i].z) { vHide = 1.0; break; } }` : "") + `
-        vObjP = position; vObjN = normal; vLeaf = color.g > 0.5 ? 1.0 : 0.0; vOff = vec2(instanceMatrix[3].x, instanceMatrix[3].z) * 0.37;`);
-      sh.fragmentShader = `varying float vHide;\nvarying vec3 vObjP;\nvarying vec3 vObjN;\nvarying float vLeaf;\nvarying vec2 vOff;\nuniform sampler2D leafTex;\nuniform sampler2D barkTex;\n` +
-        sh.fragmentShader.replace("void main() {", hide ? `void main() {
-        if (vHide > 0.5 && mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y) * 2.0, 4.0) > 0.5) discard;` : "void main() {")
-        .replace("#include <color_fragment>", `#include <color_fragment>
-        {
-          vec3 w = pow(abs(normalize(vObjN)), vec3(4.0)); w /= (w.x + w.y + w.z);
-          vec3 tl = texture2D(leafTex, vObjP.zy * 0.42 + vOff).rgb * w.x + texture2D(leafTex, vObjP.xz * 0.42 + vOff.yx).rgb * w.y + texture2D(leafTex, vObjP.xy * 0.42 - vOff).rgb * w.z;
-          vec3 tb = texture2D(barkTex, vec2(atan(vObjP.z, vObjP.x) * 0.48, vObjP.y * 0.35) + vOff).rgb;
-          diffuseColor.rgb *= mix(tb * 1.25, tl * 1.35, vLeaf);
-        }`);
-    };
-    return mat;
   }
   function colorGeo(geo, col) {
     const n = geo.attributes.position.count, a = new Float32Array(n * 3);
@@ -526,76 +572,23 @@
     }
     return { bushes, trees };
   }
-  /* Instanced trees and bushes are cut into tiles of the map: three.js leaves out the tiles outside the view and
-     outside the shadow box (one instanced mesh for the whole map is always drawn in full). Each tile has a detailed
-     and a simple version; the simple one is drawn beyond the distance of the graphics quality. */
-  const TILE3 = 256;
-  let lodTiles = [];
-  function instTiles(kind, geoHi, geoLo, mat, pts, place) {
-    const groups = new Map();
-    for (const p of pts) { const k = Math.floor(p[0] / TILE3) * 1024 + Math.floor(p[1] / TILE3); let g = groups.get(k); if (!g) groups.set(k, (g = [])); g.push(p); }
-    const mt = new THREE.Matrix4(), col = new THREE.Color();
-    for (const list of groups.values()) {
-      const t = { kind, ims: [], x: 0, y: 0, z: 0 };
-      for (const geo of [geoHi, geoLo]) {
-        const im = new THREE.InstancedMesh(geo, mat, list.length);
-        list.forEach((p, i) => { place(p, mt, col); im.setMatrixAt(i, mt); im.setColorAt(i, col); });
-        im.computeBoundingSphere(); im.receiveShadow = true;
-        scene.add(im); trees.push(im); t.ims.push(im);
-      }
-      const bs = t.ims[0].boundingSphere; t.x = bs.center.x; t.y = bs.center.z; t.z = bs.center.y; t.r = bs.radius;
-      lodTiles.push(t);
-    }
-  }
-  // each frame: detailed or simple version, shadows after the graphics quality
-  function updateLod() {
-    const q = GFX[gfxLevel], cp = camera.position;
-    for (const t of lodTiles) {
-      const near = Math.hypot(t.x - cp.x, t.y - cp.z, t.z - cp.y) - t.r < q.lod, sh = t.kind === "tree" ? q.treeShadow : q.bushShadow;
-      t.ims[0].visible = near; t.ims[1].visible = !near; t.ims[0].castShadow = t.ims[1].castShadow = sh;
-    }
-  }
-  function buildHedges(mat, pts) {
-    if (!pts.length) return;
-    // a bush: three squashed low-poly balls, darker at the bottom (simple version: one ball)
-    const ball = (r, x, y, z) => { const g = new THREE.IcosahedronGeometry(r, 0).translate(x, y, z), p = g.attributes.position, col = new Float32Array(p.count * 3);
-      for (let i = 0; i < p.count; i++) { const v = 0.62 + 0.38 * U.clamp((p.getY(i) - 0.1) / 1.6, 0, 1); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = v; }
-      g.setAttribute("color", new THREE.BufferAttribute(col, 3)); return g; };
-    const geo = merge([ball(1.0, 0, 0.75, 0), ball(0.8, 0.75, 0.6, 0.25), ball(0.75, -0.7, 0.55, -0.2)]), geoLo = merge([ball(1.15, 0, 0.7, 0).scale(1.2, 1, 1)]);
-    const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
-    instTiles("bush", geo, geoLo, mat, pts, ([x, y, a, b, c], mt, col) => {
-      const s = 1.1 + a * 1.2; q.setFromAxisAngle(up, b * 6.283);
-      mt.compose(v.set(x, meshH(x, y) - 0.25, y), q, sc.set(s * (0.9 + c * 0.4), s * (0.75 + b * 0.5), s));
-      col.setRGB(0.24 + c * 0.1, 0.34 + a * 0.12, 0.16 + b * 0.06);
-    });
-  }
   function buildForest(P) {
     const m = W3.m, K = M.K, C = M.CELL, rnd = U.rng(m.desc.seed + 5);
-    const trunk = [0.42, 0.33, 0.24];
-    const conifer = merge([colorGeo(new THREE.CylinderGeometry(0.25, 0.35, 4, 5).translate(0, 2, 0), trunk), colorGeo(new THREE.ConeGeometry(2.6, 8, 7).translate(0, 7.5, 0), [1, 1, 1]), colorGeo(new THREE.ConeGeometry(2.0, 6, 7).translate(0, 11.5, 0), [1, 1, 1])]);
-    const broad = merge([colorGeo(new THREE.CylinderGeometry(0.3, 0.45, 6, 5).translate(0, 3, 0), trunk), colorGeo(new THREE.IcosahedronGeometry(3.6, 1).scale(1, 0.85, 1).translate(0, 9, 0), [1, 1, 1]), colorGeo(new THREE.IcosahedronGeometry(2.6, 1).translate(1.4, 11, 0.6), [1, 1, 1])]);
-    // the simple versions for the distance: about a quarter of the triangles
-    const coniferLo = merge([colorGeo(new THREE.CylinderGeometry(0.25, 0.35, 4, 3).translate(0, 2, 0), trunk), colorGeo(new THREE.ConeGeometry(2.6, 8, 5).translate(0, 7.5, 0), [1, 1, 1]), colorGeo(new THREE.ConeGeometry(2.0, 6, 5).translate(0, 11.5, 0), [1, 1, 1])]);
-    const broadLo = merge([colorGeo(new THREE.CylinderGeometry(0.3, 0.45, 6, 3).translate(0, 3, 0), trunk), colorGeo(new THREE.IcosahedronGeometry(3.9, 0).scale(1, 0.85, 1).translate(0, 9, 0), [1, 1, 1]), colorGeo(new THREE.IcosahedronGeometry(2.8, 0).translate(1.4, 11, 0.6), [1, 1, 1])]);
-    const pts = [[], []];
+    const pts = { spruce: [], broad: [], bush: [] };
     for (let j = 0; j < m.ch; j++) for (let i = 0; i < m.cw; i++) {
       const k = j * m.cw + i;
       if (m.ter[k] !== K.FOREST) continue;
-      for (let t = 0; t < 2; t++) pts[rnd() < 0.55 ? 0 : 1].push([(i + rnd()) * C, (j + rnd()) * C, rnd(), rnd(), rnd()]);
+      for (let t = 0; t < 2; t++) pts[rnd() < 0.55 ? "spruce" : "broad"].push([(i + rnd()) * C, (j + rnd()) * C, rnd(), rnd(), rnd()]);
     }
     const t0 = performance.now(), hedge = hedgePoints(P);
-    R3.stats = { hedgeMs: Math.round(performance.now() - t0), bushes: hedge.bushes.length, hedgeTrees: hedge.trees.length, trees: pts[0].length + pts[1].length };
-    pts[1].push(...hedge.trees);
-    const mat = treeMaterial(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
-    [[conifer, coniferLo], [broad, broadLo]].forEach(([geo, geoLo], g) => {
-      if (!pts[g].length) return;
-      instTiles("tree", geo, geoLo, mat, pts[g], ([x, y, a, b, c], mt, col) => {
-        const s = 0.85 + a * 0.45; q.setFromAxisAngle(up, b * 6.283);
-        mt.compose(v.set(x, hS(x, y) - 0.4, y), q, sc.set(s, s * (0.9 + c * 0.25), s));
-        if (g === 0) col.setRGB(0.20 + c * 0.06, 0.30 + a * 0.08, 0.17 + b * 0.04); else col.setRGB(0.27 + c * 0.1, 0.38 + a * 0.1, 0.18 + b * 0.05);
-      });
-    });
-    buildHedges(treeMaterial(false), hedge.bushes); // low bushes stay solid
+    R3.stats = { hedgeMs: Math.round(performance.now() - t0), bushes: hedge.bushes.length, hedgeTrees: hedge.trees.length, trees: pts.spruce.length + pts.broad.length };
+    pts.broad.push(...hedge.trees); pts.bush = hedge.bushes;
+    paintAo(pts);
+    // the forests go on outside the map (mirrored, up to 700 m)
+    for (const key of ["spruce", "broad"]) for (const p of pts[key].slice()) for (const [x, y] of [[-p[0], p[1]], [2 * m.w - p[0], p[1]], [p[0], -p[1]], [p[0], 2 * m.h - p[1]], [-p[0], -p[1]], [2 * m.w - p[0], -p[1]], [-p[0], 2 * m.h - p[1]], [2 * m.w - p[0], 2 * m.h - p[1]]])
+      if (x > -700 && y > -700 && x < m.w + 700 && y < m.h + 700) pts[key].push([x, y, p[2], p[3], p[4]]);
+    F.build(scene, pts); treeHide = F.hideU;
+    F.buildGrass(scene, { height: hTex, terA: groundTex[0], terB: groundTex[1], photo: terrainTex, cellSpan: tUni.cellSpan.value, cellN: new THREE.Vector2(m.cw, m.ch) });
   }
   /* ---------- houses ----------
      All houses of the map are one merged geometry with UVs in metres: the walls are cut into bays of about 3.2 m,
@@ -930,7 +923,12 @@
         if (o.isMesh) {
           o.castShadow = true; o.receiveShadow = true;
           const ms = Array.isArray(o.material) ? o.material : [o.material];
-          for (const mm of ms) { if ("metalness" in mm) { mm.metalness = 0; mm.roughness = Math.max(0.75, mm.roughness || 0); mm.metalnessMap = null; } if (info.double) mm.side = THREE.DoubleSide; }
+          for (const mm of ms) {
+            if ("metalness" in mm) { mm.metalness = 0.12; mm.roughness = 0.62; mm.metalnessMap = null; mm.roughnessMap = null; mm.envMapIntensity = 1.15; }
+            mm.color.multiplyScalar(id.startsWith("inf_") ? 1.25 : 1.42); mm.defines = Object.assign(mm.defines || {}, { UNIT3: 1 }); // the textures are dark; a light rim keeps the shapes readable
+            if (mm.map) mm.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+            if (info.double) mm.side = THREE.DoubleSide;
+          }
         }
         if (o.name === "hull") hull = o;
         if (o.name === "turret") turret = o;
@@ -968,6 +966,11 @@
           }
           turret = piv;
         }
+        // the muzzle: the foremost part of the turret (in the coordinates of the turret group)
+        sc.updateMatrixWorld(true);
+        const inv = new THREE.Matrix4().copy(turret.matrixWorld).invert(), q = new THREE.Vector3(), all = [];
+        turret.traverse((o) => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) { q.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv); all.push([q.x, q.y, q.z]); } });
+        if (all.length) { let mx = -1e9; for (const a of all) mx = Math.max(mx, a[0]); const tip = all.filter((a) => a[0] > mx - 0.25), c = [0, 0]; for (const a of tip) { c[0] += a[1]; c[1] += a[2]; } e.muzzle = new THREE.Vector3(mx, c[0] / tip.length, c[1] / tip.length); }
       }
       if (info.tail) splitTail(sc, info.tail, e);
       const bb = new THREE.Box3().setFromObject(sc);
@@ -979,6 +982,7 @@
     if (location.protocol === "file:") remote(); else loader.load(R3.modelFile(id), ok, undefined, remote);
     return e;
   }
+  R3.loadingModels = () => { let n = 0; for (const e of models.values()) if (e.state === "loading") n++; return n; };
   R3.preload = function (types) { if (!R3.ready) return; for (const t of types) model(AS.TYPES[t] ? modelId(AS.TYPES[t]) : t); };
 
   /* =====================================================================================
@@ -1066,9 +1070,18 @@
       const cb = codeBody(T, T.nat === "*" ? (u.side || "*") : T.nat);
       v.body = cb.root; v.turret = cb.turret; top = cb.top; mast = cb.rotor; v.kind = md.state === "loading" ? "wait" : "code";
     }
-    v.obj.add(v.body); v.top = top;
+    v.obj.add(v.body); v.top = top; v.muzzle = md.state === "ok" ? md.muzzle : null; v.turX = v.turret ? v.turret.position.x : 0;
     if (T.rotor) { v.rotor = makeRotor(T); v.rotor.position.copy(mast); v.obj.add(v.rotor); }
     v.obj.scale.setScalar(v.sc);
+  }
+  // where the gun of a unit ends, on the map (x, h, y)
+  function muzzleOf(u, ang) {
+    const v = vis.get(u.id), T = u.t;
+    if (v && v.obj.visible) {
+      if (v.turret && v.muzzle && !(T.icon === "mlrs" || T.icon === "sam")) { v.turret.updateWorldMatrix(true, false); const p = tmpV.copy(v.muzzle).applyMatrix4(v.turret.matrixWorld); return [p.x, p.y, p.z]; }
+      const L = (T.air ? 0.34 : 0.2) * (T.len || 6) * v.sc, h = v.obj.position.y + (T.air ? 0.42 : 0.85) * v.top * v.sc; return [u.x + Math.cos(ang) * L, h, u.y + Math.sin(ang) * L];
+    }
+    return [u.x + Math.cos(ang) * 1.6, ground(u.x, u.y) + (T.men ? 2.2 : 3) + (T.air ? u.alt : 0), u.y + Math.sin(ang) * 1.6];
   }
   // a FARP that is set up: four landing pads of steel matting following the ground, a camouflage net on poles over the
   // two fuel trucks, fuel bladders, ammunition crates, hoses to the pads, a tent and a windsock
@@ -1244,63 +1257,35 @@
     const obj = new THREE.Group(); obj.add(body);
     obj.scale.setScalar(visScale(T));
     const y = ground(w.x, w.y);
-    obj.position.set(w.x, y - (w.air ? 0.4 : 0.1), w.y);
-    obj.rotation.set(w.air ? 0.25 : 0, -w.ang, w.air ? -0.3 : 0.04, "YXZ");
+    const wk = { obj, w, body, base: y - (w.air ? 0.4 : 0.1), R: Math.max(4, (T.len || 6) * 0.62 * visScale(T)) * (T.plane ? 0.5 : 1), em: 0, born: W3.S.time, seed: Math.random() * 9 };
+    obj.position.set(w.x, wk.base, w.y);
+    const fresh = W3.S.time - w.time < 0.5;
+    if (w.air) {
+      // shot down in the air: it falls turning and burns on the ground
+      const u = W3.S.units.find((q) => !q.alive && q.type === w.type && Math.abs(q.x - w.x) < 0.5 && Math.abs(q.y - w.y) < 0.5), alt = u ? u.alt : 0;
+      if (fresh && alt > 4) wk.fall = { h: alt, v: 0, spin: (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 2.5), a: 0 };
+    } else if (fresh && turret && (T.icon === "tank" || T.icon === "ifv" || T.icon === "arty") && Math.random() < 0.55) {
+      // the ammunition goes up: the turret is thrown off and lands beside the hull
+      const a = Math.random() * 6.28, d = 1.5 + Math.random() * 2.2; wk.toss = { o: turret, x: turret.position.x, y0: turret.position.y, vx: Math.cos(a) * d, vz: Math.sin(a) * d, vy: 9 + Math.random() * 4, wx: 2 + Math.random() * 3, t: 0 };
+    }
+    obj.rotation.order = "YXZ"; obj.rotation.set(w.air && !wk.fall ? 0.25 : 0, -w.ang, w.air && !wk.fall ? -0.3 : 0.04);
+    if (!w.air) { const L = (T.len || 6) * 0.5 * visScale(T), c = Math.cos(w.ang), s = Math.sin(w.ang); obj.rotation.z = Math.atan2(ground(w.x + c * L, w.y + s * L) - ground(w.x - c * L, w.y - s * L), 2 * L) + 0.03; }
     if (turret) turret.rotation.y = -((w.tAng || w.ang) + 0.4 - w.ang);
     scene.add(obj);
-    return { obj, w };
+    return wk;
   }
   const darkCache = new Map();
   function darkOf(src) {
     let d = darkCache.get(src);
-    if (!d) { d = new THREE.MeshLambertMaterial({ map: src.map || null, color: 0x3a3532 }); darkCache.set(src, d); }
+    if (!d) { d = new THREE.MeshLambertMaterial({ map: src.map || null, color: 0x4a433e }); darkCache.set(src, d); }
     return d;
-  }
-
-  /* =====================================================================================
-     Particles: smoke (normal blending) and fire (additive), one draw call each
-     ===================================================================================== */
-  const PMAX = 4000;
-  let smoke = null, fire = null;
-  function particleLayer(additive) {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(PMAX * 3), 3));
-    geo.setAttribute("size", new THREE.BufferAttribute(new Float32Array(PMAX), 1));
-    geo.setAttribute("rgba", new THREE.BufferAttribute(new Float32Array(PMAX * 4), 4));
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { dot: { value: softDot() }, scale: { value: 600 } },
-      vertexShader: `attribute float size; attribute vec4 rgba; varying vec4 vC; uniform float scale;
-        void main() { vC = rgba; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = size * scale / max(1.0, -mv.z); }`,
-      fragmentShader: `uniform sampler2D dot; varying vec4 vC;
-        void main() { vec4 t = texture2D(dot, gl_PointCoord); gl_FragColor = vec4(vC.rgb, vC.a * t.a); if (gl_FragColor.a < 0.01) discard; }`,
-      transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-    });
-    const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = additive ? 3 : 2;
-    pts.userData.n = 0;
-    scene.add(pts);
-    return pts;
-  }
-  function puff(layer, x, h, y, size, r, g, b, a) {
-    const n = layer.userData.n;
-    if (n >= PMAX) return;
-    const A = layer.geometry.attributes;
-    A.position.array[n * 3] = x; A.position.array[n * 3 + 1] = h; A.position.array[n * 3 + 2] = y;
-    A.size.array[n] = size;
-    A.rgba.array[n * 4] = r; A.rgba.array[n * 4 + 1] = g; A.rgba.array[n * 4 + 2] = b; A.rgba.array[n * 4 + 3] = a;
-    layer.userData.n = n + 1;
-  }
-  function flush(layer) {
-    const A = layer.geometry.attributes;
-    A.position.needsUpdate = A.size.needsUpdate = A.rgba.needsUpdate = true;
-    layer.geometry.setDrawRange(0, layer.userData.n);
-    layer.userData.n = 0;
   }
 
   /* =====================================================================================
      Lines: rings, paths and markers on the ground (fat lines, width in pixels)
      ===================================================================================== */
-  let lines = null, tracers = null;
-  const LP = [], LC = [], TP = [], TC = [];
+  let lines = null;
+  const LP = [], LC = [];
   function lineLayer(width, opacity, depth) {
     const geo = new THREE.LineSegmentsGeometry();
     const mat = new THREE.LineMaterial({ linewidth: width, vertexColors: true, transparent: true, opacity, depthTest: depth, worldUnits: false });
@@ -1345,11 +1330,27 @@
   /* =====================================================================================
      Plates under the units (team colour), as in 2D
      ===================================================================================== */
-  let plates = null;
+  let plates = null, blobs = null, selR = null;
+  const ringTex = [];
+  function ringTexture(kind) {
+    if (ringTex[kind]) return ringTex[kind];
+    const N = 128, cv = document.createElement("canvas"); cv.width = cv.height = N; const c = cv.getContext("2d");
+    c.translate(N / 2, N / 2); c.strokeStyle = "#fff";
+    if (kind) { // selected: four bright brackets on a thin circle
+      c.globalAlpha = 0.55; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 55, 0, 7); c.stroke(); c.globalAlpha = 1; c.lineWidth = 7; c.shadowColor = "#fff"; c.shadowBlur = 5;
+      for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(0, 0, 56, i * Math.PI / 2 + 0.45, i * Math.PI / 2 + 1.12); c.stroke(); }
+    } else { // the side: a thin ring with a soft inner edge
+      const g = c.createRadialGradient(0, 0, 30, 0, 0, 60); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.82, "rgba(255,255,255,0.10)"); g.addColorStop(0.93, "rgba(255,255,255,0.8)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(-64, -64, 128, 128);
+    }
+    const t = (ringTex[kind] = new THREE.CanvasTexture(cv)); t.anisotropy = 4; return t;
+  }
   function buildPlates() {
-    plates = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 800);
-    plates.count = 0; plates.frustumCulled = false; plates.renderOrder = 1;
-    scene.add(plates);
+    const mk = (tex, color, opacity, order, uv, add) => {
+      const g = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); if (uv) { const a = g.attributes.uv; for (let i = 0; i < 4; i++) a.setXY(i, uv[0] + a.getX(i) * uv[2], uv[1] + a.getY(i) * uv[2]); }
+      const o = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ map: tex, color, transparent: true, opacity, depthWrite: false, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), 800);
+      o.count = 0; o.frustumCulled = false; o.renderOrder = order; scene.add(o); return o;
+    };
+    blobs = mk(FX.decTex, 0x000000, 0.62, 1, [0.5, 0, 0.5]); plates = mk(ringTexture(0), 0xffffff, 0.72, 2); selR = mk(ringTexture(1), 0xffffff, 1, 3);
   }
 
   /* =====================================================================================
@@ -1359,32 +1360,31 @@
     if (!R3.ready || !initRenderer()) return false;
     R3.leave();
     W3 = { m: S.map, S };
+    hillN = U.noise2(S.map.desc.seed + 3);
+    Object.assign(X, { m: S.map, S, P, hS, meshH, ground, q: GFX[gfxLevel] });
     scene = new THREE.Scene();
-    const sky = new THREE.Color(0xaebfcd);
-    scene.background = sky; scene.fog = new THREE.Fog(sky, 1500, 6000);
     camera = new THREE.PerspectiveCamera(42, U.W / U.H, 1, 9000);
-    hemi = new THREE.HemisphereLight(0xe2ecf5, 0x5d5a44, 1.25); scene.add(hemi);
-    sun = new THREE.DirectionalLight(0xfff1dc, 2.3);
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.00008; sun.shadow.normalBias = 0.04;
-    scene.add(sun); scene.add(sun.target);
-    lodTiles = []; tUni = null; gfxStart();
-    buildTerrain(P); buildBridges(); buildForest(P); buildHouses(); buildMen(); buildPlates();
-    smoke = particleLayer(false); fire = particleLayer(true);
-    lines = lineLayer(2.2, 0.85, true); tracers = lineLayer(1.6, 1, true);
+    E.enter(scene, P.scen); sun = E.sun;
+    tUni = null; gfxStart();
+    buildTerrain(P); buildBridges(); buildForest(P); buildHouses(); buildMen(); buildPlates(); buildFlags();
+    FX.enter(scene); applyGfx();
+    lines = lineLayer(2, 0.62, true);
+    rc = null; R3.chase = null;
     vis.clear(); wrecks3.length = 0;
     // models of all types in this battle
     R3.preload([...new Set(S.units.map((u) => u.type))].concat([S.player, S.enemy].flatMap((n) => { const s = (AS.SPECIALS || {})[n] || {}; return [s.plane, s.recon].filter(Boolean); }), ["lrauv"], [S.player, S.enemy].map((n) => "inf_" + n)));
     // the camera: from the 2D camera of the scenario
     const c = P.scen.camera || { x: S.map.w / 2, y: S.map.h / 2, z: 1 };
-    P.cam3 = { yaw: 0, pitch: 0.95, dist: U.clamp(900 / (c.z || 1), 120, 1700), h: hS(c.x, c.y) };
+    P.cam3 = { yaw: 0, pitch: 0.88, dist: U.clamp(780 / (c.z || 1), 120, 1700), h: hS(c.x, c.y) };
     R3.on = true; R3.show(true);
     return true;
   };
   R3.leave = function () {
     if (!scene) return;
     scene.traverse((o) => { if (o.geometry && o.geometry.dispose) o.geometry.dispose(); });
-    if (terrainTex) terrainTex.dispose();
-    scene = null; terrain = null; trees = []; lodTiles = []; houses = null; men = null; for (const k in menM) delete menM[k]; plates = null; lines = null; tracers = null;
+    for (const t of [terrainTex, fogTex, aoTex, hTex]) if (t) t.dispose();
+    E.leave(); F.leave(); FX.leave(); flags = [];
+    scene = null; terrain = null; treeHide = null; houses = null; men = null; for (const k in menM) delete menM[k]; plates = null; blobs = null; selR = null; lines = null;
     vis.clear(); wrecks3.length = 0;
     R3.on = false; R3.show(false);
   };
@@ -1392,43 +1392,88 @@
   /* =====================================================================================
      The camera: a target on the ground, distance, heading (yaw) and pitch
      ===================================================================================== */
-  const TOP = 34, BOT = 150;
-  R3.MIN_D = 60; R3.MAX_D = 1900;
+  const TOP = 34, BOT = 60;
+  R3.MIN_D = 38; R3.MAX_D = 1900;
+  let rc = null; // the camera that is drawn: it follows the wanted one (P.cam, P.cam3) smoothly
   R3.clampCam = function (P) {
     const m = W3.m, c = P.cam3;
     c.dist = U.clamp(c.dist, R3.MIN_D, R3.MAX_D);
-    c.pitch = U.clamp(c.pitch, 0.45, 1.45);
+    c.pitch = U.clamp(c.pitch, 0.30, 1.45);
     P.cam.x = U.clamp(P.cam.x, 0, m.w); P.cam.y = U.clamp(P.cam.y, 0, m.h);
     P.cam.z = 900 / c.dist; // the zoom the rest of the game knows (sound, health bars)
   };
-  function placeCamera(P) {
-    const c = P.cam3;
-    // the target height follows the ground smoothly
-    const th = hS(P.cam.x, P.cam.y);
-    c.h = c.h == null ? th : c.h + (th - c.h) * 0.15;
+  // close to the ground the view gets flatter, from high above steeper
+  const tilt = (c) => U.clamp(c.pitch - 0.30 * U.clamp(1 - (c.dist - 60) / 330, 0, 1) + 0.22 * U.clamp((c.dist - 800) / 900, 0, 1), 0.24, 1.45);
+  const wanted = (P) => ({ x: P.cam.x, y: P.cam.y, dist: P.cam3.dist, yaw: P.cam3.yaw, pitch: tilt(P.cam3), h: hS(P.cam.x, P.cam.y) });
+  // the camera of this frame: smoothed player camera, the opening flight or the camera behind a unit
+  function moveCamera(P, dt) {
+    let w = wanted(P), k = 13;
+    const u = R3.chase != null && G.byId(R3.chase);
+    if (R3.chase != null && !(u && u.alive && !u.inside && !u.gone)) R3.chase = null;
+    if (R3.chase != null) {
+      const v = vis.get(u.id), L = Math.max(u.t.men ? 12 : (u.t.len || 6) * visScale(u.t), 7);
+      if (R3.chaseYaw == null) R3.chaseYaw = 0;
+      const yaw = u.ang + Math.PI / 2 + R3.chaseYaw;
+      w = { x: u.x + Math.cos(u.ang) * L * 0.7, y: u.y + Math.sin(u.ang) * L * 0.7, dist: L * (u.t.air ? 2.9 : 3.0) * (R3.chaseZoom || 1), yaw, pitch: u.t.air ? 0.17 : 0.21, h: unitH(u) + (v ? v.top * v.sc * 0.55 : 1.5) }; k = 4.5;
+      if (rc) { while (w.yaw - rc.yaw > Math.PI) w.yaw -= U.TAU; while (w.yaw - rc.yaw < -Math.PI) w.yaw += U.TAU; }
+      P.cam.x = u.x; P.cam.y = u.y;
+    } else if (rc && rc.wasChase) { P.cam3.yaw = rc.yaw; w.yaw = rc.yaw; }
+    if (P.intro) {
+      // the opening: low over the land towards the own troops
+      const t = U.clamp(P.intro.t / P.intro.dur, 0, 1), e = t * t * (3 - 2 * t), f = 1 - e; const a = P.intro;
+      rc = { x: w.x + a.dx * f, y: w.y + a.dy * f, dist: w.dist * (0.62 + 0.38 * e) , yaw: w.yaw + a.yaw * f, pitch: 0.24 + (w.pitch - 0.24) * e * e, h: hS(U.clamp(w.x + a.dx * f, 0, W3.m.w), U.clamp(w.y + a.dy * f, 0, W3.m.h)) };
+      return;
+    }
+    if (!rc || dt >= 1) { rc = w; return; }
+    const g = 1 - Math.exp(-k * dt), gh = 1 - Math.exp(-Math.min(k, 7) * dt);
+    for (const q of ["x", "y", "yaw", "pitch"]) rc[q] += (w[q] - rc[q]) * g;
+    rc.dist *= Math.pow(w.dist / rc.dist, g); rc.h += (w.h - rc.h) * gh; rc.wasChase = R3.chase != null;
+  }
+  R3.viewDist = () => (rc ? rc.dist : 500);
+  R3.snapCam = () => { rc = null; };
+  function placeCamera(P, c = rc || wanted(P), shake = 0) {
     const hd = Math.cos(c.pitch) * c.dist, vd = Math.sin(c.pitch) * c.dist;
-    let cx = P.cam.x - Math.sin(c.yaw) * hd, cy = P.cam.y + Math.cos(c.yaw) * hd, ch = c.h + vd;
-    const gh = hS(U.clamp(cx, 0, W3.m.w), U.clamp(cy, 0, W3.m.h)) + 12;
-    if (ch < gh) ch = gh;
+    const cx = c.x - Math.sin(c.yaw) * hd, cy = c.y + Math.cos(c.yaw) * hd; let ch = c.h + vd, ty = c.h;
+    // over a forest the camera stays above the trees
+    const ck = M.idx(W3.m, U.clamp(cx, 0, W3.m.w - 1), U.clamp(cy, 0, W3.m.h - 1)), gh = hS(cx, cy) + (ck >= 0 && W3.m.ter[ck] === M.K.FOREST ? 24 : R3.chase != null ? 4 : 9);
+    if (ch < gh) { ty += (gh - ch) * 0.6; ch = gh; }
     camera.position.set(cx, ch, cy);
-    camera.lookAt(P.cam.x, c.h, P.cam.y);
+    camera.lookAt(c.x, ty, c.y);
+    if (shake > 0) {
+      const s = shake * shake, t = performance.now() / 1000, n = (a, b) => Math.sin(t * a) * 0.6 + Math.sin(t * b + 1.7) * 0.4;
+      camera.rotateX(n(41, 67) * s * 0.022); camera.rotateY(n(37, 59) * s * 0.022); camera.rotateZ(n(29, 47) * s * 0.03); camera.position.y += n(33, 71) * s * c.dist * 0.008;
+    }
     camera.aspect = U.W / U.H;
-    camera.near = Math.max(1, c.dist * 0.05); camera.far = c.dist * 6 + 5000;
-    // the target sits in the middle of the free area between the top bar and the bottom panel
-    camera.setViewOffset(U.W, U.H, 0, (BOT - TOP) / 2 * 0.55, U.W, U.H);
+    camera.near = Math.max(0.8, c.dist * 0.04); camera.far = c.dist * 6 + 9000;
+    // the target sits in the middle of the free area between the top bar and the bottom panels
+    camera.setViewOffset(U.W, U.H, 0, P.intro ? 0 : BOT * 0.5, U.W, U.H);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    scene.fog.near = c.dist * 1.6 + 400; scene.fog.far = c.dist * 5 + 3000;
-    // the sun and its shadow box follow the target
-    const sd = new THREE.Vector3(-0.42, 0.78, -0.46).normalize(), half = U.clamp(c.dist * 0.85, 140, 1100);
-    sun.target.position.set(P.cam.x, c.h, P.cam.y);
-    sun.position.copy(sun.target.position).addScaledVector(sd, 1200);
-    Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1200 - half - 450, far: 1200 + half + 200 });
-    sun.shadow.camera.updateProjectionMatrix();
+    X.camera = camera; X.dist = c.dist;
+    // the sun and its shadow box follow the target; the box moves in whole pixels of the shadow map, so edges do not crawl
+    const half = U.clamp(c.dist * (0.72 + 0.5 * Math.max(0, 0.8 - c.pitch)), 70, 1100), sd = E.sunDir, map = GFX[gfxLevel].shadow, px = half * 2 / map;
+    // more of the ground lies behind the target than in front of it
+    const fx = c.x + Math.sin(c.yaw) * half * 0.22, fy = c.y - Math.cos(c.yaw) * half * 0.22;
+    lookM.lookAt(sd, zeroV, upV); lookI.copy(lookM).invert(); const t3 = tmpV.set(fx, c.h, fy).applyMatrix4(lookI); t3.x = Math.round(t3.x / px) * px; t3.y = Math.round(t3.y / px) * px; t3.applyMatrix4(lookM);
+    sun.target.position.copy(t3); sun.position.copy(t3).addScaledVector(sd, 1200);
+    Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1200 - half - 500, far: 1200 + half + 300 });
+    sun.shadow.camera.updateProjectionMatrix(); sun.shadow.radius = 1.6; sun.shadow.normalBias = 0.03 + px * 0.9;
   }
+  // the opening flight of a battle: starts beside and low, ends at the normal view
+  R3.startIntro = function (P) {
+    const o = W3.S.objectives[0], a = o ? Math.atan2(o.y - P.cam.y, o.x - P.cam.x) : 0, d = Math.min(420, o ? Math.hypot(o.x - P.cam.x, o.y - P.cam.y) * 0.5 : 300);
+    P.intro = { t: 0, dur: 6.5, dx: Math.cos(a) * d, dy: Math.sin(a) * d, yaw: 0.9 };
+  };
   // camera input (replaces the 2D camera of play.js in 3D)
   R3.cameraInput = function (P, I, dt) {
     const c = P.cam3, m = I.m;
+    if (R3.chase != null) { // behind a unit: the mouse turns and zooms, moving the camera leaves
+      const mv = I.held("ArrowLeft") || I.held("ArrowRight") || I.held("ArrowUp") || I.held("ArrowDown") || Math.abs(I.pad.rx) + Math.abs(I.pad.ry) > 0.3;
+      if (mv) R3.setChase(P, null);
+      R3.chaseYaw = (R3.chaseYaw || 0) - ((m.panX || 0) + (m.midX || 0) * 0) * 0.005 + ((I.held("KeyQ") ? 1 : 0) - (I.held("KeyE") ? 1 : 0)) * 1.4 * dt;
+      if (m.wheel) R3.chaseZoom = U.clamp((R3.chaseZoom || 1) * Math.pow(1.13, m.wheel), 0.55, 3.5); if (m.pinch !== 1) R3.chaseZoom = U.clamp((R3.chaseZoom || 1) / m.pinch, 0.55, 3.5);
+      moveCamera(P, dt); placeCamera(P, rc, FX.trauma); P.camDone = true; return;
+    }
     const fwd = [Math.sin(c.yaw), -Math.cos(c.yaw)], right = [Math.cos(c.yaw), Math.sin(c.yaw)];
     const perPx = (2 * Math.tan((camera ? camera.fov : 42) * Math.PI / 360) * c.dist) / U.H; // metres per logical pixel at the target
     let sx = 0, sy = 0;
@@ -1450,7 +1495,7 @@
     if (I.held("KeyE")) c.yaw -= 1.4 * dt;
     if (I.held("PageUp")) c.pitch += 0.8 * dt;
     if (I.held("PageDown")) c.pitch -= 0.8 * dt;
-    if (I.key("Home")) { c.yaw = 0; c.pitch = 0.95; }
+    if (I.key("Home")) { c.yaw = 0; c.pitch = 0.88; }
     if (m.twist) c.yaw -= m.twist;
     let zf = 1;
     if (m.wheel) zf *= Math.pow(1.13, m.wheel);
@@ -1460,19 +1505,21 @@
     if (zf !== 1) {
       // zoom towards the point under the cursor
       const before = (m.wheel || m.pinch !== 1) ? R3.toWorld(m.x, m.y) : null;
+      if (before) { placeCamera(P, wanted(P)); Object.assign(before, R3.toWorld(m.x, m.y)); }
       c.dist *= zf; R3.clampCam(P);
-      if (before && before.hit) { placeCamera(P); const after = R3.toWorld(m.x, m.y); if (after.hit) { P.cam.x += before.x - after.x; P.cam.y += before.y - after.y; } }
+      if (before && before.hit) { placeCamera(P, wanted(P)); const after = R3.toWorld(m.x, m.y); if (after.hit) { P.cam.x += before.x - after.x; P.cam.y += before.y - after.y; } }
       P.flags.cam = (P.flags.cam || 0) + 60;
     }
     R3.clampCam(P);
-    placeCamera(P);
+    moveCamera(P, dt); placeCamera(P, rc, FX.trauma); P.camDone = true;
   };
+  R3.setChase = function (P, id) { if (R3.chase != null && id == null) { P.cam3.dist = U.clamp(P.cam3.dist, 90, 260); } R3.chase = id; R3.chaseYaw = 0; R3.chaseZoom = 1; };
   R3.rotate = (P, a) => { P.cam3.yaw += a; };
 
   /* =====================================================================================
      Screen <-> world
      ===================================================================================== */
-  let ray = null, org = null, tmpV = null;
+  let ray = null, org = null, tmpV = null, lookM = null, lookI = null, zeroV = null;
   R3.toWorld = function (sx, sy) {
     const m = W3.m;
     tmpV.set((sx / U.W) * 2 - 1, 1 - (sy / U.H) * 2, 0.5).unproject(camera);
@@ -1533,7 +1580,7 @@
   };
   // the part of the map the camera sees (for the minimap)
   R3.footprint = function () {
-    return [[0, TOP], [U.W, TOP], [U.W, U.H - BOT], [0, U.H - BOT]].map(([x, y]) => R3.toWorld(x, y));
+    return [[0, TOP + 20], [U.W, TOP + 20], [U.W, U.H], [0, U.H]].map(([x, y]) => R3.toWorld(x, y));
   };
 
   /* =====================================================================================
@@ -1546,6 +1593,7 @@
     if (!scene) return;
     const S = W3.S, m = W3.m, time = S.time;
     const dt = Math.min(0.1, dtReal || 1 / 60);
+    if (!X.q) return;
     // viewport: the logical screen inside the window (as the 2D canvas)
     const view = AS.Main.view, dpr = Math.min(window.devicePixelRatio || 1, R3.maxDpr || GFX[gfxLevel].dpr);
     const cw = window.innerWidth, ch = window.innerHeight;
@@ -1553,19 +1601,21 @@
     const sz = renderer.getSize(vv);
     if (sz.x !== cw || sz.y !== ch) renderer.setSize(cw, ch, false);
     const left = view.ox / view.dpr, topPx = view.oy / view.dpr, wPx = (U.W * view.scale) / view.dpr, hPx = (U.H * view.scale) / view.dpr;
-    renderer.setViewport(left, ch - topPx - hPx, wPx, hPx); renderer.setScissor(left, ch - topPx - hPx, wPx, hPx);
-    placeCamera(P);
-    gfxMeasure(dtReal);
-    updateLod();
-    // terrain picture with new craters (at most every 2 s, the upload is large)
-    texT += dt;
-    if (texDirty && texT > 2) { terrainTex.needsUpdate = true; texDirty = false; texT = 0; }
-    updateFog(); updateGo(P);
+    const fdt = P.speed && !P.intro && !P.menu && !P.result ? dt * P.speed : 0; // the time of the effects stands still with the battle
+    if (P.intro || !P.camDone) moveCamera(P, dt);
+    P.camDone = false;
+    placeCamera(P, rc, FX.trauma);
+    gfxMeasure();
+    renderer.info.autoReset = false; renderer.info.reset();
+    E.update(fdt || dt * 0.4, rc.dist);
+    F.update(GFX[gfxLevel], camera.position, rcFirst ? 99 : 2); rcFirst = false;
+    updateFog(dt); updateGo(P);
+    FX.update(fdt);
     const sel = new Set(P.sel);
 
     /* units */
     const seen = new Set(), hide = [];
-    let np = 0, nm = [0, 0, 0, 0], nc = 0;
+    let np = 0, ns = 0, nm = [0, 0, 0, 0], nc = 0; const wakes = [], near = rc.dist < 700;
     menN = {};
     const K = M.K;
     for (const u of S.units) {
@@ -1579,13 +1629,17 @@
       // units in a forest: the trees around them are drawn see-through
       const k = M.idx(m, u.x, u.y);
       if (k >= 0 && m.ter[k] === K.FOREST && !(T.air && u.alt > 22)) hide.push([u.x, u.y, T.men ? 11 : 13, (u.x - P.cam.x) ** 2 + (u.y - P.cam.y) ** 2]);
-      // the plate in the team colour under the unit
-      if (plates && np < plates.instanceMatrix.count) {
-        const r = (T.men ? 11 : T.farp && u.farpState === "deployed" ? 18 : Math.max(4, (T.air ? Math.max(T.len, T.rotor || 0) * 0.42 : Math.max(T.len * 0.55, T.wid * 0.7)) * visScale(T))) * 1.0;
+      // under the unit: a soft shadow (all quality levels), the ring in the colour of its side, the brackets of the selection
+      if (np < 800) {
+        const L = Math.max(4, (T.air ? Math.max(T.len, T.rotor || 0) * 0.45 : Math.max(T.len * 0.6, T.wid * 0.75)) * visScale(T)), r = T.men ? 12 : T.farp && u.farpState === "deployed" ? 19 : L + 0.8;
         const nx = (hS(u.x - 3, u.y) - hS(u.x + 3, u.y)) / 6, nz = (hS(u.x, u.y - 3) - hS(u.x, u.y + 3)) / 6;
         qq.setFromUnitVectors(upV, vv.set(nx, 1, nz).normalize());
-        mtx.compose(ss.set(u.x, gh + 0.35, u.y), qq, new THREE.Vector3(r, 1, r * 0.9));
-        plates.setMatrixAt(np, mtx); plates.setColorAt(np, colTmp.set(sideCol(u.side))); np++;
+        mtx.compose(ss.set(u.x, gh + 0.3, u.y), qq, tmpV.set(r, 1, r)); plates.setMatrixAt(np, mtx); plates.setColorAt(np, colTmp.set(sideCol(u.side)));
+        if (sel.has(u.id) || P.info === u.id) { q2.setFromAxisAngle(upV, performance.now() / 2600); q2.premultiply(qq); const pr = r * 1.13; mtx.compose(ss, q2, tmpV.set(pr, 1, pr)); selR.setMatrixAt(ns, mtx); selR.setColorAt(ns++, colTmp.set(sel.has(u.id) ? "#8dffa0" : "#ff9a84")); }
+        const bl = T.men || (T.farp && u.farpState === "deployed") ? 0 : 1; q2.setFromAxisAngle(upV, -u.ang).premultiply(qq);
+        const wdt = T.heli ? L * 0.5 : (T.wid || 3) * 0.95 * visScale(T), fadeA = T.air ? U.clamp(1 - u.alt / 40, 0.35, 1) : 1;
+        mtx.compose(ss.set(u.x, gh + 0.12, u.y), q2, tmpV.set(bl * (T.heli ? L * 0.8 : (T.len || 6) * 0.72 * visScale(T)) * fadeA, 1, bl * wdt * fadeA)); blobs.setMatrixAt(np, mtx);
+        np++;
       }
       if (T.men) {
         if (v) v.obj.visible = false;
@@ -1596,7 +1650,7 @@
       if (!v) { v = makeVisual(u); vis.set(u.id, v); }
       else if (v.kind === "wait" && model(modelId(T)).state !== "loading") setBody(v, u);
       v.obj.visible = true;
-      if (T.farp) { syncFarp(v, u); continue; }
+      if (T.farp) { syncFarp(v, u); if (u.farpState === "deployed") wakes.push([u.x, u.y, 46, -1]); continue; }
       // position and attitude
       let h = gh;
       if (T.air) h = (T.heli ? gh : hS(u.x, u.y)) + u.alt;
@@ -1615,19 +1669,38 @@
       v.pitch = v.pitch == null ? pitch : v.pitch + (pitch - v.pitch) * 0.2;
       v.roll = v.roll == null ? roll : v.roll + (roll - v.roll) * 0.2;
       v.lastAng = u.ang;
+      const moving = u.speedNow > 0.8 && fdt > 0, dc = (u.x - rc.x) ** 2 + (u.y - rc.y) ** 2;
+      if (!T.air) {
+        wakes.push([u.x, u.y, (T.len || 6) * 0.42 * v.sc, dc]);
+        // tracks in the ground and dust behind the vehicle, by the way it has gone
+        const d = v.lx == null ? 0 : Math.hypot(u.x - v.lx, u.y - v.ly);
+        if (v.lx == null || d > 30) { v.lx = u.x; v.ly = u.y; }
+        else if (d > 2.4 && near && dc < 9e5) {
+          const a = Math.atan2(u.y - v.ly, u.x - v.lx), k = M.idx(m, u.x, u.y), hard = k >= 0 && (m.road[k] || m.bridge[k] || m.ter[k] === K.YARD), wet = k >= 0 && (m.ter[k] === K.MARSH || m.ter[k] === K.WATER);
+          if (!hard && !wet) FX.track((u.x + v.lx) / 2 - Math.cos(a) * T.len * 0.3 * v.sc, (u.y + v.ly) / 2 - Math.sin(a) * T.len * 0.3 * v.sc, a, d * 1.04, (T.wid || 3) * 1.06 * v.sc, T.mob === "track" ? 1 : 0.6, (v.ti = (v.ti || 0) + 1));
+          if (Math.random() < 0.8) { const bx = u.x - Math.cos(u.ang) * T.len * 0.5 * v.sc, by = u.y - Math.sin(u.ang) * T.len * 0.5 * v.sc; FX.dust(bx, gh, by, (1.2 + u.speedNow * 0.11) * v.sc, wet ? 0.12 : hard ? 0.2 : 0.42); }
+          v.lx = u.x; v.ly = u.y;
+        }
+      } else if (T.heli && near && u.alt < 16 && fdt > 0 && dc < 5e5 && (u.alt > 0.3 || (u.rotorT != null && time - u.rotorT < 6)) && Math.random() < fdt * 16) {
+        const k = M.idx(m, u.x, u.y); FX.wash(u.x, gh, u.y, (T.rotor || 12) * 0.5 * v.sc, 1 - u.alt / 18, k >= 0 && m.ter[k] === K.WATER ? [0.5, 0.54, 0.57] : null);
+      }
+      // recoil: the turret jumps back, the vehicle rocks
+      if (v.kick > 0) { v.kick = Math.max(0, v.kick - dt * 3.2); if (v.turret) v.turret.position.x = v.turX - 0.28 * v.kick * v.kick; v.pitch += Math.sin(v.kick * 9) * 0.012 * v.kick * (v.kickA || 1); }
       v.obj.rotation.set(0, 0, 0);
       v.obj.rotation.order = "YZX";
       v.obj.rotation.set(-v.roll, -u.ang, v.pitch);
       if (v.turret && T.turret) v.turret.rotation.y = -(u.tAng - u.ang);
       if (v.rotor) {
-        const live = u.alt > 0.3 || (u.rotorT != null && time - u.rotorT < 40);
+        const live = u.alt > 0.3 || P.intro || (u.rotorT != null && time - u.rotorT < 40);
         const hubs = v.rotor.userData.hubs;
         hubs.forEach((hb, i) => { if (live && P.speed > 0) hb.rotation.y += (i ? -1 : 1) * dt * 26; hb.children.forEach((ch2) => { if (ch2.userData.disc) ch2.visible = live && P.speed > 0; }); });
         if (v.tail) { const on = live && P.speed > 0; if (on) v.tail.rotation.z += dt * 34; for (const ch2 of v.tail.children) if (ch2.userData.disc) ch2.visible = on; }
       }
     }
     for (const [id, v] of vis) if (!seen.has(id)) v.obj.visible = false;
-    if (plates) { plates.count = np; plates.instanceMatrix.needsUpdate = true; if (plates.instanceColor) plates.instanceColor.needsUpdate = true; }
+    blobs.count = np; blobs.instanceMatrix.needsUpdate = true;
+    for (const [o, c] of [[plates, np], [selR, ns]]) { o.count = P.intro ? 0 : c; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
+    F.updateGrass(rc.x, rc.y, rc.dist, wakes);
     for (const nat in menM) { const c = menN[nat] || [0, 0, 0, 0]; menM[nat].forEach((im, i) => { im.count = c[i]; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }); }
     if (men) { men.forEach((im, i) => { im.count = nm[i]; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }); men.canopy.count = nc; men.canopy.instanceMatrix.needsUpdate = true; }
     // trees around the cursor and around units in forests
@@ -1646,41 +1719,104 @@
     while (wrecks3.length < S.wrecks.length) wrecks3.push(makeWreck(S.wrecks[wrecks3.length]));
     for (const wk of wrecks3) {
       if (!wk.w) continue;
-      const age = time - wk.w.time;
-      if (age < 60) {
-        const f = 1 - age / 60, gh = ground(wk.w.x, wk.w.y);
-        for (let i = 0; i < 6; i++) { const t = (time * 0.5 + i / 6) % 1; puff(smoke, wk.w.x + t * 9 + Math.sin(i * 3 + time) * 1.5, gh + 3 + t * 22, wk.w.y - t * 5, 5 + t * 14, 0.17, 0.17, 0.17, 0.5 * f * (1 - t)); }
-        if (age < 25) puff(fire, wk.w.x + (Math.random() - 0.5) * 2, gh + 1.5, wk.w.y + (Math.random() - 0.5) * 2, 4 + Math.random() * 2, 1, 0.5 + Math.random() * 0.3, 0.15, 0.8 * (1 - age / 25));
+      const age = time - wk.w.time, ob = wk.obj, wx = wk.w.x, wy = wk.w.y;
+      if (wk.fall) {
+        const f = wk.fall; f.v += 11 * fdt; f.h -= f.v * fdt; f.a += f.spin * fdt; ob.position.y = wk.base + Math.max(0, f.h); ob.rotation.y = -wk.w.ang - f.a; ob.rotation.x = Math.sin(f.a * 1.3) * 0.4; ob.rotation.z = -0.35;
+        if (fdt > 0) { FX.trail(wx, ob.position.y + 3, wy, 2.4, true); FX.flame(wx, ob.position.y + 3, wy, wk.R * 0.5, wk.seed, 4); }
+        if (f.h <= 0) { wk.fall = null; ob.position.y = wk.base; ob.rotation.x = 0.25; ob.rotation.z = -0.3; FX.vehicleKill(wx, wk.base, wy, wk.R * 1.1); S.sounds.push({ name: "explode", x: wx, y: wy }); }
+        continue;
+      }
+      if (wk.toss) {
+        const t = wk.toss, o = t.o; t.t += fdt; t.vy -= 13 * fdt; o.position.x += t.vx * fdt; o.position.z += t.vz * fdt; o.position.y += t.vy * fdt; o.rotation.x += t.wx * fdt; o.rotation.z += t.wx * 0.7 * fdt;
+        if (fdt > 0 && t.t < 1.2) { o.getWorldPosition(tmpV); FX.trail(tmpV.x, tmpV.y, tmpV.z, 1.3, true); }
+        if (t.vy < 0 && o.position.y < -0.35) { o.position.y = -0.35; o.rotation.x = 0.35; o.rotation.z = 0.12; wk.toss = null; o.getWorldPosition(tmpV); FX.dust(tmpV.x, tmpV.y, tmpV.z, 5, 0.6); }
+      }
+      if (age < 110) {
+        const f = 1 - age / 110, gh = wk.base, R = wk.R;
+        wk.em -= fdt;
+        if (wk.em <= 0 && fdt > 0) { wk.em = (0.30 + 0.5 * (1 - f)) / Math.max(0.5, X.q.fx) * (near ? 1 : 1.5); const b = 0.022 + 0.09 * (1 - f); FX.column(wx, gh + R * 0.55, wy, R * 0.34, [b, b * 0.96, b * 0.92], 0.85 * Math.sqrt(f)); }
+        if (age < 70) { const q = Math.min(1, age / 1.5) * U.clamp((70 - age) / 25, 0, 1); for (let i = 0; i < (X.q.fx > 0.7 ? 3 : 1); i++) FX.flame(wx + Math.sin(i * 2.4 + wk.seed) * R * 0.24, gh + R * (0.42 + i * 0.05), wy + Math.cos(i * 2.4 + wk.seed) * R * 0.2, R * (0.62 - i * 0.12) * q, wk.seed + i * 1.7, 3.2, q);
+          FX.glow(wx, gh + R * 0.4, wy, R * 1.3, 1, 0.42, 0.13, (0.18 + 0.12 * Math.sin(time * 17 + wk.seed) + 0.1 * Math.sin(time * 29)) * q);
+          if (fdt > 0 && near && Math.random() < fdt * 5) FX.add({ k: 5, x: wx, h: gh + R * 0.6, y: wy, vx: Math.random() * 2 - 0.6, vy: Math.random() * 2 - 0.8, vh: 3 + Math.random() * 4, s0: 0.09, life: 1.2 + Math.random(), c: [1, 0.55, 0.2], em: 6, d: 0.3, w: 2, len: 0.7 }); }
       }
     }
 
-    /* effects (the same lifetimes as in 2D) */
-    const fdt = P.speed ? dt * P.speed : 0;
-    for (const f of S.fx) fx3(f, fdt);
-    S.fx = S.fx.filter((f) => !f.dead);
+    /* effects of the simulation */
+    for (const f of S.fx) if (!f.seen3) { f.seen3 = true; fx3(f); }
+    S.fx.length = 0;
     /* projectiles */
-    for (const p of S.proj) {
-      if (p.kind === "arty") continue;
-      const h = ground(p.x, p.y) + (p.alt || 0);
-      if (p.kind === "shell" || p.kind === "bullet") {
-        const a = Math.atan2(p.ty - p.sy, p.tx - p.sx), L = p.kind === "shell" ? 22 : 12, th = ground(p.tx, p.ty) + (p.talt || 1), dist = Math.max(1, Math.hypot(p.tx - p.x, p.ty - p.y));
-        const slope = (th - h) / dist;
-        seg(TP, TC, p.x, h, p.y, p.x - Math.cos(a) * L, h - slope * L, p.y - Math.sin(a) * L, p.kind === "shell" ? "#ffe6a0" : "#ffd278");
-      } else {
-        puff(fire, p.x, h, p.y, 2.6, 1, 0.95, 0.8, 1);
-        puff(fire, p.x, h, p.y, 6, 1, 0.6, 0.2, 0.45);
-      }
-    }
-    flush(smoke); flush(fire);
-    if (smoke.material.uniforms) { const sc = hPx * dpr / (2 * Math.tan(camera.fov * Math.PI / 360)); smoke.material.uniforms.scale.value = sc; fire.material.uniforms.scale.value = sc; }
+    for (const p of S.proj) proj3(p, fdt);
+    flagsUpdate(fdt || dt);
+    chimneys(fdt);
+    FX.flush(camera);
 
     /* lines: objectives, rings, orders, markers */
-    overlayLines(P, sel, time);
-    lines.material.resolution.set(wPx * dpr, hPx * dpr); tracers.material.resolution.set(wPx * dpr, hPx * dpr);
-    flushLines(lines, LP, LC); flushLines(tracers, TP, TC);
+    if (!P.intro) overlayLines(P, sel, time);
+    lines.material.resolution.set(wPx * dpr, hPx * dpr);
+    flushLines(lines, LP, LC);
 
-    renderer.render(scene, camera);
+    E.render(scene, camera, GFX[gfxLevel], [left, ch - topPx - hPx, wPx, hPx], dpr);
   };
+  let rcFirst = true, q2 = null;
+  // the ends of the barrels: each shot is drawn from there, whatever point the simulation starts it from
+  function proj3(p, fdt) {
+    if (p.kind === "arty") {
+      const src = p.from != null ? G.byId(p.from) : null, rocket = src && src.t.icon === "mlrs", a = Math.atan2(p.ty - p.sy, p.tx - p.sx);
+      if (p.t >= 0 && p.t < 0.7 && !p.up3) { // leaves the barrel or the launcher
+        p.up3 = src ? muzzleOf(src, a) : [p.sx, ground(p.sx, p.sy) + 3, p.sy];
+        if (rocket) { FX.launch(p.up3[0], p.up3[1], p.up3[2], a, 0.6); }
+      }
+      if (p.up3 && p.t < 1.6) { const v = rocket ? 95 : 260, d = p.t * v, x = p.up3[0] + Math.cos(a) * d * 0.72, y = p.up3[2] + Math.sin(a) * d * 0.72, h = p.up3[1] + d * 0.70;
+        FX.streak(x, h, y, Math.cos(a) * 0.72, 0.7, Math.sin(a) * 0.72, rocket ? 5 : 14, rocket ? 0.5 : 0.22, 1, 0.75, 0.42, rocket ? 9 : 5);
+        if (rocket) { FX.glow(x, h, y, 2.6, 1, 0.6, 0.26, 1.6); if (fdt > 0) for (let i = 0; i < 2; i++) FX.trail(x - Math.cos(a) * i * 1.4, h - i * 1.4, y - Math.sin(a) * i * 1.4, 1.5); } }
+      const left = p.dur - p.t;
+      if (left < 0.55 && left > 0) { const d = left * 230, th = ground(p.tx, p.ty), x = p.tx - Math.cos(a) * d * 0.42, y = p.ty - Math.sin(a) * d * 0.42; FX.streak(x, th + d * 0.9, y, Math.cos(a) * 0.42, -0.9, Math.sin(a) * 0.42, 16, 0.2, 1, 0.82, 0.6, 3.2); }
+      return;
+    }
+    const h = ground(p.x, p.y) + (p.alt || 0), th = ground(p.tx, p.ty) + (p.talt || 1);
+    if (p.kind === "shell" || p.kind === "bullet") {
+      const src = p.from != null ? G.byId(p.from) : null; if (!p.m3) p.m3 = src ? muzzleOf(src, Math.atan2(p.ty - p.sy, p.tx - p.sx)) : [p.sx, h + 2, p.sy];
+      // straight from the muzzle to the target, at the place the simulation has reached
+      const [mx, mh, my] = p.m3, D = Math.max(1, Math.hypot(p.tx - p.sx, p.ty - p.sy)), t = U.clamp(1 - Math.hypot(p.tx - p.x, p.ty - p.y) / D, 0, 1), L = Math.max(1, Math.hypot(p.tx - mx, th + 1 - mh, p.ty - my));
+      const dx = (p.tx - mx) / L, dh = (th + 1 - mh) / L, dy = (p.ty - my) / L, at = (q) => [mx + dx * L * q, mh + dh * L * q, my + dy * L * q];
+      if (p.kind === "shell") { const c = at(t); FX.streak(c[0], c[1], c[2], dx, dh, dy, 13, 0.34, 1, 0.8, 0.5, 11); FX.glow(c[0], c[1], c[2], 1.2, 1, 0.6, 0.25, 0.9); }
+      else for (let i = 0; i < 3; i++) { const q = t - i * 13 / L; if (q <= 0) break; const c = at(q); FX.streak(c[0], c[1], c[2], dx, dh, dy, 5.5, 0.17, 1, 0.72, 0.36, 8); }
+      return;
+    }
+    // missiles: a small body, the flame of the motor and an unbroken trail
+    const a = p.lx3 == null ? [Math.cos(Math.atan2(p.ty - p.y, p.tx - p.x)), 0, Math.sin(Math.atan2(p.ty - p.y, p.tx - p.x))] : (() => { const x = p.x - p.lx3, y = p.y - p.ly3, z = h - p.lh3, l = Math.hypot(x, y, z); return l > 0.01 ? [x / l, z / l, y / l] : p.a3 || [1, 0, 0]; })();
+    p.a3 = a;
+    if (fdt > 0 && p.lx3 != null) { const d = Math.hypot(p.x - p.lx3, p.y - p.ly3), nn = Math.min(6, Math.ceil(d / 1.8)); for (let i = 0; i < nn; i++) { const q = i / nn; FX.trail(p.lx3 + (p.x - p.lx3) * q, p.lh3 + (h - p.lh3) * q, p.ly3 + (p.y - p.ly3) * q, 1); } }
+    p.lx3 = p.x; p.ly3 = p.y; p.lh3 = h;
+    FX.streak(p.x - a[0] * 1.5, h - a[1] * 1.5, p.y - a[2] * 1.5, a[0], a[1], a[2], 2.6, 0.4, 1, 0.7, 0.32, 10); FX.glow(p.x - a[0], h - a[1], p.y - a[2], 1.3, 1, 0.55, 0.2, 0.9);
+  }
+
+  /* ---------- flags over the objectives, smoke of the chimneys ---------- */
+  let flags = [];
+  function buildFlags() {
+    flags = W3.S.objectives.map((o) => {
+      const g = new THREE.Group(), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 17, 6).translate(0, 8.5, 0), lam(0xb9bab4)), top = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8).translate(0, 17.2, 0), lam(0xd8b64a));
+      const fg = new THREE.PlaneGeometry(7.5, 4.6, 10, 3).translate(3.85, 14.5, 0), mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), fl = new THREE.Mesh(fg, mat);
+      for (const q of [pole, top, fl]) { q.castShadow = true; g.add(q); }
+      // beside the centre, on open ground
+      let bx = o.x, by = o.y; for (let r = 0; r < 30; r += 6) { let ok = false; for (let i = 0; i < 8 && !ok; i++) { const x = o.x + Math.cos(i * 0.8) * r, y = o.y + Math.sin(i * 0.8) * r, k = M.idx(W3.m, x, y); if (k >= 0 && W3.m.house[k] < 0 && !W3.m.road[k] && !W3.m.bridge[k] && W3.m.ter[k] !== M.K.WATER) { bx = x; by = y; ok = true; } } if (ok) break; }
+      g.position.set(bx, ground(bx, by) - 0.3, by); g.scale.setScalar(1.15); g.rotation.y = -0.5; scene.add(g);
+      return { o, g, fl, base: fg.attributes.position.array.slice(), side: null };
+    });
+  }
+  function flagsUpdate() {
+    const t = E.U.uTime.value;
+    for (const f of flags) {
+      if (f.side !== f.o.side) { f.side = f.o.side; f.fl.material.color.set(sideCol(f.side)); }
+      const p = f.fl.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = f.base[i * 3], k = (x - 0.1) / 7.5; p.setZ(i, Math.sin(x * 0.95 - t * 5.2 + f.o.x) * 0.62 * k); p.setY(i, f.base[i * 3 + 1] + Math.sin(x * 0.7 - t * 4.1) * 0.22 * k - k * k * 0.5); }
+      p.needsUpdate = true; f.fl.geometry.computeVertexNormals();
+    }
+  }
+  let chT = 0;
+  function chimneys(fdt) {
+    chT -= fdt; if (chT > 0 || !fdt || X.q.fx < 0.7 || rc.dist > 600) return; chT = 0.35;
+    for (const h of W3.m.houses) { if (h.id % 6 || h.hp <= 0) continue; if ((h.x - rc.x) ** 2 + (h.y - rc.y) ** 2 > 90000) continue; FX.add({ k: 1, x: h.x, y: h.y, h: hS(h.x, h.y) + 10.5, vh: 1.3, s0: 0.5, s1: 3.2, life: 5.5, f0: 6, f1: 63, rot: Math.random() * 6, c: [0.42, 0.43, 0.45], a: 0.3, d: 0.2, w: 1.4, fi: 0.5 }); }
+  }
 
   // a squad: its men in a loose wedge, as in 2D, with poses
   const CAMO_C = { DE: 0x5b6443, RU: 0x617043, US: 0x9c8a62, CN: 0x5d6e4a };
@@ -1727,44 +1863,34 @@
       v.obj.position.set(u.x, ground(u.x, u.y), u.y); v.obj.rotation.set(0, -u.ang, 0);
     }
   }
-  function fx3(f, dt) {
-    f.t += dt;
-    const gh = ground(f.x, f.y), h = gh + (f.alt || 0);
+  // the unit an effect starts from (it stands at that point in this moment)
+  const unitAtPoint = (x, y) => W3.S.units.find((u) => u.alive && !u.inside && Math.abs(u.x - x) < 0.6 && Math.abs(u.y - y) < 0.6);
+  function fx3(f) {
+    const gh = ground(f.x, f.y), h = gh + (f.alt || 0), u = f.kind === "muzzle" || f.kind === "flash" || f.kind === "launch" ? unitAtPoint(f.x, f.y) : null;
+    // shots of enemies nobody sees stay hidden
+    if (u && u.side !== W3.S.player && !G.spotted(W3.S.player, u)) return;
     switch (f.kind) {
-      case "muzzle": case "flash": {
-        const L = f.kind === "muzzle" ? 1 : 0.4;
-        const mx = f.x + Math.cos(f.ang) * 8 * L, my = f.y + Math.sin(f.ang) * 8 * L;
-        if (f.t > 0.12 * (L + 0.5)) {
-          f.dead = f.kind === "flash" || f.t > 1.5;
-          if (f.kind === "muzzle") { const k = f.t / 1.5; puff(smoke, f.x + Math.cos(f.ang) * 12, h + 2.5 + k * 4, f.y + Math.sin(f.ang) * 12, 5 + k * 16, 0.78, 0.78, 0.74, 0.35 * (1 - k)); }
-          break;
-        }
-        puff(fire, mx, h + 2.4, my, 3 + 5 * L, 1, 0.9, 0.6, 0.95);
+      case "muzzle": {
+        const p = u ? muzzleOf(u, f.ang) : [f.x, h + 2.4, f.y], arty = u && (u.t.icon === "arty" || u.t.icon === "mlrs"), v = u && vis.get(u.id);
+        if (v) { v.kick = 1; v.kickA = arty ? 1.6 : 1; }
+        if (u && u.t.icon === "mlrs") FX.launch(p[0], p[1], p[2], f.ang, 0.6); else FX.muzzle(p[0], p[1], p[2], f.ang, arty ? 2.1 : 1.6, arty ? 0.5 : 0);
         break;
       }
-      case "launch": case "trail": case "puff": case "dust": {
-        const life = f.kind === "trail" ? 1.6 : f.kind === "dust" ? 1 : 2.2;
-        if (f.t > life) { f.dead = true; break; }
-        const k = f.t / life, r = (f.kind === "trail" ? 1.5 : 3) + k * (f.kind === "trail" ? 5 : 10) + (f.r || 0) * 0.3;
-        if (f.kind === "dust") puff(smoke, f.x + k * 3, h + 1 + k * 3, f.y, r * 1.6, 0.6, 0.52, 0.4, 0.45 * (1 - k));
-        else puff(smoke, f.x + k * 3, h + 1 + k * 4, f.y, r * 1.6, 0.85, 0.85, 0.82, 0.42 * (1 - k));
+      case "flash": {
+        const men = u && u.t.men, p = u ? muzzleOf(u, f.ang) : [f.x, h + 2, f.y], N = men ? 3 : 4;
+        // a burst: a few flashes one after another
+        for (let i = 0; i < N; i++) { const ox = men ? (Math.random() - 0.5) * 9 : 0, oy = men ? (Math.random() - 0.5) * 9 : 0; FX.after(i * 0.07, () => { FX.smallFlash(p[0] + ox, p[1], p[2] + oy, f.ang, men ? 0.55 : 1.1); }); }
+        if (!men) { FX.add({ k: 1, x: p[0], y: p[2], h: p[1], vx: Math.cos(f.ang) * 4, vy: Math.sin(f.ang) * 4, vh: 0.6, s0: 0.5, s1: 2.4, life: 1.1, f0: 8, f1: 63, rot: Math.random() * 6, c: [0.4, 0.4, 0.39], a: 0.35, d: 2, fi: 0.05 }); E.flash(p[0], p[1] + 1, p[2], 5, 3, [1, 0.75, 0.45], 0.1); }
         break;
       }
-      case "hit": {
-        if (f.t > 0.6) { f.dead = true; break; }
-        const k = f.t / 0.6;
-        puff(fire, f.x, h + 1.5, f.y, 4 + k * 10, 1, 0.8 - k * 0.45, 0.25, 0.9 * (1 - k));
-        break;
-      }
-      case "blast": case "boom": {
-        const life = f.kind === "boom" ? 2.6 : 1.8;
-        if (f.t > life) { f.dead = true; break; }
-        const k = f.t / life, R = f.r || 12;
-        if (k < 0.25) { const q = k / 0.25; puff(fire, f.x, h + R * 0.3, f.y, R * (0.6 + q * 1.4), 1, 0.82 - q * 0.4, 0.3, 0.95 * (1 - q)); }
-        for (let i = 0; i < 3; i++) puff(smoke, f.x + k * 5 + i * 2, h + R * (0.3 + k * 1.2) + i * 2, f.y - i * 1.5, R * (0.8 + k * 1.8), 0.22, 0.2, 0.18, 0.55 * (1 - k));
-        break;
-      }
-      default: f.dead = true;
+      case "launch": { const p = u ? muzzleOf(u, f.ang) : [f.x, h + 2, f.y]; FX.launch(p[0], p[1], p[2], f.ang); break; }
+      case "trail": break; // drawn without gaps by proj3
+      case "puff": FX.smokeCloud(f.x, h, f.y, 1.6 + (f.r || 0) * 0.25, [0.28, 0.24, 0.19], 2, 3, 0.6); break;
+      case "dust": FX.dust(f.x, h, f.y, 1.7, 0.6); if (!f.alt) FX.sparks(f.x, h + 0.3, f.y, 2, 9, [1, 0.7, 0.4], 5); break;
+      case "hit": FX.hit(f.x, h, f.y, f.r || 8); W3.S.sounds.push({ name: "hitmetal", x: f.x, y: f.y }); break;
+      case "blast": FX.shellBurst(f.x, h, f.y, Math.max(8, f.r || 12)); break;
+      case "boom": if (!(f.alt > 4)) FX.vehicleKill(f.x, h, f.y, f.r * 0.62 || 10); else { FX.fireball(f.x, h, f.y, 8); FX.sparks(f.x, h, f.y, 24, 24, [1, 0.6, 0.25], 9); FX.debris(f.x, h, f.y, 10, 12); E.flash(f.x, h, f.y, 16, 9, [1, 0.55, 0.22], 0.7); FX.shake(f.x, f.y, 0.7); } break;
+      default:
     }
   }
   function overlayLines(P, sel, time) {
@@ -1779,8 +1905,7 @@
       if (!u.alive || u.inside || u.gone) continue;
       const isSel = sel.has(u.id), isInfo = P.info === u.id;
       if (!isSel && !isInfo) continue;
-      const T = u.t, r = (T.men ? 12 : T.farp && u.farpState === "deployed" ? 19 : Math.max(5, (T.air ? Math.max(T.len, T.rotor || 0) * 0.45 : Math.max(T.len * 0.6, T.wid * 0.75)) * visScale(T))) + 1.5;
-      ringG(u.x, u.y, r, isSel ? "#7dff8a" : "#ff8a7a", false, 0.6);
+      const T = u.t;
       // air units: a line down to the ground shows the height
       if (T.air && u.alt > 2) { const gh = ground(u.x, u.y); seg(LP, LC, u.x, gh + 0.5, u.y, u.x, gh + u.alt, u.y, isSel ? "#7dff8a" : "#ff8a7a"); }
     }

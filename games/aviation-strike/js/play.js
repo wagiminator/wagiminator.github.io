@@ -7,7 +7,8 @@
   const M = AS.Map, A = AS.Audio;
   const States = (AS.States = AS.States || {});
   const P = (AS.P = {});
-  const TOP = 34, BOT = 150;
+  const HUD = AS.Hud;
+  const TOP = 34, BOT = 150; // the 2D view keeps this much room for the display
   const inRect = (x, y, r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 
   /* ---------- camera ---------- */
@@ -118,60 +119,20 @@
     P.mode = P.mode === k ? null : k; A.sfx("click");
   };
 
-  /* ---------- buttons of the command bar ---------- */
-  function buttons() {
-    const S = G.S, sel = P.selected(), W = U.W, H = U.H, list = [];
-    const y0 = H - BOT + 10;
-    const add = (label, key, on, opts = {}) => list.push(Object.assign({ label, key, on, size: 14, w: 104, h: 30 }, opts));
-    if (sel.length) {
-      const ground = sel.some((u) => !u.t.air && !u.t.farp), heli = sel.some((u) => u.t.heli), inf = sel.some((u) => u.t.dig);
-      if (ground || heli) add("Attack-move", "A", () => P.cmd("amove"), { active: P.mode === "amove" });
-      add("Stop", "S", () => P.cmd("stop"));
-      if (ground) add(sel.every((u) => u.holdPos) ? "Hold: on" : "Hold: off", "H", () => P.cmd("hold"), { active: sel.every((u) => u.holdPos) });
-      if (sel.some((u) => u.t.weapons.length)) add(sel.every((u) => u.fireAtWill) ? "Fire at will" : "Hold fire", "X", () => P.cmd("fire"), { active: !sel.every((u) => u.fireAtWill) });
-      if (inf) {
-        const diggers = sel.filter((u) => u.t.dig), busy = diggers.some((u) => u.digT > 0), dug = !busy && diggers.every((u) => u.dig > 0);
-        add(busy ? "Digging…" : dug ? "Dug in" : "Dig in", "D", () => P.cmd("dig"), { active: dug || busy });
-      }
-      if (heli) { add("Land", "L", () => P.cmd("land"), { active: P.mode === "land" }); add("To FARP", "R", () => P.cmd("rtb")); }
-      if (sel.some((u) => u.t.cap)) add("Unload", "U", () => P.cmd("unload"), { active: P.mode === "unload" });
-      const f = sel.find((u) => u.t.farp);
-      if (f) add(f.farpState === "deployed" ? "Pack up" : f.farpState === "mobile" ? "Set up" : f.farpState === "packing" ? "Packing…" : "Setting up…", "P", () => P.cmd("farp"), { disabled: f.farpState === "packing" || f.farpState === "deploying" });
-    }
-    const x0 = 372, cols = Math.max(2, Math.floor((W - 218 - 180 - x0) / 110));
-    list.forEach((b, i) => { b.x = x0 + (i % cols) * 110; b.y = y0 + Math.floor(i / cols) * 36; });
-    // specials
-    const sp = S.specials, sx = W - 218 - 176;
-    const sb = [
-      { label: "Paratroopers (" + sp.para.left + ")", key: "", on: () => P.special("para"), disabled: sp.para.left <= 0, active: P.mode === "para" },
-      { label: "Attack UAV", key: "", on: () => P.special("uav"), cd: sp.uav.cd / sp.uav.max, disabled: sp.uav.cd > 0, active: P.mode === "uav" },
-      { label: "Recon UAV", key: "", on: () => P.special("recon"), cd: sp.recon.cd / sp.recon.max, disabled: sp.recon.cd > 0, active: P.mode === "recon" },
-    ];
-    sb.forEach((b, i) => Object.assign(b, { x: sx, y: y0 + 18 + i * 36, w: 166, h: 30, size: 14 }));
-    list.push(...sb);
-    // overlays and helpers above the minimap
-    const ox = W - 218;
-    const ob = [
-      { label: "Go", key: "G", on: () => toggle("go"), active: P.ov.go },
-      { label: "Sight", key: "V", on: () => toggle("sight"), active: P.ov.sight },
-      { label: "AD", key: "T", on: () => toggle("aa"), active: P.ov.aa },
-      { label: "Box", key: "", on: () => { I.boxMode = !I.boxMode; }, active: I.boxMode },
-    ];
-    ob.forEach((b, i) => Object.assign(b, { x: ox + i * 53, y: H - BOT - 30, w: 50, h: 26, size: 13 }));
-    list.push(...ob);
-    // top bar
-    const tb = [
-      { label: "❚❚", key: "", on: () => setSpeed(P.speed ? 0 : 1), active: P.speed === 0, w: 40 },
-      { label: "1×", key: "", on: () => setSpeed(1), active: P.speed === 1, w: 40 },
-      { label: "2×", key: "", on: () => setSpeed(2), active: P.speed === 2, w: 40 },
-      { label: "Menu", key: "", on: () => { P.menu = true; }, w: 64 },
-    ];
-    if (P.is3d) tb.unshift({ label: "⟲", key: "", on: () => AS.R3.rotate(P, 0.5), w: 32 }, { label: "⟳", key: "", on: () => AS.R3.rotate(P, -0.5), w: 32 });
-    let tx = W - 8;
-    for (let i = tb.length - 1; i >= 0; i--) { const b = tb[i]; tx -= b.w; Object.assign(b, { x: tx, y: 4, h: 26, size: 14 }); tx -= 4; }
-    list.push(...tb);
-    if (P.coach) list.push(...AS.Coach.buttons());
-    return list;
+  /* ---------- what the buttons of the display (hud.js) do ---------- */
+  P.pick = (x, y) => pickUnit(x, y);
+  const ACT = {
+    toggle: (k) => toggle(k), speed: (v) => setSpeed(v), chase: () => chase(),
+    pick: (u) => { const l = I.shift ? P.selected().filter((q) => q !== u) : I.ctrl ? P.selected().filter((q) => q.type === u.type) : [u]; select(l); if (!I.shift && !I.ctrl && P.lastPick === u.id && P.time - P.lastPickT < 0.4) P.focus(u.x, u.y); P.lastPick = u.id; P.lastPickT = P.time; },
+    group: (d) => { const g = HUD.group(d); if (P.lastGroupKey === d && P.time - P.lastGroupT < 0.4) P.focus(g[0].x, g[0].y); select(g, I.shift); P.lastGroupKey = d; P.lastGroupT = P.time; },
+  };
+  const buttons = () => HUD.buttons(P, ACT);
+  // the camera behind the selected unit (3D view)
+  function chase() {
+    if (!P.is3d) return;
+    const R3 = AS.R3, u = P.selected()[0];
+    if (R3.chase != null || !u) { R3.setChase(P, null); return; }
+    R3.setChase(P, u.id); A.sfx("click"); P.flags.chase = true;
   }
   function toggle(k) { P.ov[k] = !P.ov[k]; A.sfx("click"); if (P.ov[k]) P.flags["ov_" + k] = true; }
   function setSpeed(s) { P.speed = s; A.sfx("click"); if (s === 0) P.flags.paused = true; }
@@ -180,7 +141,7 @@
   States.play = {
     enter(arg) {
       if (arg && arg.resume && G.S && P.scen) return;
-      P.scen = arg.scen; P.loading = 2;
+      P.scen = arg.scen; P.loading = 2; AS.nextTip();
     },
     start() {
       const S = G.setup(P.scen);
@@ -197,7 +158,7 @@
       P.fogCv = document.createElement("canvas"); P.fogCv.width = S.fogW; P.fogCv.height = S.fogH;
       P.cam = Object.assign({}, P.scen.camera);
       P.sel = new Set(); P.groups = {}; P.mode = null; P.marks = []; P.ov = { go: false, sight: false, aa: false };
-      P.speed = 1; P.acc = 0; P.menu = false; P.flags = {}; P.box = null; P.result = null; P.craterN = 0; P.time = 0;
+      P.speed = 1; P.acc = 0; P.menu = false; P.flags = {}; P.box = null; P.result = null; P.craterN = 0; P.time = 0; P.hurt = 0; P.info = null; P.intro = null; HUD.reset();
       P.lastGroupKey = null; P.lastGroupT = 0;
       I.boxMode = false;
       clampCam();
@@ -205,7 +166,10 @@
       if (P.coach) AS.Coach.start(P);
       P.is3d = false;
       P.setView(AS.R3 && AS.R3.wanted() ? "3d" : "2d");
-      A.sfx("turn");
+      // the opening flight; whoever prefers less motion starts at once
+      const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (P.is3d && !calm && !window.NOINTRO) AS.R3.startIntro(P);
+      A.sfx("turn"); A.battle(true);
     },
     update(dt) {
       if (P.loading) {
@@ -227,6 +191,13 @@
       }
       const S = G.S;
       P.time += dt; P.frameDt = dt;
+      P.hurt = Math.max(0, P.hurt - dt * 0.7); if (AS.Env3) AS.Env3.hurt = P.hurt;
+      if (P.intro) {
+        P.intro.t += dt; this.sounds();
+        const m = I.m; if (m.lpress || m.rrelease || I.key("Space") || I.key("Escape") || I.key("Enter")) P.intro.t = Math.max(P.intro.t, P.intro.dur - 0.7);
+        if (P.intro.t >= P.intro.dur) { P.intro = null; m.lpress = m.lrelease = false; }
+        return;
+      }
       if (P.menu || S.result) { if (S.result && !P.result) finish(); this.menuInput(); return; }
       this.handle(dt);
       // the simulation runs in fixed steps
@@ -241,7 +212,7 @@
       if (P.coach) AS.Coach.update(P, S.events);
       S.events.length = 0;
       this.sounds();
-      for (const c of S.craters.splice(0)) { D.crater(P.terrain, c.x, c.y, c.r); invalidateTiles(c.x, c.y, c.r * 2 + MARGIN); if (P.is3d) AS.R3.terrainChanged(); }
+      for (const c of S.craters.splice(0)) { D.crater(P.terrain, c.x, c.y, c.r); invalidateTiles(c.x, c.y, c.r * 2 + MARGIN); if (P.is3d) AS.R3.crater(c.x, c.y, c.r); }
       if (S.houseChanged) { S.houseChanged = false; if (P.is3d) AS.R3.housesChanged(); }
       // drop dead units from the selection
       for (const id of P.sel) { const u = G.byId(id); if (!u || !u.alive || u.inside) P.sel.delete(id); }
@@ -252,7 +223,10 @@
       for (const s of S.sounds) {
         const d = Math.hypot(s.x - P.cam.x, s.y - P.cam.y);
         const v = Math.pow(U.clamp(1.15 - d / (R * 2.2), 0, 1), 1.6);
-        A.sfx(s.name, v);
+        // from its side of the picture; far away later and darker (a rumble even from outside the usual reach)
+        const yaw = P.is3d ? P.cam3.yaw : 0, dx = s.x - P.cam.x, dy = s.y - P.cam.y, far = U.clamp((d - 160) / 1500, 0, 1);
+        const big = s.name === "explode" || s.name === "impact" || s.name === "tankgun" || s.name === "howitzer";
+        A.sfx(s.name, Math.max(v, big ? 0.07 : 0), U.clamp((dx * Math.cos(yaw) + dy * Math.sin(yaw)) / (R * 0.9), -1, 1), far);
       }
       S.sounds.length = 0;
       // rotors and engines near the camera
@@ -264,11 +238,11 @@
         if (u.t.heli && (u.alt > 0.3 || S.time - (u.rotorT == null ? -99 : u.rotorT) < 40)) rot += v * 0.6;
         else if (!u.t.air && !u.t.men && u.speedNow > 0.5) eng += v * 0.25;
       }
-      A.setLoops(rot, eng);
+      A.setLoops(rot, eng); A.mood(P.frameDt || 0.016, P.is3d ? P.cam3.dist : 900 / P.cam.z);
     },
     handle(dt) {
       const S = G.S, m = I.m, W = U.W, H = U.H;
-      if (P.is3d) { AS.R3.cameraInput(P, I, dt); AS.R3.setCursor(m.inside && m.y > TOP && m.y < H - BOT ? P.toWorld(m.x, m.y) : null); }
+      if (P.is3d) { AS.R3.cameraInput(P, I, dt); AS.R3.setCursor(m.inside && !HUD.over(m.x, m.y) ? P.toWorld(m.x, m.y) : null); }
       else this.camera2d(dt);
       this.mouse(dt);
     },
@@ -302,7 +276,7 @@
       // buttons
       const btns = buttons();
       P.btns = btns;
-      const overHud = (x, y) => y < TOP || y > H - BOT || btns.some((b) => inRect(x, y, b)) || inRect(x, y, miniRect()) || (P.coach && AS.Coach.over(x, y));
+      const overHud = (x, y) => HUD.over(x, y) || (P.coach && AS.Coach.over(x, y));
       if (m.lpress) {
         P.pressHud = overHud(m.x, m.y);
         const mr = miniRect();
@@ -354,9 +328,10 @@
       if (I.key("KeyG")) toggle("go");
       if (I.key("KeyV")) toggle("sight");
       if (I.key("KeyT")) toggle("aa");
+      if (I.key("KeyC")) chase();
       if (I.key("Space") || I.padHit(9)) setSpeed(P.speed ? 0 : 1);
       if (I.key("Tab")) { const own = S.units.filter((u) => u.alive && !u.inside && u.side === S.player && !u.t.plane && !u.t.drone && !u.t.uav); if (own.length) { P.tabI = ((P.tabI || 0) + 1) % own.length; select([own[P.tabI]]); P.focus(own[P.tabI].x, own[P.tabI].y); } }
-      if (I.key("Escape") || I.padHit(8)) { if (P.mode) P.mode = null; else if (P.sel.size) P.sel.clear(); else P.menu = true; }
+      if (I.key("Escape") || I.padHit(8)) { if (P.mode) P.mode = null; else if (P.is3d && AS.R3.chase != null) AS.R3.setChase(P, null); else if (P.sel.size) P.sel.clear(); else P.menu = true; }
       if (I.key("F1") && P.coach) AS.Coach.toggle();
     },
     click(sx, sy) {
@@ -407,35 +382,36 @@
     },
     draw(c) {
       if (P.loading) {
-        c.fillStyle = "#0e1216"; c.fillRect(0, 0, U.W, U.H);
-        D.text(c, "Preparing the battlefield…", U.W / 2, U.H / 2, 26, "#e8edf2", "center", 700);
-        return;
+        AS.loadingScreen(c, P.scen); return;
       }
       if (P.is3d) drawWorld3D(c); else drawWorld(c);
-      drawHud(c);
+      HUD.draw(c, P, P.frameDt || 0.016);
       if (P.menu || P.result) drawMenu(c);
     },
   };
   function inView(u) { const s = P.toScreen(u.x, u.y); return s.x > -40 && s.x < U.W + 40 && s.y > -40 && s.y < U.H + 40; }
-  function miniRect() { return { x: U.W - 218, y: U.H - BOT + 6, w: 210, h: 140 }; }
+  const miniRect = HUD.miniRect;
 
   function handleEvent(e) {
     const S = G.S;
     switch (e.type) {
       case "capture":
         A.sfx(e.side === S.player ? "capture" : "lost");
+        { const o = S.objectives.find((q) => q.name === e.name); if (o) { HUD.banner(o.name, e.side === S.player ? "Objective taken" : "Objective lost", e.side === S.player ? "#7dff8a" : "#ff6352"); HUD.ping(o.x, o.y, "#ffffff"); } }
         // own troops report over the radio; the enemy shouts when he is thrown out
         if (e.side === S.player) { A.say(S.player, Math.random() < 0.5 ? "taken" : "won", { force: true }); setTimeout(() => A.say(S.enemy, "lost", { radio: false, vol: 0.55 }), 2600); }
         else A.say(S.player, "lost", { force: true });
         break;
       case "underFire": {
-        const u = G.byId(e.id); if (u && u.t.heli) A.sfx("alarm");
+        const u = G.byId(e.id); if (u && u.t.heli) A.sfx("alarm"); if (u) HUD.ping(u.x, u.y, "#ffb63d"); A.tension(0.35);
         if (u && voiceGap("contact", 40)) A.say(S.player, "contact");
         break;
       }
       case "kill": {
         const u = G.byId(e.id); if (!u) break;
+        HUD.ping(u.x, u.y, u.side === S.player ? "#ff6352" : "#7dff8a"); A.tension(0.6);
         if (u.side === S.player) {
+          if (onScreen(u)) P.hurt = Math.min(1, P.hurt + (u.t.men ? 0.3 : 0.6));
           if (u.t.heli) A.sfx("alarm");
           if (u.t.men && onScreen(u) && Math.random() < 0.6 && voiceGap("dying", 15)) A.say(S.player, "dying", { radio: false, vol: 0.8 });
           else if (voiceGap("losses", 30)) A.say(S.player, "losses");
@@ -444,10 +420,11 @@
       }
       case "fire": {
         // enemy infantry under fire on the screen calls out in its own language
-        const t = G.byId(e.target), sh = G.byId(e.id);
+        const t = G.byId(e.target), sh = G.byId(e.id); A.tension(0.14);
         if (t && sh && sh.side === S.player && t.t.men && onScreen(t) && Math.random() < 0.25 && voiceGap("enemyContact", 45)) A.say(S.enemy, "contact", { radio: false, vol: 0.55 });
         break;
       }
+      case "house": { const h = S.map.houses.find((q) => q.id === e.id); if (h) S.sounds.push({ name: "collapse", x: h.x, y: h.y }); break; }
       case "end": A.sfx(e.win ? "win" : "lose"); if (e.win) setTimeout(() => A.say(S.player, "won", { force: true }), 1200); break;
       case "located": {
         const u = G.byId(e.id); if (!u) break;
@@ -497,12 +474,14 @@
       { label: "How to play", on: () => AS.Main.setState("help", { back: "play" }) },
       { label: "Database", on: () => AS.Main.setState("database", { back: "play", nat: G.S.player }) },
       { label: (A.muted ? "Sound: off" : "Sound: on") + " (M)", on: () => A.toggleMute() },
+      { label: A.musicLabel(), on: () => A.cycleMusic() },
+      { label: A.sfxLabel(), on: () => A.cycleSfx() },
       { label: "Voices: " + (A.voices ? "on" : "off"), on: () => A.toggleVoices() },
       { label: P.is3d ? "View: 3D (switch to 2D)" : AS.R3 && AS.R3.supported() ? "View: 2D (switch to 3D)" : "View: 2D (no WebGL 2)", on: () => P.setView(P.is3d ? "2d" : "3d", true) },
       { label: AS.R3 ? AS.R3.gfxLabel() : "Graphics", disabled: !P.is3d, on: () => AS.R3.cycleGfx() },
       { label: "Main menu", on: () => AS.Main.setState("title") },
     ];
-    its.forEach((b, i) => Object.assign(b, { x, y: H / 2 - 156 + i * 42, w: 260, h: 36 }));
+    its.forEach((b, i) => Object.assign(b, { x, y: H / 2 - 190 + i * 39, w: 260, h: 34, size: 15 }));
     return its;
   }
   function drawMenu(c) {
@@ -523,8 +502,8 @@
       if (r.campaign && r.win) D.text(c, r.campaign.done ? "The campaign is won – congratulations!" : r.campaign.carry + " units carry over into the next battle (+" + AS.Campaign.SURVIVE_XP + " experience each).", W / 2, H / 2 + 128, 17, "#7dff8a", "center", 700);
       if (r.campaign && !r.win) D.text(c, "The battle can be fought again with the same forces.", W / 2, H / 2 + 128, 17, "#ffd36a", "center", 700);
     } else {
-      D.panel(c, W / 2 - 160, H / 2 - 208, 320, 430, 0.92);
-      D.text(c, "PAUSED", W / 2, H / 2 - 183, 26, "#ffd36a", "center", 900, D.LOGO);
+      D.panel(c, W / 2 - 160, H / 2 - 248, 320, 500, 0.92);
+      D.text(c, "PAUSED", W / 2, H / 2 - 218, 26, "#ffd36a", "center", 900, D.LOGO);
     }
     for (const b of P.menuItems || []) D.button(c, b, inRect(I.m.x, I.m.y, b));
   }
@@ -722,7 +701,7 @@
     // the selection box
     if (P.box && I.m.ldown && !(I.touch && !I.boxMode)) {
       const bx = Math.min(P.box.x0, I.m.x), by = Math.min(P.box.y0, I.m.y), bw = Math.abs(I.m.x - P.box.x0), bh = Math.abs(I.m.y - P.box.y0);
-      if (bw + bh > 8) { c.strokeStyle = "#7dff8a"; c.lineWidth = 1; c.strokeRect(bx + 0.5, by + 0.5, bw, bh); c.fillStyle = "rgba(125,255,138,0.08)"; c.fillRect(bx, by, bw, bh); }
+      if (bw + bh > 8) { c.fillStyle = "rgba(141,255,160,0.07)"; c.fillRect(bx, by, bw, bh); c.strokeStyle = "rgba(141,255,160,0.55)"; c.lineWidth = 1; c.strokeRect(bx + 0.5, by + 0.5, bw, bh); c.strokeStyle = "#8dffa0"; c.lineWidth = 2.5; const q = Math.min(14, bw / 2, bh / 2); for (const [ax, ay, dx, dy] of [[bx, by, q, q], [bx + bw, by, -q, q], [bx, by + bh, q, -q], [bx + bw, by + bh, -q, -q]]) { c.beginPath(); c.moveTo(ax + dx, ay); c.lineTo(ax, ay); c.lineTo(ax, ay + dy); c.stroke(); } }
     }
   }
   function plate(c, u, z) {
@@ -738,28 +717,12 @@
   function bars(c, u, z) {
     const sel = P.sel.has(u.id);
     if (u.t.plane || u.t.drone) return;
-    const show = sel || z > 1.7 || u.hp < u.t.hp;
+    const show = sel || z > 1.7 || u.hp < u.t.hp || z < 0.75;
     if (!show) return;
     const r = u.t.men ? 12 : Math.max(6, u.rad);
     c.save(); c.translate(u.x, u.y - r - (u.t.air ? u.alt * 0.3 : 0) - 4 / z); c.scale(1 / z, 1 / z);
-    barsBody(c, u);
+    HUD.unitBars(c, u, sel, z < 0.75);
     c.restore();
-  }
-  function barsBody(c, u) {
-    const S = G.S;
-    const w = 26, f = u.hp / u.t.hp;
-    c.fillStyle = "rgba(0,0,0,0.65)"; c.fillRect(-w / 2 - 1, -4, w + 2, 5);
-    c.fillStyle = u.side === S.player ? (f > 0.5 ? "#7dff8a" : f > 0.25 ? "#ffd36a" : "#ff5a4a") : "#ff6a5a"; c.fillRect(-w / 2, -3, w * f, 3);
-    if (u.t.heli && u.side === S.player) { c.fillStyle = "#6ad1ff"; c.fillRect(-w / 2, 1, w * (u.fuel / u.t.fuel), 2); }
-    const lvl = G.level(u);
-    if (lvl) D.text(c, "★".repeat(lvl), w / 2 + 3, -2, 10, "#ffd36a", "left", 700);
-    if (u.t.heli && u.side === S.player && u.lastFire > S.time - 3 && u.t.weapons.some((w2, i) => w2.popup && u.rl[i] > 0)) {
-      // fired this pass: crosshair struck through (as in Aviation General)
-      c.strokeStyle = "#ff5a4a"; c.lineWidth = 1.4; c.beginPath(); c.arc(-w / 2 - 8, -1, 4, 0, U.TAU); c.moveTo(-w / 2 - 12, 3); c.lineTo(-w / 2 - 4, -5); c.stroke();
-    }
-    if (u.cargo && u.cargo.length) D.text(c, "▣", -w / 2 - 8, -1, 11, "#6ad1ff", "center", 700);
-    if (u.downed) D.text(c, "NO FUEL", 0, -12, 11, "#ff5a4a", "center", 700);
-    if (u.dig) D.text(c, "⛉".repeat(Math.min(2, Math.ceil(u.dig / 2))), -w / 2 - 6, -1, 10, "#c9d2da", "center", 700);
   }
   function updateFogCv() {
     const S = G.S, fc = P.fogCv.getContext("2d"), img = fc.createImageData(S.fogW, S.fogH);
@@ -790,14 +753,8 @@
     const S = G.S, W = U.W, H = U.H;
     updateFogCv();
     AS.R3.render(P, P.frameDt);
-    // objective names above their rings
-    for (const o of S.objectives) {
-      const p = AS.R3.project(o.x, o.y, AS.R3.ground(o.x, o.y) + 28);
-      if (!p.front || p.y < TOP || p.y > H - BOT) continue;
-      c.shadowColor = "rgba(0,0,0,0.8)"; c.shadowBlur = 4;
-      D.text(c, o.name + (o.contested ? " ⚔" : ""), p.x, p.y, 15, o.side === S.player ? "#9cc6ff" : "#ffb0a6", "center", 700);
-      c.shadowBlur = 0;
-    }
+    if (P.intro) return;
+    HUD.objectives(c, (o) => AS.R3.project(o.x, o.y, AS.R3.ground(o.x, o.y) + 24));
     // labels of the range rings (V)
     for (const l of AS.R3.labels || []) {
       const p = AS.R3.project(l.x, l.y, AS.R3.ground(l.x, l.y) + 3);
@@ -808,126 +765,18 @@
       if (!u.alive || u.inside || u.gone) continue;
       if (u.side !== S.player && !G.spotted(S.player, u)) continue;
       if (u.t.plane || u.t.drone) continue;
-      if (!(P.sel.has(u.id) || P.cam.z > 2.4 || u.hp < u.t.hp)) continue;
+      const far = AS.R3.viewDist() > 780, sel = P.sel.has(u.id); // from high above: map symbols instead of vehicles nobody can make out
+      if (!(sel || far || P.hover === u.id || u.hp < u.t.hp * 0.999)) continue;
       const p = AS.R3.unitScreen(u);
-      if (!p.front || p.x < -20 || p.x > W + 20 || p.topY < TOP - 10 || p.topY > H - BOT + 10) continue;
-      c.save(); c.translate(p.x, Math.min(p.topY, p.y - 10) - 5); barsBody(c, u); c.restore();
+      if (!p.front || p.x < -20 || p.x > W + 20 || p.topY < -10 || p.topY > H + 10) continue;
+      c.save(); c.translate(p.x, Math.min(p.topY, p.y - 10) - 5); HUD.unitBars(c, u, sel, far); c.restore();
     }
     for (const mk of P.marks) mk.t += 1 / 60;
     P.marks = P.marks.filter((mk) => mk.t < 0.7);
     // the selection box
     if (P.box && I.m.ldown && !(I.touch && !I.boxMode)) {
       const bx = Math.min(P.box.x0, I.m.x), by = Math.min(P.box.y0, I.m.y), bw = Math.abs(I.m.x - P.box.x0), bh = Math.abs(I.m.y - P.box.y0);
-      if (bw + bh > 8) { c.strokeStyle = "#7dff8a"; c.lineWidth = 1; c.strokeRect(bx + 0.5, by + 0.5, bw, bh); c.fillStyle = "rgba(125,255,138,0.08)"; c.fillRect(bx, by, bw, bh); }
+      if (bw + bh > 8) { c.fillStyle = "rgba(141,255,160,0.07)"; c.fillRect(bx, by, bw, bh); c.strokeStyle = "rgba(141,255,160,0.55)"; c.lineWidth = 1; c.strokeRect(bx + 0.5, by + 0.5, bw, bh); c.strokeStyle = "#8dffa0"; c.lineWidth = 2.5; const q = Math.min(14, bw / 2, bh / 2); for (const [ax, ay, dx, dy] of [[bx, by, q, q], [bx + bw, by, -q, q], [bx, by + bh, q, -q], [bx + bw, by + bh, -q, -q]]) { c.beginPath(); c.moveTo(ax + dx, ay); c.lineTo(ax, ay); c.lineTo(ax, ay + dy); c.stroke(); } }
     }
-  }
-
-  /* ---------- the HUD ---------- */
-  function drawHud(c) {
-    const S = G.S, W = U.W, H = U.H, sel = P.selected();
-    // top bar
-    c.fillStyle = "rgba(12,15,18,0.82)"; c.fillRect(0, 0, W, TOP);
-    D.text(c, "AVIATION STRIKE", 12, TOP / 2 + 1, 15, "#ffd36a", "left", 900, D.LOGO);
-    D.text(c, P.scen.title.length > 22 ? P.scen.title.slice(0, 21) + "…" : P.scen.title, 200, TOP / 2 + 1, 16, "#e8edf2", "left", 700);
-    const left = S.scen.timeLimit - S.time;
-    D.text(c, "Time " + U.fmtTime(left), 420, TOP / 2 + 1, 16, left < 300 ? "#ff6a5a" : "#e8edf2", "left", 700);
-    const held = S.objectives.filter((o) => o.side === S.player).length;
-    if (S.scen.mode === "defend") D.text(c, "Hold " + held + " (need " + S.scen.hold + ")", 540, TOP / 2 + 1, 16, held >= S.scen.hold ? "#9cc6ff" : "#ff6a5a", "left", 700);
-    else D.text(c, "Objectives " + held + "/" + S.objectives.length, 540, TOP / 2 + 1, 16, "#9cc6ff", "left", 700);
-    if (P.speed === 0) D.text(c, "PAUSED", W / 2 + 120, TOP / 2 + 1, 16, "#ffd36a", "center", 900);
-    // bottom panel
-    c.fillStyle = "rgba(12,15,18,0.86)"; c.fillRect(0, H - BOT, W, BOT);
-    c.strokeStyle = "rgba(255,255,255,0.12)"; c.beginPath(); c.moveTo(0, H - BOT + 0.5); c.lineTo(W, H - BOT + 0.5); c.stroke();
-    drawSelection(c, sel);
-    if (P.coach) AS.Coach.draw(c, P);
-    D.text(c, "SPECIALS", W - 218 - 176, H - BOT + 16, 13, "#ffd36a", "left", 900);
-    for (const b of P.btns || []) D.button(c, b, inRect(I.m.x, I.m.y, b) && !b.disabled);
-    drawMini(c);
-    // messages
-    const S2 = S.log.filter((l) => S.time - l.time < 14);
-    S2.forEach((l, i) => { const a = U.clamp(1 - (S.time - l.time - 10) / 4, 0, 1); c.globalAlpha = a; D.text(c, l.text, 12, H - BOT - 14 - (S2.length - 1 - i) * 20, 15, "#e8edf2", "left", 700); c.globalAlpha = 1; });
-    // the mode hint at the cursor
-    const hints = { amove: "Attack-move: click the destination", unload: "Unload: click a landing zone", land: "Land: click a place", para: "Paratroopers: click the drop zone", uav: "Attack UAV: click a spotted enemy", recon: "Recon UAV: click the area to watch" };
-    if (P.mode) { D.text(c, hints[P.mode] + " · right-click cancels", I.m.x + 16, I.m.y + 18, 14, "#ffd36a", "left", 700); }
-    // tooltip for the unit under the cursor
-    if (I.m.y > TOP && I.m.y < H - BOT && !P.box) {
-      const u = pickUnit(I.m.x, I.m.y);
-      if (u) {
-        const T = u.t, s = T.name + (u.side === S.player ? "" : " (enemy)") + (u.t.men ? " · " + G.men(u) + " men" : "");
-        c.font = `700 14px ${D.FONT}`; const tw = c.measureText(s).width;
-        c.fillStyle = "rgba(10,12,14,0.85)"; c.fillRect(I.m.x + 14, I.m.y - 26, tw + 12, 20);
-        D.text(c, s, I.m.x + 20, I.m.y - 16, 14, u.side === S.player ? "#fff" : "#ffb0a6", "left", 700);
-      }
-    }
-  }
-  function drawSelection(c, sel) {
-    const S = G.S, H = U.H, x = 10, y = H - BOT + 10;
-    if (!sel.length) {
-      const e = P.info && G.byId(P.info);
-      if (e && e.alive && G.spotted(S.player, e)) return unitInfo(c, e, x, y);
-      D.text(c, "Click a unit or drag a box to select.", x, y + 14, 15, "#9aa6b0", "left", 600);
-      D.text(c, "Right-click: move or attack · Space: pause · F1: tips", x, y + 36, 14, "#7f8a94", "left", 600);
-      return;
-    }
-    if (sel.length === 1) return unitInfo(c, sel[0], x, y);
-    const counts = new Map();
-    for (const u of sel) counts.set(u.t.name, (counts.get(u.t.name) || 0) + 1);
-    D.text(c, sel.length + " units selected", x, y + 10, 16, "#fff", "left", 700);
-    let i = 0;
-    for (const [n, k] of counts) { if (i >= 8) break; D.text(c, k + " × " + n, x + (i % 2) * 175, y + 36 + Math.floor(i / 2) * 22, 14, "#c9d2da", "left", 600); i++; }
-  }
-  function unitInfo(c, u, x, y) {
-    const S = G.S, T = u.t;
-    D.text(c, T.name, x, y + 8, 18, u.side === S.player ? "#fff" : "#ffb0a6", "left", 700);
-    D.text(c, T.cls, x, y + 28, 13, "#9aa6b0", "left", 600);
-    const lvl = G.level(u);
-    D.text(c, "★".repeat(lvl) + "☆".repeat(3 - lvl), x + 350, y + 8, 15, "#ffd36a", "right", 700);
-    D.text(c, T.men ? "Men" : "Condition", x, y + 50, 13, "#c9d2da", "left", 600);
-    D.bar(c, x + 76, y + 46, 150, 8, u.hp / T.hp, u.hp > T.hp * 0.5 ? "#7dff8a" : u.hp > T.hp * 0.25 ? "#ffd36a" : "#ff5a4a");
-    if (T.men) D.text(c, G.men(u) + " / " + T.men, x + 234, y + 50, 13, "#fff", "left", 700);
-    let yy = y + 68;
-    if (T.heli || T.uav) { D.text(c, "Fuel", x, yy, 13, "#c9d2da", "left", 600); D.bar(c, x + 76, yy - 4, 150, 8, u.fuel / T.fuel, "#6ad1ff"); D.text(c, U.fmtTime(u.fuel), x + 234, yy, 13, "#fff", "left", 700); yy += 18; }
-    if (u.side === S.player) {
-      T.weapons.forEach((w, i) => {
-        if (yy > U.H - 14) return;
-        const am = u.ammo[i] === Infinity ? "∞" : Math.floor(u.ammo[i]) + "/" + w.am;
-        D.text(c, w.name, x, yy, 13, "#c9d2da", "left", 600); D.text(c, am, x + 230, yy, 13, "#fff", "left", 700); yy += 17;
-      });
-    }
-    // state line
-    let st = "";
-    if (T.farp) st = { deployed: "Set up – helicopters land on the pads to refuel and rearm", mobile: "Packed up – press P to set up (45 s)", packing: "Packing up… " + Math.ceil(u.farpT) + " s", deploying: "Setting up… " + Math.ceil(u.farpT) + " s" }[u.farpState];
-    else if (T.heli) st = u.downed ? "Out of fuel – needs a FARP" : u.servicing ? "At the FARP: refuelling and rearming" : u.alt < 0.5 ? "Landed" : u.alt > 30 ? "Pop-up" : "Low level (hidden behind trees and ridges)";
-    else if (T.men) st = u.digT > 0 ? "Digging in…" : u.dig ? "Dug in (" + u.dig + ")" : u.speedNow > 0.3 ? "Moving" : "";
-    if (u.cargo && u.cargo.length) st += (st ? " · " : "") + "Troops on board";
-    if (!u.fireAtWill) st += (st ? " · " : "") + "Holding fire";
-    if (st) D.text(c, st, x, U.H - 12, 13, "#ffd36a", "left", 600);
-  }
-  function drawMini(c) {
-    const S = G.S, r = miniRect();
-    c.drawImage(P.mini, r.x, r.y, r.w, r.h);
-    // fog
-    c.globalAlpha = 0.45; c.imageSmoothingEnabled = true; c.drawImage(P.fogCv, r.x, r.y, r.w, r.h); c.globalAlpha = 1;
-    const sx = r.w / S.map.w, sy = r.h / S.map.h;
-    for (const o of S.objectives) { c.strokeStyle = D.SIDE[o.side]; c.lineWidth = 1.5; c.beginPath(); c.arc(r.x + o.x * sx, r.y + o.y * sy, Math.max(3, o.r * sx), 0, U.TAU); c.stroke(); }
-    for (const u of S.units) {
-      if (!u.alive || u.inside || u.gone) continue;
-      if (u.side !== S.player && !G.spotted(S.player, u)) continue;
-      c.fillStyle = u.side === S.player ? (P.sel.has(u.id) ? "#7dff8a" : "#6aa8ff") : "#ff5a4a";
-      const s = u.t.air ? 3 : 2.5;
-      c.fillRect(r.x + u.x * sx - s / 2, r.y + u.y * sy - s / 2, s, s);
-    }
-    if (P.is3d) {
-      const fp = AS.R3.footprint();
-      c.strokeStyle = "#fff"; c.lineWidth = 1; c.beginPath();
-      fp.forEach((p, i) => (i ? c.lineTo(r.x + p.x * sx, r.y + p.y * sy) : c.moveTo(r.x + p.x * sx, r.y + p.y * sy)));
-      c.closePath(); c.save(); c.beginPath(); c.rect(r.x, r.y, r.w, r.h); c.clip(); c.beginPath();
-      fp.forEach((p, i) => (i ? c.lineTo(r.x + p.x * sx, r.y + p.y * sy) : c.moveTo(r.x + p.x * sx, r.y + p.y * sy)));
-      c.closePath(); c.stroke(); c.restore();
-    } else {
-      const a = P.toWorld(0, TOP), b = P.toWorld(U.W, U.H - BOT);
-      c.strokeStyle = "#fff"; c.lineWidth = 1; c.strokeRect(r.x + a.x * sx, r.y + a.y * sy, (b.x - a.x) * sx, (b.y - a.y) * sy);
-    }
-    c.strokeStyle = "rgba(255,255,255,0.3)"; c.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
   }
 })(window.AS);

@@ -10,8 +10,8 @@
 
   const STEPS = [
     { title: "Welcome", text: "Operation Brückenkopf: take the four villages and the hill across the river. The battle runs in real time – press Space to pause whenever you want to think or give orders. Click Next when you are ready.", next: true },
-    { title: "Look around", text: "Scroll with the arrow keys, by moving the mouse to the edge of the screen, or by dragging with the right or middle mouse button (on a touch screen: one finger). The wheel zooms (two fingers). The minimap at the bottom right moves the camera, too. In the 3D view Q and E (or the middle mouse button) turn the camera.", done: (P) => (P.flags.cam || 0) > 150 },
-    { title: "Select", text: "Click a Leopard 2A8 tank on the road in the north-west to select it. The panel at the bottom shows its condition, weapons and experience.", done: (P) => P.flags.sel_leo2a8, focus: () => { const l = own("leo2a8")[0]; return l && [l.x, l.y]; } },
+    { title: "Look around", text: "Scroll with the arrow keys, by moving the mouse to the edge of the screen, or by dragging with the right or middle mouse button (on a touch screen: one finger). The wheel zooms (two fingers). The minimap at the bottom right moves the camera, too. In the 3D view Q and E (or the middle mouse button) turn the camera, and C puts it right behind the selected unit.", done: (P) => (P.flags.cam || 0) > 150 },
+    { title: "Select", text: "Click a Leopard 2A8 tank on the road in the north-west to select it. The card at the bottom left shows its condition, weapons and experience.", done: (P) => P.flags.sel_leo2a8, focus: () => { const l = own("leo2a8")[0]; return l && [l.x, l.y]; } },
     { title: "Move a group", text: "Drag a box around several units with the left mouse button, then right-click a place to move them there (touch: switch on Box, drag, then tap the place). Ctrl+1…9 stores a group, 1…9 calls it back.", done: (P) => P.flags.groupMove, reset: ["groupMove"] },
     { title: "Go and No Go", text: "Press G (or the Go button) to see where the selected unit can drive: green is Go, yellow Slow Go, red No Go. Tracked vehicles cannot drive through forests except on roads, wheeled vehicles stay out of the marsh, and only infantry and the amphibious BMP-3 cross the river without a bridge or the ford.", done: (P) => P.flags.ov_go },
     { title: "Scout", text: "Enemies in villages and forests are only seen from close by or when they fire. Send a Fennek ahead – it sees almost twice as far as a tank and moves under cover, so the enemy notices it only at half the usual distance. V shows sight and weapon ranges of the selected units. Red crosses mark where an enemy was last seen.", done: (P) => G.S.spot[G.S.player].size > 0 || P.flags.spottedAny },
@@ -23,8 +23,8 @@
     { title: "The FARP", text: "Helicopters use fuel all the time and carry only a few missiles. Press R (To FARP) to send them back to the FARP: they land on a pad and are refuelled and rearmed. They also go back by themselves when fuel runs low. On the ground they are easy prey for artillery.", done: (P) => P.flags.serviced, reset: ["serviced"] },
     { title: "Move the FARP", text: "Keep the FARP close behind the front. Select it and press P to pack up (30 s), right-click to drive it closer to the river, then press P again to set it up (45 s, open ground only). While it is packed up, it cannot serve the helicopters.", done: (P) => P.flags.farpMoved },
     { title: "Air assault", text: "Select a squad of Panzergrenadiere and right-click an NH90 to board it. Then select the NH90, press U and click a landing zone on open ground. It lands, the troops get out, and it flies back to the FARP. Avoid landing next to the enemy.", done: (P) => P.flags.unload, reset: ["unload"] },
-    { title: "Paratroopers", text: "Under SPECIALS, click Paratroopers and then a drop zone. An A400M flies in from the west and drops two squads of Fallschirmjäger; the wind scatters them a little. Air defence along the way can shoot the aircraft down – choose the route with care. Once per battle.", done: (P) => P.flags.paradrop },
-    { title: "Attack UAVs", text: "Under SPECIALS, click Attack UAV and then a spotted enemy. Ten one-way drones fly in from the west; air defence shoots some down, the rest strike the target. A new flight is ready two minutes later. The Recon UAV circles over an area and shows what is there.", done: (P) => P.flags.uavStrike },
+    { title: "Paratroopers", text: "Beside the minimap, click Paras and then a drop zone. An A400M flies in from the west and drops two squads of Fallschirmjäger; the wind scatters them a little. Air defence along the way can shoot the aircraft down – choose the route with care. Once per battle.", done: (P) => P.flags.paradrop },
+    { title: "Attack UAVs", text: "Beside the minimap, click Attack UAV and then a spotted enemy. Ten one-way drones fly in from the west; air defence shoots some down, the rest strike the target. A new flight is ready two minutes later. The Recon UAV circles over an area and shows what is there.", done: (P) => P.flags.uavStrike },
     { title: "Win the battle", text: "Now take Furtbach at the ford, Hill 312 and Kreuzfeld before the time runs out. Units that survive gain experience (★) and keep it in the campaigns. Good luck! (F1 shows or hides these tips.)", last: true },
   ];
 
@@ -58,7 +58,7 @@
     // later tips are often met already: skip those at once
     if (st.done && st.done(C.P)) C.advance();
   };
-  const rect = () => ({ x: 8, y: 42, w: 400, h: C.h || 150 });
+  const rect = () => ({ x: 10, y: 56, w: 400, h: C.h || 150 });
   C.over = (x, y) => !C.hidden && inRect(x, y, rect());
   C.buttons = function () {
     if (C.hidden) return [];
@@ -70,7 +70,7 @@
     return list;
   };
   C.draw = function (c) {
-    if (C.hidden) { D.text(c, "F1: tips", 12, 52, 13, "#9aa6b0", "left", 600); return; }
+    if (C.hidden) { D.text(c, "F1: tips", 12, 62, 13, "#9aa6b0", "left", 600); return; }
     const r = rect(), st = STEPS[C.i];
     // measure the text first
     c.font = `600 15px ${D.FONT}`;

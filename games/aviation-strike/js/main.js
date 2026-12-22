@@ -14,6 +14,7 @@
     Main.state = name;
     cur = States[name];
     I.m.lrelease = I.m.rrelease = I.m.lpress = false;
+    if (name === "title" || name === "campaign" || name === "armies") A.scene("title");
     if (cur.enter) cur.enter(arg);
   };
 

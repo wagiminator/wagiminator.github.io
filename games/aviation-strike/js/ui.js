@@ -18,34 +18,42 @@
     else if ((I.key("Enter") || I.key("Space")) && items[st.focus] && !items[st.focus].disabled) { A.sfx("click"); items[st.focus].on(); }
   }
 
-  /* the background of the menus: the tutorial battlefield, slowly panning, with helicopters flying over it */
-  let bgT = 0;
-  const flyers = [];
-  function background(c, dt, dim = 0.35) {
-    const W = U.W, H = U.H, tr = AS.baseTerrain;
-    bgT += dt || 0;
-    c.fillStyle = "#11161a"; c.fillRect(0, 0, W, H);
-    if (!tr) return;
-    const z = 1.25, m = AS.baseMap;
-    const vw = W / z, vh = H / z;
-    const cx = U.clamp(1100 + Math.sin(bgT * 0.03) * 500, vw / 2, m.w - vw / 2), cy = U.clamp(800 + Math.cos(bgT * 0.025) * 280, vh / 2, m.h - vh / 2);
-    c.save(); c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-cx, -cy);
-    c.drawImage(tr, (cx - vw / 2) * D.RES, (cy - vh / 2) * D.RES, vw * D.RES, vh * D.RES, cx - vw / 2, cy - vh / 2, vw, vh);
-    for (const h of m.houses) D.drawHouse(c, h);
-    for (const b of m.bridges) D.drawBridge(c, b);
-    // helicopters crossing the screen
-    if (!flyers.length) {
-      const mk = (type, side, dx, dy) => ({ id: flyers.length + 1, type, t: AS.TYPES[type], side, x: 0, y: 0, ang: 0, tAng: 0, alt: 30, rad: 6, dx, dy, cargo: [] });
-      flyers.push(mk("tiger", "DE", 0, 0), mk("lkh", "DE", -70, 50), mk("nh90", "DE", -150, -40), mk("nh90", "DE", -210, 30));
-    }
-    const fx = cx - vw / 2 - 300 + ((bgT * 55 + 600) % (vw + 700)), fy = cy - 40;
-    for (const f of flyers) {
-      f.x = fx + f.dx; f.y = fy + f.dy + Math.sin(bgT * 0.7 + f.dx) * 6; f.ang = 0.06; f.alt = 34;
-      D.drawUnit(c, f, { time: bgT, sel: false });
-    }
-    c.restore();
-    c.fillStyle = `rgba(10,13,16,${dim})`; c.fillRect(0, 0, W, H);
+  /* the background of the menus: the title picture, slowly moving, with drifting smoke and glowing embers */
+  let bgT = 0, art = null;
+  const embers = Array.from({ length: 46 }, (_, i) => ({ x: Math.random(), y: Math.random(), s: 0.6 + Math.random() * 1.8, v: 0.02 + Math.random() * 0.05, p: i * 1.7 }));
+  let haze = null;
+  function hazePic() { // soft smoke, painted once
+    const cv = document.createElement("canvas"); cv.width = 512; cv.height = 128; const c = cv.getContext("2d");
+    for (let i = 0; i < 60; i++) { const x = Math.random() * 512, y = 40 + Math.random() * 70, r = 20 + Math.random() * 46; for (const o of [-512, 0, 512]) { const g = c.createRadialGradient(x + o, y, 0, x + o, y, r); g.addColorStop(0, "rgba(255,226,196,0.055)"); g.addColorStop(1, "rgba(255,226,196,0)"); c.fillStyle = g; c.fillRect(x + o - r, y - r, 2 * r, 2 * r); } }
+    return cv;
   }
+  function background(c, dt, dim = 0.35, still) {
+    const W = U.W, H = U.H;
+    bgT += dt || 0;
+    c.fillStyle = "#0b0f13"; c.fillRect(0, 0, W, H);
+    if (!art) { art = new Image(); art.src = "assets/ui/keyart.webp"; }
+    if (art.complete && art.naturalWidth) {
+      const calm = still || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches), t = calm ? 0 : bgT;
+      const k = Math.max(W / art.naturalWidth, H / art.naturalHeight) * (1.07 + 0.035 * Math.sin(t * 0.045)), w = art.naturalWidth * k, h = art.naturalHeight * k;
+      c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(art, (W - w) / 2 + Math.sin(t * 0.06) * W * 0.012, (H - h) / 2 + Math.cos(t * 0.05) * H * 0.008, w, h);
+      if (!haze) haze = hazePic();
+      for (const [v, y, hh, a] of [[14, H * 0.52, H * 0.42, 0.9], [-9, H * 0.38, H * 0.36, 0.6]]) { const w2 = W * 1.3; let x = ((t * v) % w2 + w2) % w2; c.globalAlpha = a; c.drawImage(haze, x - w2, y, w2, hh); c.drawImage(haze, x, y, w2, hh); } c.globalAlpha = 1;
+      if (!calm) { c.globalCompositeOperation = "lighter"; for (const e of embers) { const y = 1 - ((e.y + bgT * e.v) % 1), x = (e.x + Math.sin(bgT * 0.4 + e.p) * 0.02 + bgT * 0.008) % 1, a = Math.sin(y * Math.PI) * (0.55 + 0.45 * Math.sin(bgT * 5 + e.p * 3)); c.fillStyle = `rgba(255,${130 + Math.floor(e.s * 30)},50,${a * 0.8})`; c.beginPath(); c.arc(x * W, y * H, e.s, 0, U.TAU); c.fill(); c.fillStyle = `rgba(255,110,30,${a * 0.13})`; c.beginPath(); c.arc(x * W, y * H, e.s * 4, 0, U.TAU); c.fill(); } c.globalCompositeOperation = "source-over"; }
+    }
+    if (dim) { c.fillStyle = `rgba(8,11,14,${dim})`; c.fillRect(0, 0, W, H); }
+  }
+  // while the map, the models and three.js are loading
+  const TIPS = ["Fly low: ridges and trees hide helicopters from the enemy's air defence.", "Keep the FARP close behind the front, but out of reach of the artillery.", "Artillery gives its position away when it fires. Move it after each mission.", "Press C to look over the shoulder of the selected unit.", "Infantry in a village or a forest is hard to find and hard to hit. Send scouts first.", "Ctrl+1 to Ctrl+9 stores a group, a double press of the number jumps to it.", "Units that survive gain experience and come along into the next battle.", "Knock out the air defence first, then send the helicopters."];
+  let tipI = Math.floor(Math.random() * TIPS.length), loadT = 0;
+  AS.loadingScreen = function (c, scen) {
+    const W = U.W, H = U.H; background(c, 0.016, 0.45); loadT += 0.016;
+    const g = c.createLinearGradient(0, H - 260, 0, H); g.addColorStop(0, "rgba(6,9,12,0)"); g.addColorStop(1, "rgba(6,9,12,0.92)"); c.fillStyle = g; c.fillRect(0, H - 260, W, 260);
+    c.fillStyle = "#ffb63d"; c.fillRect(54, H - 150, 4, 58); D.text(c, scen ? scen.title.toUpperCase() : "", 70, H - 134, 36, "#fff", "left", 900, D.LOGO); D.text(c, scen && scen.campaign ? AS.ARMIES[scen.campaign].name + " · Battle " + (scen.battle + 1) + " of 8" : "Tutorial", 70, H - 101, 17, "#ffb63d", "left", 700);
+    D.text(c, TIPS[tipI], 54, H - 62, 16, "#dfe6ec", "left", 600);
+    c.fillStyle = "rgba(255,255,255,0.14)"; c.fillRect(54, H - 38, W - 108, 3); const k = (loadT * 0.5) % 1.3; c.fillStyle = "#ffb63d"; const x0 = U.clamp(k - 0.3, 0, 1), x1 = U.clamp(k, 0, 1); c.fillRect(54 + (W - 108) * x0, H - 38, (W - 108) * (x1 - x0), 3);
+    D.text(c, "Preparing the battlefield…", W - 54, H - 56, 14, "#93a0ab", "right", 600);
+  };
+  AS.nextTip = () => { tipI = (tipI + 1) % TIPS.length; };
   AS.background = background;
 
   // the tutorial map and its picture (Higgsfield photo map or painted by code) for the menus and the battle
@@ -73,10 +81,11 @@
       AS.Main.setState("title");
     },
     draw(c) {
-      c.fillStyle = "#0e1216"; c.fillRect(0, 0, U.W, U.H);
-      D.text(c, "AVIATION STRIKE", U.W / 2, U.H / 2 - 20, 48, "#ffd36a", "center", 900, D.LOGO);
-      const As = AS.Assets;
-      D.text(c, this.loaded ? "Preparing the map…" : "Loading graphics… " + (As ? As.done + "/" + As.total : ""), U.W / 2, U.H / 2 + 34, 20, "#c9d2da", "center", 700);
+      background(c, 0.016, 0.35);
+      D.text(c, "AVIATION STRIKE", U.W / 2, U.H / 2 - 20, 54, "#fff", "center", 900, D.LOGO);
+      const As = AS.Assets, k = As && As.total ? As.done / As.total : 0;
+      c.fillStyle = "rgba(255,255,255,0.16)"; c.fillRect(U.W / 2 - 160, U.H / 2 + 28, 320, 3); c.fillStyle = "#ffb63d"; c.fillRect(U.W / 2 - 160, U.H / 2 + 28, 320 * (this.loaded ? 1 : k), 3);
+      D.text(c, this.loaded ? "Preparing the map…" : "Loading graphics…", U.W / 2, U.H / 2 + 50, 16, "#c9d2da", "center", 700);
     },
   };
 
@@ -84,36 +93,34 @@
     enter() { this.focus = 0; },
     input() {
       const prog = AS.Store.get("progress", { tut: false });
-      const W = U.W, bx = W - 400, items = [];
+      const items = [];
       items.push({ label: "Tutorial: Operation Brückenkopf", on: () => AS.Main.setState("briefing", { scen: AS.TUTORIAL }) });
       items.push({ label: prog.tut ? "Campaigns" : "Campaigns (win the tutorial)", disabled: !prog.tut, on: () => AS.Main.setState("armies") });
       items.push({ label: "How to play", on: () => AS.Main.setState("help", { back: "title" }) });
       items.push({ label: "Database", on: () => AS.Main.setState("database", { back: "title" }) });
       items.push({ label: "Sound: " + (A.muted ? "off" : "on") + " (M)", on: () => A.toggleMute() });
+      items.push({ label: A.musicLabel(), on: () => A.cycleMusic() });
       items.push({ label: "Voices: " + (A.voices ? "on" : "off"), on: () => A.toggleVoices() });
       const v3 = AS.Store.get("view", "3d") === "3d", ok3 = AS.R3 && AS.R3.supported();
       items.push({ label: "View: " + (v3 ? (ok3 ? "3D" : "3D (no WebGL 2 – 2D is used)") : "2D (top-down)"), on: () => AS.Store.set("view", v3 ? "2d" : "3d") });
       if (v3 && ok3) items.push({ label: AS.R3.gfxLabel(), on: () => AS.R3.cycleGfx() });
       items.push({ label: "Fullscreen (F)", on: () => AS.Main.toggleFullscreen() });
-      items.forEach((b, k) => Object.assign(b, { x: bx, y: 222 + k * 42, w: 350, h: 35, size: 17 }));
+      items.forEach((b, k) => Object.assign(b, k < 4 ? { x: 56, y: 236 + k * 50, w: 356, h: 43, size: 19, align: "left" } : { x: 56 + ((k - 4) % 2) * 181, y: 452 + Math.floor((k - 4) / 2) * 38, w: 175, h: 32, size: 14, align: "left" }));
       menu(this, items);
     },
     update(dt) { this.dt = dt; },
     draw(c) {
       const W = U.W, H = U.H;
-      background(c, this.dt, 0.3);
-      const g = c.createLinearGradient(0, 0, 0, 220); g.addColorStop(0, "rgba(10,12,16,0.75)"); g.addColorStop(1, "rgba(10,12,16,0)");
-      c.fillStyle = g; c.fillRect(0, 0, W, 220);
-      c.fillStyle = "rgba(10,12,16,0.5)"; c.fillRect(W - 420, 206, 390, (this.items || []).length * 42 + 22);
-      c.shadowColor = "rgba(0,0,0,0.75)"; c.shadowBlur = 16;
-      D.text(c, "AVIATION STRIKE", W / 2, 84, 66, "#ffd36a", "center", 900, D.LOGO);
-      D.text(c, "Real-time Strategy · Combined Arms Warfare · 2031", W / 2, 142, 24, "#ffffff", "center", 700);
-      D.text(c, "Attack helicopters, transport helicopters, FARPs, paratroopers and air defence", W / 2, 172, 18, "#e8edf2", "center", 600);
-      c.shadowBlur = 0;
+      background(c, this.dt, 0);
+      let g = c.createLinearGradient(0, 0, W * 0.62, 0); g.addColorStop(0, "rgba(6,9,12,0.86)"); g.addColorStop(0.55, "rgba(6,9,12,0.42)"); g.addColorStop(1, "rgba(6,9,12,0)"); c.fillStyle = g; c.fillRect(0, 0, W * 0.62, H);
+      g = c.createLinearGradient(0, H - 130, 0, H); g.addColorStop(0, "rgba(6,9,12,0)"); g.addColorStop(1, "rgba(6,9,12,0.85)"); c.fillStyle = g; c.fillRect(0, H - 130, W, 130);
+      // the name: steel with a warm edge
+      c.save(); c.shadowColor = "rgba(0,0,0,0.85)"; c.shadowBlur = 18; g = c.createLinearGradient(0, 58, 0, 172); g.addColorStop(0, "#ffffff"); g.addColorStop(0.5, "#cfd8df"); g.addColorStop(0.52, "#97a4ae"); g.addColorStop(1, "#e9eef2");
+      c.font = `400 70px ${D.LOGO}`; c.textAlign = "left"; c.textBaseline = "alphabetic"; c.fillStyle = g; c.fillText("AVIATION", 52, 112); g = c.createLinearGradient(0, 120, 0, 180); g.addColorStop(0, "#ffd68a"); g.addColorStop(0.5, "#ffb63d"); g.addColorStop(1, "#d9781a"); c.fillStyle = g; c.fillText("STRIKE", 52, 176); c.restore();
+      c.fillStyle = "#ffb63d"; c.fillRect(56, 194, 64, 3); D.text(c, "COMBINED ARMS · REAL TIME · 2031", 132, 196, 16, "#e6ecf1", "left", 700);
       (this.items || []).forEach((b, k) => D.button(c, b, k === this.focus));
-      c.fillStyle = "rgba(10,12,16,0.6)"; c.fillRect(0, H - 50, W, 50);
-      D.text(c, "Version 1.0 · Graphics made with Higgsfield · Mouse, touch, keyboard or gamepad · F fullscreen · M sound", W / 2, H - 32, 15, "#c9d2da", "center", 600);
-      D.text(c, "CC-BY-SA 3.0 wagiminator.github.io", W / 2, H - 12, 12, "#9aa6b1", "center", 600);
+      D.text(c, "Version 1.1 · Mouse, touch, keyboard or gamepad · F fullscreen · M sound", 56, H - 34, 14, "#c9d2da", "left", 600);
+      D.text(c, "CC-BY-SA 3.0 wagiminator.github.io", 56, H - 15, 12, "#8d99a4", "left", 600);
     },
   };
 
@@ -147,13 +154,13 @@
     draw(c) {
       const W = U.W, H = U.H;
       background(c, this.dt, 0.7);
-      D.text(c, "CAMPAIGNS", W / 2, 60, 40, "#ffd36a", "center", 900, D.LOGO);
+      D.text(c, "CAMPAIGNS", W / 2, 60, 40, "#ffb63d", "center", 900, D.LOGO);
       D.text(c, "Choose an army – eight battles each, survivors keep their experience from battle to battle", W / 2, 100, 18, "#e8edf2", "center", 600);
       for (const [k, b] of (this.items || []).entries()) {
         if (!b.nat) { D.button(c, b, k === this.focus); continue; }
         const arm = AS.ARMIES[b.nat], sel = k === this.focus;
         D.panel(c, b.x, b.y, b.w, b.h, 0.85);
-        if (sel) { c.strokeStyle = "#ffd36a"; c.lineWidth = 2; c.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2); }
+        if (sel) { c.strokeStyle = "#ffb63d"; c.lineWidth = 2; D.cut(c, b.x + 1, b.y + 1, b.w - 2, b.h - 2); c.stroke(); }
         flag(c, b.nat, b.x + 14, b.y + 14, 60, 38);
         D.text(c, arm.name, b.x + 84, b.y + 26, 16, "#fff", "left", 700);
         D.text(c, "vs " + AS.ARMIES[arm.enemy].name, b.x + 84, b.y + 44, 13, "#9aa6b0", "left", 600);
@@ -164,9 +171,9 @@
           D.text(c, bt[1] === "defend" ? "Defence" : "Attack", b.x + b.w - 14, b.y + 84 + i * 30, 13, bt[1] === "defend" ? "#9cc6ff" : "#ffb0a6", "right", 700);
         });
         if (ready) {
-          D.text(c, st.battle >= 8 ? "Campaign won" : st.battle ? "Continue: battle " + (st.battle + 1) + " of 8" : "Start the campaign", b.x + b.w / 2, b.y + b.h - 40, 16, "#ffd36a", "center", 700);
+          D.text(c, st.battle >= 8 ? "Campaign won" : st.battle ? "Continue: battle " + (st.battle + 1) + " of 8" : "Start the campaign", b.x + b.w / 2, b.y + b.h - 40, 16, "#ffb63d", "center", 700);
         } else {
-          D.text(c, this.pick === b.nat ? "In preparation" : "", b.x + b.w / 2, b.y + b.h - 50, 16, "#ffd36a", "center", 700);
+          D.text(c, this.pick === b.nat ? "In preparation" : "", b.x + b.w / 2, b.y + b.h - 50, 16, "#ffb63d", "center", 700);
           D.text(c, "Battles follow in a later version", b.x + b.w / 2, b.y + b.h - 24, 13, "#7f8a94", "center", 600);
         }
       }
@@ -190,7 +197,7 @@
       const W = U.W, H = U.H, army = this.army, st = AS.Campaign.state(army), B = AS.Campaign.BATTLES[army];
       background(c, this.dt, 0.75);
       flag(c, army, 50, 32, 54, 34);
-      D.text(c, AS.ARMIES[army].name.toUpperCase() + " – CAMPAIGN", 120, 50, 32, "#ffd36a", "left", 900, D.LOGO);
+      D.text(c, AS.ARMIES[army].name.toUpperCase() + " – CAMPAIGN", 120, 50, 32, "#ffb63d", "left", 900, D.LOGO);
       D.panel(c, 50, 100, 470, 470, 0.85);
       B.forEach((b, i) => {
         const y = 128 + i * 54, won = st.won[i], cur = st.battle === i;
@@ -201,7 +208,7 @@
       // the core force
       const x = 550, w = W - x - 50;
       D.panel(c, x, 100, w, 470, 0.85);
-      D.text(c, st.battle >= B.length ? "The campaign is won." : "Core force for battle " + (st.battle + 1), x + 16, 124, 18, "#ffd36a", "left", 700);
+      D.text(c, st.battle >= B.length ? "The campaign is won." : "Core force for battle " + (st.battle + 1), x + 16, 124, 18, "#ffb63d", "left", 700);
       const groups = new Map();
       for (const u of st.core) { const g = groups.get(u.type) || { n: 0, xp: 0, best: 0 }; g.n++; g.xp += u.xp; g.best = Math.max(g.best, AS.xpLevel(u.xp)); groups.set(u.type, g); }
       let i = 0;
@@ -209,7 +216,7 @@
         const yy = 156 + Math.floor(i / 2) * 26, xx = x + 16 + (i % 2) * (w / 2);
         D.text(c, g.n + " × " + AS.TYPES[type].name, xx, yy, 15, "#fff", "left", 600);
         const avg = AS.xpLevel(g.xp / g.n);
-        D.text(c, "★".repeat(avg) + "☆".repeat(3 - avg), xx + w / 2 - 40, yy, 14, "#ffd36a", "right", 700);
+        D.text(c, "★".repeat(avg) + "☆".repeat(3 - avg), xx + w / 2 - 40, yy, 14, "#ffb63d", "right", 700);
         i++;
       }
       const yy = 156 + Math.ceil(i / 2) * 26 + 12;
@@ -237,7 +244,7 @@
     draw(c) {
       const W = U.W, H = U.H, sc = this.scen;
       background(c, this.dt, 0.72);
-      D.text(c, sc.title.toUpperCase(), 50, 64, 38, "#ffd36a", "left", 900, D.LOGO);
+      D.text(c, sc.title.toUpperCase(), 50, 64, 38, "#ffb63d", "left", 900, D.LOGO);
       let y = 120;
       for (const p of sc.briefing) y = D.wrap(c, p, 50, y, Math.min(560, W - 640), 17, "#e8edf2", 1.35) + 12;
       // the map with the objectives
@@ -268,6 +275,7 @@
       ["Select", "Left click, drag a box, double-click = all of that type on screen, Shift adds"],
       ["Move / attack", "Right-click the ground / an enemy (touch: tap)"],
       ["Attack-move", "A, then click: units stop and fight what they meet"],
+      ["Follow camera", "C: the camera goes behind the selected unit (3D); arrow keys or Esc leave"],
       ["Board a helicopter", "Select infantry, right-click an NH90"],
       ["Unload / land", "U / L, then click a landing zone"],
       ["Back to the FARP", "R (helicopters also go back by themselves)"],
@@ -305,11 +313,11 @@
     draw(c) {
       const W = U.W;
       background(c, this.dt, 0.82);
-      D.text(c, "HOW TO PLAY", W / 2, 46, 34, "#ffd36a", "center", 900, D.LOGO);
+      D.text(c, "HOW TO PLAY", W / 2, 46, 34, "#ffb63d", "center", 900, D.LOGO);
       const colW = (W - 120) / 2;
       HELP.forEach(([title, rows], ci) => {
         const x = 50 + ci * (colW + 20);
-        D.text(c, title, x, 92, 20, "#ffd36a", "left", 700);
+        D.text(c, title, x, 92, 20, "#ffb63d", "left", 700);
         let y = 120;
         for (const [k, v] of rows) {
           D.text(c, k, x, y, 15, "#fff", "left", 700);

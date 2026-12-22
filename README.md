@@ -880,7 +880,7 @@ Code: `js/data.js` (nations, unit types), `js/rules.js` (movement, line of sight
 
 ### Aviation Strike
 
-Real-time strategy game in the spirit of Sudden Strike (Fireglow / CDV, 2000), set in the same fictional conflict of 2031 as Aviation General, with the focus on helicopters. A tutorial battle with a coach teaches the game; winning it unlocks four campaigns – Germany, Russia, the USA and China – of eight battles each. The photo maps (each made from the layout plan of its battle, so picture and rules agree), the top-down sprite atlas and the radio calls of the soldiers were made with Higgsfield (GPT Image 2.6, ElevenLabs v4); rotors are turned by code and all other sound is synthesized with the Web Audio API. Name, scenario and artwork are original; unit values are game abstractions, and the game has no connection to any manufacturer or armed force.
+Real-time strategy game in the spirit of Sudden Strike (Fireglow / CDV, 2000), set in the same fictional conflict of 2031 as Aviation General, with the focus on helicopters. A tutorial battle with a coach teaches the game; winning it unlocks four campaigns – Germany, Russia, the USA and China – of eight battles each. The photo maps (each made from the layout plan of its battle, so picture and rules agree), the top-down sprite atlas and the radio calls of the soldiers were made with Higgsfield (GPT Image 2.6, ElevenLabs v4); rotors are turned by code. Name, scenario and artwork are original; unit values are game abstractions, and the game has no connection to any manufacturer or armed force.
 
 - Real time with pause on an 8 m grid: Go / Slow Go / No Go for tracked, wheeled and foot units, heights, line of sight blocked by forests, houses and ridges, rivers crossed at bridges and fords, villages with houses that artillery can destroy, fog of war.
 - Attack helicopters that fly low behind cover and pop up to fire, with fuel and ammunition, serviced on the four pads of a FARP that packs up and follows the front by land.
@@ -890,11 +890,12 @@ Real-time strategy game in the spirit of Sudden Strike (Fireglow / CDV, 2000), s
 - 32 campaign battles, attacks and defences against waves, with a core force whose survivors and their experience carry over.
 - Soldiers who answer orders and report contact, losses and objectives over the radio in the language of their army (German, Russian, English, Mandarin); the enemy shouts in his.
 - A database of every system with its picture, real top speed and real weapon ranges.
+- 3D view with sky, haze and cloud shadows, trees, grass and water, explosions and smoke from a fluid simulation, an opening flight, a camera behind the unit, sound that comes from its place and music that follows the fighting; quality levels from *high* to *minimal*, chosen by the measured frame rate, and a 2D view.
 - Mouse, touch, keyboard and gamepad controls, fullscreen mode.
 
 The photo maps, the sprite atlas and the voices are loaded from the Higgsfield CDN unless they are in `games/aviation-strike/assets/` (`tools/get-assets.sh` or `.ps1` copies them there).
 
-Code: `js/data.js` (weapons, unit types, real ranges), `js/map.js` (terrain grid, tutorial), `js/sim.js` (path finding, movement, spotting, weapons, helicopters, FARP, air assault, specials, objectives), `js/campaign.js` (campaign battles and core force), `js/ai.js` (computer commander), `js/audio.js` (weapon sounds, loops, voices), `js/assets.js` (Higgsfield pictures), `js/draw.js` (map, sprites, effects), `js/play.js` (battle screen), `js/tutorial.js` (coach), `js/ui.js` (screens), `js/db.js` (database), `js/util.js` (helpers, input), `js/main.js` (main loop); see `games/aviation-strike/README.md`.
+Code: `js/data.js` (weapons, unit types, real ranges), `js/map.js` (terrain grid, tutorial), `js/sim.js` (path finding, movement, spotting, weapons, helicopters, FARP, air assault, specials, objectives), `js/campaign.js` (campaign battles and core force), `js/ai.js` (computer commander), `js/audio.js` (weapon sounds, loops, voices), `js/assets.js` (Higgsfield pictures), `js/draw.js` (map, sprites, effects), `js/render3d.js`, `js/env3d.js`, `js/flora3d.js`, `js/fx3d.js` (3D view), `js/hud.js` (battle display), `js/play.js` (battle screen), `js/tutorial.js` (coach), `js/ui.js` (screens), `js/db.js` (database), `js/util.js` (helpers, input), `js/main.js` (main loop); see `games/aviation-strike/README.md`.
 
 ## Start page
 
