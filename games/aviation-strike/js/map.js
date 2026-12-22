@@ -243,11 +243,11 @@
         ["fennek", 280, 420, 0], ["fennek", 300, 1150, 0],
         ["pzh2000", 70, 760, 0], ["pzh2000", 70, 840, 0], ["mars2", 50, 1000, 0],
         ["skyranger", 200, 760, 0],
-        ["farpDE", 150, 680, 0, { deployed: true }],
-        ["tiger", 120, 640, 0, { landed: true }], ["lkh", 180, 640, 0, { landed: true }],
-        ["tiger", 120, 720, 0, { landed: true }], ["lkh", 180, 720, 0, { landed: true }],
+        ["farpDE", 164, 544, 0, { deployed: true }],
+        ["tiger", 142, 508, 0, { landed: true }], ["lkh", 186, 508, 0, { landed: true }],
+        ["tiger", 142, 580, 0, { landed: true }], ["lkh", 186, 580, 0, { landed: true }],
         ["nh90", 70, 580, 0, { landed: true }], ["nh90", 70, 920, 0, { landed: true }],
-        ["pzgren", 110, 560, 0], ["pzgren", 110, 940, 0],
+        ["pzgren", 95, 620, 0], ["pzgren", 110, 940, 0],
       ],
       RU: [
         // Ostwalde: an outpost on the near bank
@@ -263,7 +263,7 @@
         ["t90m", 1450, 470, 200], ["msr", 1380, 500, 200],
         // the rear: artillery and the helicopter FARP
         ["msta", 2260, 1180, 180], ["msta", 2300, 1120, 180],
-        ["farpRU", 2260, 300, 180, { deployed: true }], ["ka52", 2230, 260, 180, { landed: true }], ["pantsir", 2200, 380, 180],
+        ["farpRU", 2292, 552, 180, { deployed: true }], ["ka52", 2270, 516, 180, { landed: true }], ["pantsir", 2225, 500, 180],
       ],
     },
   };

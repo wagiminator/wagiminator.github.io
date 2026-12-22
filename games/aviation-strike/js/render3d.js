@@ -573,6 +573,12 @@
     }
     return { bushes, trees };
   }
+  // the ground a FARP (trucks, net and four pads) or a standing helicopter takes up: test (x, y, margin)
+  function siteArea(u) {
+    if (!u.t.farp) { const r = (u.t.rotor || 12) / 2 * visScale(u.t); return (x, y, g) => Math.hypot(x - u.x, y - u.y) < r + g; }
+    const fx = u.x, fy = u.y, c = Math.cos(u.ang), s = Math.sin(u.ang);
+    return (x, y, g) => Math.abs((x - fx) * c + (y - fy) * s) < G.FARP_HALF[0] + g && Math.abs((y - fy) * c - (x - fx) * s) < G.FARP_HALF[1] + g;
+  }
   function buildForest(P) {
     const m = W3.m, K = M.K, C = M.CELL, rnd = U.rng(m.desc.seed + 5);
     const pts = { spruce: [], broad: [], bush: [] };
@@ -584,6 +590,9 @@
     const t0 = performance.now(), hedge = hedgePoints(P);
     R3.stats = { hedgeMs: Math.round(performance.now() - t0), bushes: hedge.bushes.length, hedgeTrees: hedge.trees.length, trees: pts.spruce.length + pts.broad.length };
     pts.broad.push(...hedge.trees); pts.bush = hedge.bushes;
+    // nothing grows on a FARP and where a helicopter stands at the start
+    const free = W3.S.units.filter((u) => u.t.farp ? u.farpState === "deployed" : u.t.heli && u.alt < 1).map((u) => siteArea(u));
+    if (free.length) for (const key of ["spruce", "broad", "bush"]) { const g = key === "bush" ? 2.5 : 5; pts[key] = pts[key].filter((p) => !free.some((f) => f(p[0], p[1], g))); }
     paintAo(pts);
     // the forests go on outside the map (mirrored, up to 700 m)
     for (const key of ["spruce", "broad"]) for (const p of pts[key].slice()) for (const [x, y] of [[-p[0], p[1]], [2 * m.w - p[0], p[1]], [p[0], -p[1]], [p[0], 2 * m.h - p[1]], [-p[0], -p[1]], [2 * m.w - p[0], -p[1]], [-p[0], 2 * m.h - p[1]], [2 * m.w - p[0], 2 * m.h - p[1]]])
@@ -1270,7 +1279,8 @@
       const a = Math.random() * 6.28, d = 1.5 + Math.random() * 2.2; wk.toss = { o: turret, x: turret.position.x, y0: turret.position.y, vx: Math.cos(a) * d, vz: Math.sin(a) * d, vy: 9 + Math.random() * 4, wx: 2 + Math.random() * 3, t: 0 };
     }
     obj.rotation.order = "YXZ"; obj.rotation.set(w.air && !wk.fall ? 0.25 : 0, -w.ang, w.air && !wk.fall ? -0.3 : 0.04);
-    if (!w.air) { const L = (T.len || 6) * 0.5 * visScale(T), c = Math.cos(w.ang), s = Math.sin(w.ang); obj.rotation.z = Math.atan2(ground(w.x + c * L, w.y + s * L) - ground(w.x - c * L, w.y - s * L), 2 * L) + 0.03; }
+    if (!w.air) { const L = (T.len || 6) * 0.5 * visScale(T), c = Math.cos(w.ang), s = Math.sin(w.ang); obj.rotation.z = Math.atan2(ground(w.x + c * L, w.y + s * L) - ground(w.x - c * L, w.y - s * L), 2 * L) + 0.03;
+      const Wd = (T.wid || 3) * 0.5 * visScale(T); obj.rotation.order = "YZX"; obj.rotation.x = Math.atan2(ground(w.x + s * Wd, w.y - c * Wd) - ground(w.x - s * Wd, w.y + c * Wd), 2 * Wd); }
     if (turret) turret.rotation.y = -((w.tAng || w.ang) + 0.4 - w.ang);
     scene.add(obj);
     return wk;
@@ -1689,7 +1699,7 @@
       if (v.kick > 0) { v.kick = Math.max(0, v.kick - dt * 3.2); if (v.turret) v.turret.position.x = v.turX - 0.28 * v.kick * v.kick; v.pitch += Math.sin(v.kick * 9) * 0.012 * v.kick * (v.kickA || 1); }
       v.obj.rotation.set(0, 0, 0);
       v.obj.rotation.order = "YZX";
-      v.obj.rotation.set(-v.roll, -u.ang, v.pitch);
+      v.obj.rotation.set(v.roll, -u.ang, v.pitch); // local z is the right side: a positive roll puts it down
       if (v.turret && T.turret) v.turret.rotation.y = -(u.tAng - u.ang);
       if (v.rotor) {
         const live = u.alt > 0.3 || P.intro || (u.rotorT != null && time - u.rotorT < 40);
@@ -1855,7 +1865,7 @@
     const dep = u.farpState === "deployed";
     if (dep) {
       const key = u.x.toFixed(1) + ":" + u.y.toFixed(1) + ":" + u.ang.toFixed(2) + ":" + model("farp").state;
-      if (v.siteKey !== key) { if (v.site) scene.remove(v.site); v.site = farpSite(u); v.siteKey = key; scene.add(v.site); }
+      if (v.siteKey !== key) { if (v.site) scene.remove(v.site); v.site = farpSite(u); v.siteKey = key; scene.add(v.site); F.clear(siteArea(u), u.x, u.y, 70); }
       v.site.visible = true; v.body.visible = false;
       v.obj.position.set(u.x, ground(u.x, u.y), u.y);
     } else {

@@ -256,6 +256,18 @@
     }
     F.scene = scene;
   };
+  // cut down what stands in an area: inside(x, y, margin) within r metres around (x, y)
+  F.clear = function (inside, x, y, r) {
+    for (const t of tiles) {
+      if (Math.hypot(t.x - x, t.y - y) > t.r + r) continue;
+      let n = 0;
+      t.list.forEach((e, i) => { const [p, sp] = e; if (sp < 0 || !inside(p[0], p[1], sp === 5 ? 2.5 : 5)) return; e[1] = -1; t.mt.makeScale(0, 0, 0); t.imp.setMatrixAt(i, t.mt); n++; });
+      if (!n) continue;
+      t.imp.instanceMatrix.needsUpdate = true;
+      for (const c of t.cards) { F.scene.remove(c); c.dispose(); }
+      t.cards = []; t.made = false;
+    }
+  };
   // the leaf cards of a tile are only made when the camera comes near
   function makeCards(t) {
     for (let sp = 0; sp < 6; sp++) {
