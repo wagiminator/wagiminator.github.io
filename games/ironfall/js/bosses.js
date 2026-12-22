@@ -171,12 +171,13 @@
       b.fy += (ty - b.fy) * Math.min(1, dt * spd);
       b.rot = U.clamp((tx - b.fx) * 0.0008, -0.3, 0.3);
       b.x = b.fx; b.y = b.fy;
-      core.x = b.fx; core.y = b.fy;
       const sx = a.x1 + 120, sy = floor - 420;
       armA.x = U.lerp(b.fx, sx, 0.4); armA.y = U.lerp(b.fy, sy, 0.4) - 20;
       armB.x = U.lerp(b.fx, sx, 0.75); armB.y = U.lerp(b.fy, sy, 0.75) - 30;
       // contact damage (box around the fist, so that crouching under a punch works)
       if (p.dead <= 0) { const pb = G.playerBox(); if (pb.x1 > b.fx - 100 && pb.x0 < b.fx + 110 && pb.y1 > b.fy - 80 && pb.y0 < b.fy + 94) G.hurtPlayer(25, b.fx); }
+      // the glowing core sits at the wrist
+      core.x = b.fx + Math.cos(b.rot) * 46; core.y = b.fy + Math.sin(b.rot) * 46;
     };
     b.draw = function (ctx) {
       const sx = a.x1 + 160, sy = floor - 470, pts = [[b.fx + 96, b.fy - 6], [armA.x, armA.y], [armB.x, armB.y], [sx, sy]];
@@ -189,7 +190,6 @@
       Gfx.glowAt(ctx, "255,110,50", 46, 4, 74 * pulse, 0.9, true);
       if (b.open > 0.5) for (let i = 0; i < 4; i++) Gfx.glowAt(ctx, "255,90,60", -142 + (i === 1 ? -6 : i * 5), -38 + i * 26, 22, b.open, true);
       ctx.restore(); Object.assign(Gfx.snap, sn);
-      core.x = b.fx + Math.cos(b.rot) * 46; core.y = b.fy + Math.sin(b.rot) * 46;
       drawHazards(ctx, b);
     };
     return b;
@@ -290,6 +290,8 @@
       }
       if (p.dead <= 0 && p.x > cx - 120) G.hurtPlayer(25, cx - 200);
     };
+    // dust where a tentacle is about to break through, once per step
+    b.decor = () => { for (const tn of b.tent) if (tn.state === "warn" && Math.random() < 0.3) Fx.dust(tn.x, floor, 1, "220,120,130"); };
     b.drawBack = function (ctx) {
       ctx.save(); ctx.beginPath(); ctx.rect(a.x0, floor - 700, a.x1 - a.x0, 700); ctx.clip();
       const br = 1 + 0.012 * Math.sin(b.t * 2.4); spr(ctx, b, "hive", a.x1 - 380 * br + 6, cy + 4, { scale: br });
@@ -305,7 +307,7 @@
       ctx.restore();
       if (op > 0.4) Gfx.glowAt(ctx, "255,230,120", ex, ey, 120, 0.35);
       for (const tn of b.tent) {
-        if (tn.state === "warn") { ctx.fillStyle = Math.floor(G.t * 16) % 2 ? "#ff3a5a" : "#ffd0a0"; ctx.fillRect(tn.x - 28, floor - 5, 56, 5); if (Math.random() < 0.3) Fx.dust(tn.x, floor, 1, "220,120,130"); }
+        if (tn.state === "warn") { ctx.fillStyle = Math.floor(G.t * 16) % 2 ? "#ff3a5a" : "#ffd0a0"; ctx.fillRect(tn.x - 28, floor - 5, 56, 5); }
         if (tn.h <= 0) continue;
         ctx.save(); ctx.beginPath(); ctx.rect(tn.x - 120, floor - 340, 240, 340); ctx.clip(); spr(ctx, b, "tentacle", tn.x, floor + (1 - tn.h) * 300 + 20, { rot: Math.sin(G.t * 5 + tn.ph) * 0.07 }); ctx.restore();
       }
@@ -530,9 +532,11 @@
       if (b.op < 0.97) { ctx.save(); ctx.beginPath(); ctx.arc(x, y, 60, 0, TAU); ctx.arc(x, y, Math.max(0.1, 43 * b.op), 0, TAU, true); ctx.clip(); spr(ctx, b, "dreadIris", x, y, { rot: b.op * 1.3 }); ctx.restore(); }
       if (b.op > 0.3) Gfx.glowAt(ctx, "120,240,255", x, y, 84 * b.op, 0.55 + 0.2 * Math.sin(G.t * 9), true);
       Gfx.glowAt(ctx, "255,150,50", x - 274, y - 24, 30 + 34 * b.op, 0.7 + 0.3 * Math.sin(G.t * 5), true);
-      for (const q of guns) { if (q.gone) { Gfx.spr(ctx, "dreadStump", q.x, q.y); if (Math.random() < 0.2) Fx.add({ k: "smoke", x: q.x, y: q.y, vx: 40, vy: -60, size: 4, size2: 16, life: 0.7, drag: 1 }); } else spr(ctx, b, "dreadGun", q.x, q.y, { rot: q.a - Math.PI, part: q }); }
+      for (const q of guns) { if (q.gone) Gfx.spr(ctx, "dreadStump", q.x, q.y); else spr(ctx, b, "dreadGun", q.x, q.y, { rot: q.a - Math.PI, part: q }); }
       drawHazards(ctx, b);
     };
+    // smoke from the torn-off turrets, once per step
+    b.decor = () => { if (!b.dead) for (const q of guns) if (q.gone && Math.random() < 0.2) Fx.add({ k: "smoke", x: q.x, y: q.y, vx: 40, vy: -60, size: 4, size2: 16, life: 0.7, drag: 1 }); };
     b.vulnText = () => (b.open || b.dying ? "" : guns.some((q) => !q.gone) ? "SHOOT OFF THE TURRETS" : "WAIT UNTIL THE CORE OPENS");
     place(); return b;
   };

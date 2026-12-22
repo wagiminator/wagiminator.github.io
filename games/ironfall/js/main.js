@@ -158,13 +158,14 @@
     if (dt < 0) dt = 0;
     if (Math.abs(dt - STEP) < STEP * 0.2) dt = STEP; // 60 Hz screens: exactly one step per picture
     I.poll(dt);
+    I.latch();
     if (wakeRetry > 0) wakeRetry -= dt; else updateWakeLock();
     checkSecret();
     globalKeys();
     if (cur.input) cur.input(dt);
     acc += dt;
     let n = 0;
-    while (acc >= STEP && n < 6) { if (cur.update) cur.update(STEP); acc -= STEP; n++; }
+    while (acc >= STEP && n < 6) { if (cur.update) cur.update(STEP); I.stepDone(); acc -= STEP; n++; }
     if (n === 6) acc = 0;
     render();
     I.endFrame();

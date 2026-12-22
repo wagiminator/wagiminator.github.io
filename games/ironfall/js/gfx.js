@@ -321,10 +321,13 @@
         ctx.globalAlpha = Math.min(1, f * 3) * 0.8; ctx.fillStyle = "#9fe8ff";
         if (p.size === 1) ctx.fillRect(bx, p.y, q, q); else { ctx.fillRect(bx - q, p.y - q - 1.6, q * 2, 1.6); ctx.fillRect(bx - q, p.y + q, q * 2, 1.6); ctx.fillRect(bx - q - 1.6, p.y - q, 1.6, q * 2); ctx.fillRect(bx + q, p.y - q, 1.6, q * 2); ctx.fillStyle = "#fff"; ctx.fillRect(bx - q * 0.6, p.y - q * 0.6, 1.6, 1.6); }
       } else if (p.k === "text") {
-        ctx.globalAlpha = Math.min(1, f * 2);
-        ctx.font = `700 ${p.size}px Orbitron, Arial, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillText(p.s, p.x + 2, p.y + 2);
-        ctx.fillStyle = `rgb(${p.rgb})`; ctx.fillText(p.s, p.x, p.y);
+        // in the game's pixel font at its own size, on whole pixels of the screen
+        const m = ctx.getTransform(), k = XA.Main.deviceScale;
+        ctx.save(); ctx.setTransform(k, 0, 0, k, Math.round(m.a * p.x + m.e - p.s.length * 8 * k), Math.round(m.d * p.y + m.f + 8 * k));
+        ctx.globalAlpha = Math.min(1, f * 2); ctx.font = "16px 'Press Start 2P', monospace"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+        ctx.fillStyle = "rgba(0,0,0,0.7)"; ctx.fillText(p.s, 2, 2);
+        ctx.fillStyle = `rgb(${p.rgb})`; ctx.fillText(p.s, 0, 0);
+        ctx.restore();
       }
     }
     ctx.globalAlpha = 1;

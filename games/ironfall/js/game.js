@@ -126,9 +126,9 @@
     const it = {
       left: I.held("left") || ax < -0.4, right: I.held("right") || ax > 0.4,
       up: I.held("up") || ay < -0.5, down: I.held("down") || ay > 0.5,
-      jump: I.held("jump"), jumpHit: I.hit("jump"),
+      jump: I.held("jump"), jumpHit: I.stepHit("jump"),
       fire: I.held("fire"), beam: I.held("beam"),
-      line: I.hit("line") || m.mclicked, gyro: I.hit("gyro") || m.wheel !== 0,
+      line: I.stepHit("line"), gyro: I.stepHit("gyro"),
       aimAngle: null,
     };
     if (I.lastDevice === "mouse" && m.inside) G.mouseMode = true;
@@ -223,7 +223,7 @@
       if (it.fire && p.fireCd <= 0 && !idle()) fireWeapon(p);
     }
     if (it.line && run.lines > 0 && G.phase !== "clear") powerLine(p);
-    if (G.cheat && !G.bot && I.hit("cycle")) {
+    if (G.cheat && !G.bot && I.stepHit("cycle")) {
       const order = Object.keys(G.WEAPONS);
       run.weapon = order[(order.indexOf(run.weapon) + 1) % order.length];
       A.sfx("pickup");
@@ -714,7 +714,7 @@
         G.waveT = (G.lv.jet ? 5 : U.rand(9, 14)) - diff * 0.4;
         const side = G.lv.jet || Math.random() < 0.75 ? 1 : -1;
         const pool = G.lv.world.air;
-        const type = pool[Math.floor(Math.random() * pool.length)] === "bomber" ? "bomber" : "swarm";
+        const pick = pool[Math.floor(Math.random() * pool.length)], type = pick === "bomber" || pick === "lancer" ? pick : "swarm";
         const n = type === "bomber" || type === "gunship" || type === "lancer" ? 1 : 3 + Math.floor(diff / 2);
         const y0 = G.lv.jet ? G.player.y : cam.y + U.rand(80, H * 0.45);
         for (let k = 0; k < n; k++) G.spawnEnemy(type, side > 0 ? cam.x + W + 40 + k * 60 : cam.x - 40 - k * 60, y0 + k * 18, { dir: -side, idx: k });
@@ -921,7 +921,7 @@
     updatePBullets(dt);
     updateLines(dt);
     updateEnemies(dt);
-    if (G.boss) G.boss.update(dt);
+    if (G.boss) { G.boss.update(dt); if (G.boss.decor) G.boss.decor(); }
     updateEBullets(dt);
     updateItems(dt);
     updateCamera(dt);

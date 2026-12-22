@@ -176,6 +176,22 @@ window.XA = window.XA || {};
     return false;
   };
 
+  // Presses for the rules: a press waits here until one step of the game has seen it. Above 60 Hz not every picture
+  // brings a step, below 60 Hz one picture brings several.
+  const late = { keys: new Set(), pad: new Set(), mclick: false, wheel: false };
+  Input.latch = function () {
+    for (const k of Input.pressed) late.keys.add(k);
+    for (const i of Input.pad.pressed) late.pad.add(i);
+    if (Input.mouse.mclicked) late.mclick = true;
+    if (Input.mouse.wheel) late.wheel = true;
+  };
+  Input.stepHit = function (a) {
+    for (const k of KEYS[a] || []) if (late.keys.has(k)) return true;
+    for (const i of PAD[a] || []) if (late.pad.has(i)) return true;
+    return (a === "line" && late.mclick) || (a === "gyro" && late.wheel);
+  };
+  Input.stepDone = function () { late.keys.clear(); late.pad.clear(); late.mclick = late.wheel = false; };
+
   Input.endFrame = function () {
     Input.pressed.clear();
     Input.rep.clear();
