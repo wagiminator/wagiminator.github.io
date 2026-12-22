@@ -78,20 +78,25 @@
       b.L = b.L || 0; b.a = b.a || 0;
       if (b.st === "in") { if (b.tt <= 0) { set(b, "crank", 1.5); C.snd("jackbox"); } }
       else if (b.st === "crank") { if (b.tt <= 0) { set(b, "out", 2.0); b.q = 0; C.snd("spring"); C.snd("laugh"); } }
-      else if (b.st === "out") { b.L += (330 - b.L) * Math.min(1, dt * 9); b.a += (Math.sin(b.t * 2.4) * 0.45 - b.a) * Math.min(1, dt * 4); b.q -= dt; if (b.q <= 0 && b.tt > 0.4) { b.q = b.hp < 3 ? 0.42 : 0.58; const h = head(b); es(h[0], h[1] + 20, clamp((p.x - h[0]) * 0.9, -420, 420) + (C.rnd() - 0.5) * 160, -420, "jball", { g: 1300 }); C.snd("throw"); } if (b.tt <= 0) { set(b, "aim", 0.65); b.d = p.x < b.x ? -1 : 1; } }
+      else if (b.st === "out") { b.L += (330 - b.L) * Math.min(1, dt * 9); b.a += (Math.sin(b.t * 2.4) * 0.45 - b.a) * Math.min(1, dt * 4); b.q -= dt; if (b.q <= 0 && b.tt > 0.4) { b.q = b.hp < 3 ? 0.42 : 0.58; const h = head(b); es(h[0], h[1] + 20, clamp((p.x - h[0]) * 0.9, -420, 420) + (C.rnd() - 0.5) * 160, -420, "jball", { g: 1300 }); C.snd("throw"); } if (b.tt <= 0) { set(b, "aim", 0.65); b.d = p.x < b.x ? -1 : 1; b.Lm = clamp((b.d < 0 ? b.x - b.x0 : b.x1 - b.x) - NECK - 70, 130, 330); } }
       else if (b.st === "aim") { b.a += (-b.d * 0.6 - b.a) * Math.min(1, dt * 7); if (b.tt <= 0) { set(b, "bang", 0.16); C.snd("whoosh"); } }
-      else if (b.st === "bang") { const f = 1 - b.tt / 0.16; b.a = b.d * (-0.6 + 2.0 * clamp(f, 0, 1)); b.L = 330; if (b.tt <= 0) { set(b, "stuck", 1.9 - (5 - b.hp) * 0.1); S().shake = 0.4; C.snd("thud"); C.fx("dust", head(b)[0], b.fy, 8); } }
-      else if (b.st === "stuck") { b.a = b.d * (1.4 + Math.sin(b.t * 24) * 0.02); if (b.tt <= 0) set(b, "back", 0.5); }
+      else if (b.st === "bang") { const f = 1 - b.tt / 0.16; b.a = b.d * (-0.6 + 2.2 * clamp(f, 0, 1)); b.L += (b.Lm - b.L) * Math.min(1, dt * 14); if (b.tt <= 0) { set(b, "stuck", 2.7 - (5 - b.hp) * 0.12); S().shake = 0.4; C.snd("thud"); C.fx("dust", head(b)[0], b.fy, 8); } }
+      else if (b.st === "stuck") { b.L = b.Lm; b.a = b.d * (1.6 + Math.sin(b.t * 24) * 0.012); if (b.tt <= 0) set(b, "back", 0.5); }
       else if (b.st === "back") { b.L += (0 - b.L) * Math.min(1, dt * 9); b.a *= 0.9; if (b.tt <= 0) { b.L = 0; set(b, "hop", 1.1); const mid = (b.x0 + b.x1) / 2, tx = b.x > mid ? b.x0 + 240 : b.x1 - 240; b.vx = (tx - b.x) / 1.0; b.vy = -1300; } }
       else if (b.st === "hop") { b.vy += 2600 * dt; b.y += b.vy * dt; b.x += b.vx * dt; if (b.y >= b.fy) { b.y = b.fy; b.vx = b.vy = 0; S().shake = 0.3; C.snd("thud"); b.sq = 0.25; C.fx("dust", b.x, b.fy, 6); set(b, "crank", 1.1 - (5 - b.hp) * 0.08); C.snd("jackbox"); } }
-      b.x = clamp(b.x, b.x0 + 90, b.x1 - 90); const h = head(b); b.hx = h[0]; b.hy = h[1] - 60;
-      if (b.L > 120 && !b.dead) { if (meetHit(b, h[0], h[1] + 60, 120, 120)) { if (b.st !== "back") set(b, "back", 0.5); } }
+      b.x = clamp(b.x, b.x0 + 90, b.x1 - 90); const h = head(b); b.hx = h[0]; b.hy = h[1] - 30;
+      if (b.L > 120 && !b.dead && !p.dead && S().phase === "play") {
+        if (b.st === "stuck") { // the head lies on the ground: every jump onto it counts, touching it from the side does no harm
+          if (p.vy > 0 && Math.abs(p.x - h[0]) < p.w / 2 + 112 && p.y > h[1] - 104 && p.y < h[1] + 46 && B.hit(b, 1)) { p.vy = -1300; p.up = true; p.ground = false; p.pound = 0; p.on = -1; p.vx = p.x < b.x + b.d * 200 ? -260 : 260; b.sq = 0.3; if (!b.dead) set(b, "back", 0.5); }
+        } else if (b.st !== "back" && meetHit(b, h[0], h[1] + 60, 150, 130)) set(b, "back", 0.5);
+      }
       if (b.st === "hop" && !b.dead && b.vy > 0 && Math.abs(p.x - b.x) < 80 && p.y > b.y - 30 && p.y - p.h < b.y) C.hurt(b);
     },
     mare,
   ];
-  const head = (b) => [b.x + Math.sin(b.a) * b.L, b.y - 110 - Math.cos(b.a) * b.L];
-  B.head = head;
+  // Jack's neck is the end of the spring, the middle of his head lies a little further in the same direction
+  const NECK = 96, at = (b, l) => [b.x + Math.sin(b.a) * l, b.y - 96 - Math.cos(b.a) * l], head = (b) => at(b, b.L + NECK);
+  B.head = head; B.neck = (b) => at(b, b.L);
   function meetHit(b, x, y, w, h) { const hp = b.hp; meet(b, x, y, w, h, true); return b.hp < hp; }
 
   // the last one: two fists, a hard head - and then a flight through the storm

@@ -184,7 +184,7 @@ window.XA = window.XA || {};
   // cheat: Lulu comes in again from above - over the last firm ground, in the cart over the next one, in flight inside the picture
   function comeback(how) {
     const p = s.p, firm = (c, r) => tile(c, r) === T.ROCK || !!SL[tile(c, r)], w = lv.w; let x = s.safe ? s.safe.x : lv.start[0], y = s.safe ? s.safe.y : lv.start[1]; p.g = 1;
-    if (p.mode === "fly" && s.auto) { x = s.auto.x + 200; const c0 = Math.floor(x / TS); let c = c0, r = 4; for (let q = 0; q < 12; q++) { c = c0 + (q >> 2); r = 3 + (q % 4) * 2; if (!C.solid(tile(c, r)) && !C.solid(tile(c, r - 1)) && !C.solid(tile(c + 1, r))) break; } p.x = c * TS + 32; p.y = r * TS + 40; }
+    if (p.mode === "fly" && s.auto) { x = s.auto.x + 200; const c0 = Math.floor(x / TS); let c = c0, r = 4; for (let q = 0; q < 12; q++) { c = c0 + (q >> 2); r = (s.boss ? Math.floor((s.boss.fy - 580) / TS) : 0) + 3 + (q % 4) * 2; if (!C.solid(tile(c, r)) && !C.solid(tile(c, r - 1)) && !C.solid(tile(c + 1, r))) break; } p.x = c * TS + 32; p.y = r * TS + 40; }
     else {
       if (p.mode === "cart") { for (let c = Math.floor(p.x / TS) + 1; c < w - 4; c++) { let r = 0; while (r < lv.h && !firm(c, r)) r++; if (r === 0) { while (r < lv.h && firm(c, r)) r++; while (r < lv.h && !firm(c, r)) r++; } if (r < lv.h && firm(c + 1, r) && firm(c + 2, r) && !C.solid(tile(c, r - 1)) && !C.solid(tile(c + 1, r - 1)) && !C.solid(tile(c + 2, r - 1))) { x = (c + 1) * TS + 32; y = r * TS; break; } } }
       else if (p.mode !== "fly") p.mode = "";
@@ -235,6 +235,7 @@ window.XA = window.XA || {};
       const adv = a && !a.stop ? a.v * dt : 0; let hit = moveX(p, p.vx * dt + adv);
       const top = p.y - p.h + p.vy * dt < 6; if (top) p.vy = Math.max(0, p.vy); if (p.y + p.vy * dt > lv.h * TS - 8) p.vy = Math.min(0, p.vy);
       moveY(p, p.vy * dt); p.ground = false; p.on = -1;
+      if (s.boss) { const y0 = s.boss.fy - 580 + p.h + 46, y1 = s.boss.fy + 104; if (p.y < y0) { p.y = Math.min(y0, p.y + 900 * dt); p.vy = Math.max(0, p.vy); } if (p.y > y1) { p.y = y1; p.vy = Math.min(0, p.vy); } } // the picture stands still in an arena
       if (a) { const x0 = a.x + 50, x1 = a.x + 1180; if (p.x < x0) { if (moveX(p, x0 - p.x) || p.x < x0 - 60) C.die("crush"); } if (p.x > x1) p.x = x1; }
       if (inp.fireHeld !== false && p.cd <= 0) { C.spawn("shot", p.x + 50, p.y - 44, { vx: 1150, vy: 0, fly: 1 }); p.cd = 0.17; p.shoot = 0.15; snd("shoot"); }
       ends(dt); return;

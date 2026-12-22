@@ -8,6 +8,7 @@
   let scene = null, ground = null, cape = null, eyes = [], bolts = 0, lastStep = 0, deadCb = null, tipA = 0, combo = 0;
 
   /* ---------- Starting a level ---------- */
+  const RAIL = 66; // height of the rail below the deck of the wagons
   const HOP = 0.55; // seconds of the hop into bed at the end of a level
   const KIND = { bug: "bug0", clocky: "clocky0", toybox: "toybox" };
   G.newGame = (level = 0) => { G.run = C.newRun(); G.run.level = level; G.run.cheated = !!G.cheat; };
@@ -88,6 +89,8 @@
     G.pulse = Math.max(0, (G.pulse || 0) - dt);
     // secret rooms have their own tune
     if (s.phase === "play" && !p.dead && !s.boss) { const q = room().side ? "bonus" : G.lv.def.music; if (q !== G.song && (p.mode !== "warp" || p.warped)) { G.song = q; A.playSong(q); } }
+    // enemies that walk lean into slopes
+    for (const e of s.ents) if (E[e.k].foe && !E[e.k].air) { const q = e.ground && e.k !== "ball" && C.SL[e.slope]; e.lean = (e.lean || 0) + ((q ? Math.atan2(q[0] - q[1], 1) : 0) - (e.lean || 0)) * Math.min(1, dt * 14); if (Math.abs(e.lean) < 0.004) e.lean = 0; }
     // camera
     const L0 = clamp(p.vx * 0.42, -260, 260); G.look = (G.look || 0) + (L0 - (G.look || 0)) * Math.min(1, dt * 2.6); const c = camGoal(), k = s.auto ? 1 : Math.min(1, dt * (p.mode === "warp" ? 9 : 10));
     if (Math.abs(c[0] - G.cam.x) > 2200 || (p.mode === "warp" && p.warped && p.mt < 0.5)) { G.cam.x = c[0]; G.cam.gy = p.y - 440; G.cam.y = camGoal()[1]; } else { G.cam.x += (c[0] - G.cam.x) * k; G.cam.y += (c[1] - G.cam.y) * Math.min(1, dt * 8); }
@@ -197,7 +200,7 @@
       case "cog": { spr(g, "gear", x, y + 26, { rot: G.t * 1.2, s: 0.5 }); base("p_brass"); break; }
       case "pend": { rod(g, x, y + 8, e.cx, e.cy, 20); spr(g, "gear", e.cx, e.cy, { s: 0.45, rot: e.ang || 0 }); base("p_brass"); break; }
       case "choc": { const y0 = e.y0 + 60; if (e.y0 - y > 4) { const l = g.createLinearGradient(x - 40, 0, x + 40, 0); l.addColorStop(0, "#5a2c0e"); l.addColorStop(0.4, "#a4622c"); l.addColorStop(1, "#4a2208"); g.fillStyle = l; g.beginPath(); g.moveTo(x - 34, y + 30); for (let q = 0; q <= 1; q += 0.1) g.lineTo(x - 34 - q * 14 + Math.sin(q * 14 + G.t * 14) * 5, y + 30 + (y0 - y) * q); for (let q = 1; q >= 0; q -= 0.1) g.lineTo(x + 34 + q * 14 + Math.sin(q * 14 - G.t * 14) * 5, y + 30 + (y0 - y) * q); g.fill(); } else if (Math.sin(G.t * 9) > 0.3) Gfx.fx("spark", x, y); spr(g, "p_choc", x, y, { s: 0.98 }); break; }
-      case "train": { spr(g, "p_wagon", x - 105, y, { s: 1.1 }); spr(g, "p_wagon", x + 65, y, { s: 1.1 }); spr(g, "loco", x + 240, y + 62, {}); g.strokeStyle = "#3a1a20"; g.lineWidth = 7; g.beginPath(); g.moveTo(e.x0 - 220, e.y0 + 70); g.lineTo(e.x1 + 340, e.y1 + 70); g.stroke(); g.strokeStyle = "#c8a070"; g.lineWidth = 3; g.stroke(); if (e.st === 1 && Math.random() < 0.3) Gfx.parts.push({ k: "puff", x: x + 306, y: y - 74, vx: -80, vy: -90, g: 0, t: 0, l: 1, s: 0.8, r: 0, vr: 1 }); break; }
+      case "train": { spr(g, "p_wagon", x - 105, y, { s: 1.1 }); spr(g, "p_wagon", x + 65, y, { s: 1.1 }); spr(g, "loco", x + 240, y + 65, {}); g.strokeStyle = "#3a1a20"; g.lineWidth = 7; g.beginPath(); if (e.rl === undefined) { e.rl = e.x0 - 220; e.rr = e.x1 + 340; while (e.rl < e.x0 && C.solidAt(e.rl, e.y0 + RAIL)) e.rl += 4; while (e.rr > e.x1 && C.solidAt(e.rr, e.y1 + RAIL)) e.rr -= 4; } g.moveTo(e.rl, e.y0 + RAIL); g.lineTo(e.rr, e.y1 + RAIL); g.stroke(); g.strokeStyle = "#c8a070"; g.lineWidth = 3; g.stroke(); if (e.st === 1 && Math.random() < 0.3) Gfx.parts.push({ k: "puff", x: x + 306, y: y - 74, vx: -80, vy: -90, g: 0, t: 0, l: 1, s: 0.8, r: 0, vr: 1 }); break; }
       case "rock": base("p_crystal"); break; case "cloud": base("p_cloud"); break;
       default: base(PLAT[wi][0]);
     }
@@ -214,12 +217,13 @@
     const f = FOE[e.k], t = e.t + (e.id % 7) * 0.13; if (e.hidden) return; let n = fr(e.k, s.freeze > 0 ? 0 : t, f[0] || 12), sx = 1, sy = 1, rot = 0, y = f[1] === "c" ? e.y - e.h / 2 : e.y, a = 1;
     const face = e.face || (e.d ? e.d : e.dir && FOE[e.k][1] === "c" ? e.dir : Math.sign(e.vx || -1)); sx = face > 0 ? -1 : 1; if (e.k === "comet" || e.k === "blimp") sx = 1;
     if (e.k === "jellyf") n = "jellyf" + Math.floor(((e.pu || 0) * 24) % 12); if (e.k === "ball") n = "ball" + (e.ground ? 9 - Math.floor(clamp((e.jt || 0) / 0.25, 0, 0.99) * 3) : Math.abs(e.vy) > 700 ? 3 : 0); if (e.k === "frog" && !e.ground) { n = "frog0"; sy = 1.15; sx *= 0.92; rot = clamp(e.vy * 0.0003, -0.3, 0.3) * -Math.sign(sx); } if (e.k === "muffin" && !e.ground) n = "muffin7";
-    if (e.k === "bat" && !e.st) { spr(g, "bat0", e.x, y + 10, { sy: -1, s: 0.9 }); return; } if (e.k === "plane" && e.st) { rot = Math.atan2(e.vy, Math.abs(e.vx)) * (e.vx < 0 ? -1 : 1); }
+    if (e.k === "bat" && !e.st && e.hang) { spr(g, "batS", e.x, e.hang - 4, { rot: Math.sin(t * 1.3) * 0.05, s: 1 + 0.015 * Math.sin(t * 2.2) }); return; } if (e.k === "plane" && e.st) { rot = Math.atan2(e.vy, Math.abs(e.vx)) * (e.vx < 0 ? -1 : 1); }
     if (e.k === "ghost") a = e.shy ? 0.55 : 0.95; if (e.sh !== undefined && e.t - e.sh < 0.25) { sx *= 1.12; sy *= 0.92; }
     if (e.st && (e.k === "snail" || e.k === "clocky") && !e.dead) { // only the shell
       const sh = e.st === 1 && e.wt > 4.6 ? Math.sin(G.t * 50) * 3 : 0; if (e.k === "snail") { spr(g, "snail0", e.x + sh, e.y + 4, { sx, sy: 0.62, rot: e.st === 2 ? G.t * 16 : 0 }); } else spr(g, "clocky0", e.x + sh, e.y - 22, { s: 0.8, rot: e.st === 2 ? G.t * 18 : Math.PI / 2 }); if (e.st === 2 && Math.random() < 0.3) Gfx.fx("dust", e.x, e.y, 1); return; }
     if (e.dead === 1) { sy = 0.28; sx *= 1.3; a = 1 - Math.max(0, e.dt - 0.3) * 5; y = e.y; const q = As.FR[n]; if (f[1] === "c") y = e.y - 8; } else if (e.dead) { rot = e.dt * 9; y = e.y - e.h / 2; sy = -1; }
     if (s.freeze > 0 && !e.dead) { spr(g, n, e.x, y, { sx, sy }); Gfx.flash(g, n, e.x, y, { sx, sy }, "#a8e4ff", 0.5); Gfx.text(g, "z", e.x + 26, e.y - e.h - 18 + Math.sin(G.t * 3 + e.id) * 5, 24); return; }
+    if (e.lean && !e.dead) rot += e.lean;
     spr(g, n, e.x, y, { sx, sy, rot, a: Math.max(0, a) }); if (e.flash > 0) Gfx.flash(g, n, e.x, y, { sx, sy }); if (e.k === "blimp" && !e.dead) { g.fillStyle = "#3a1450"; g.fillRect(e.x - 42, y - 96, 84, 11); g.fillStyle = "#ff5a8a"; g.fillRect(e.x - 40, y - 94, 80 * (e.hp / 5), 7); }
   }
   const ITEM = { cape: "i_cape", wand: "i_wand", clock: "i_clock", bubble: "i_bubble", bolt: "i_bolt", heart: "i_heart", lolly: "i_lolly", sack: "i_sack" };
@@ -276,11 +280,11 @@
     else if (b.n === 1) { if (b.st === "under") { spr(g, "q_puff", b.x + Math.sin(t * 20) * 6, b.fy - 6, { s: 1.6 }); g.fillStyle = "#6a4428"; g.strokeStyle = "#2a1410"; g.lineWidth = 5; g.beginPath(); g.ellipse(b.x, b.fy + 6, 84 + Math.sin(t * 30) * 5, 32, 0, Math.PI, TAU); g.fill(); g.stroke(); if (b.warn) Gfx.text(g, "!", b.x, b.fy - 70, 54, "#ffe45a"); } else { g.save(); g.beginPath(); g.rect(b.x - 260, b.fy - 420, 520, 428); g.clip(); f(fr("bMole", t, 12), b.x, b.fy + 14 + (1 - b.rise) * 250, { sx: b.face > 0 ? -1 : 1 }); g.restore(); } }
     else if (b.n === 2) { const flat = b.st === "flat", k = b.st === "blow" ? 1 + (1 - b.tt) * 0.25 : 1; if (b.st === "float" || b.st === "blow") { const r = b.st === "blow" ? 40 + (1 - b.tt) * 70 : 110; g.save(); g.globalAlpha = 0.75; g.fillStyle = "#ffa0d8"; g.strokeStyle = "#8a1a60"; g.lineWidth = 5; g.beginPath(); g.arc(b.x, b.y - 190 - r, r, 0, TAU); g.fill(); g.stroke(); g.fillStyle = "#ffffff"; g.beginPath(); g.ellipse(b.x - r * 0.4, b.y - 210 - r * 1.3, r * 0.22, r * 0.12, -0.6, 0, TAU); g.fill(); g.restore(); } f(fr("bBlob", t, flat ? 5 : 12), b.x, b.y + 6, { sx: (b.vx > 0 ? -1 : 1) * (flat ? 1.35 : 1 + q) * k, sy: (flat ? 0.4 + Math.sin(t * 10) * 0.02 : 1 - q) * k }); if (flat) Gfx.text(g, "NOW!", b.x, b.y - 120 + Math.sin(t * 9) * 6, 34, "#fff6b0"); }
     else if (b.n === 3) {
-      const h = C.Boss.head(b), shake = b.st === "crank" ? Math.sin(t * 40) * 5 : 0;
+      const h = C.Boss.head(b), nk = C.Boss.neck(b), shake = b.st === "crank" ? Math.sin(t * 40) * 5 : 0;
       if (b.L > 4) { // the spring
         const n = 26; const pts = []; for (let i = 0; i <= n; i++) { const k = i / n, A0 = b.a * k; const x = b.x + Math.sin(b.a) * b.L * k + Math.cos(A0) * Math.sin(i * 1.57 * 2 + 0.5) * 0, y = b.y - 96 - Math.cos(b.a) * b.L * k; const nx = Math.cos(b.a), ny = Math.sin(b.a), w = (i % 2 ? 1 : -1) * 30; pts.push([x + nx * w, y + ny * w]); }
         for (const [w, c] of [[17, "#2a1330"], [10, "#d8dce8"], [4, "#ffffff"]]) { g.strokeStyle = c; g.lineWidth = w; g.lineJoin = "round"; g.beginPath(); pts.forEach((p, i) => g[i ? "lineTo" : "moveTo"](p[0], p[1])); g.stroke(); }
-        f(fr("bJack", t, b.st === "stuck" ? 4 : 12), h[0], h[1] + 60, { rot: b.a, s: 0.92 }); if (b.st === "stuck") { for (let i = 0; i < 3; i++) spr(g, "q_star", h[0] + Math.cos(t * 5 + i * 2.1) * 70, h[1] - 70 + Math.sin(t * 5 + i * 2.1) * 16, { s: 0.7, rot: t * 4 }); Gfx.text(g, "NOW!", h[0], h[1] - 120, 34, "#fff6b0"); } if (b.st === "aim") Gfx.text(g, "!", b.x + b.d * 330, b.fy - 60, 54, "#ffe45a");
+        f(fr("bJack", t, b.st === "stuck" ? 4 : 12), nk[0] - Math.sin(b.a) * 12, nk[1] + Math.cos(b.a) * 12, { rot: b.a, s: 0.92 }); if (b.st === "stuck") { for (let i = 0; i < 3; i++) spr(g, "q_star", h[0] + Math.cos(t * 5 + i * 2.1) * 70, h[1] - 70 + Math.sin(t * 5 + i * 2.1) * 16, { s: 0.7, rot: t * 4 }); Gfx.text(g, "NOW!", h[0], h[1] - 120, 34, "#fff6b0"); } if (b.st === "aim") Gfx.text(g, "!", b.x + b.d * 330, b.fy - 60, 54, "#ffe45a");
       }
       f("toybox", b.x + shake, b.y + 6, { sx: 1 + q, sy: 1 - q, s: 0.95 });
     } else mare(g, b, s, f, a);

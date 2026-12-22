@@ -263,7 +263,7 @@
         // floor and ceiling full of holes
         o.gap(3); c(3); o.g(3); c(3); o.E("flip", 1, 4, { g: -1 }).gap(4); c(4); o.arc(0, 5, 4, 0).gap(3); o.T(0, 0, "").gap(4); c(4, 2); o.E("flip", 2, 5, { g: 1 }).g(8); c(8); o.T(3, 1, "g.g").E("ball", 5, 1).T(1, 1, "").gap(4); c(4); o.g(4); c(4); o.E("flip", 2, 4, { g: -1 }).gap(12); c(12, 2); o.cut(3, 2, 0, 1).cut(8, 2, 0, 1).arc(1, 5, 2, 0).arc(5, 5, 3, 0).g(4); c(4); o.E("flip", 1, 5, { g: 1 }).g(9); c(9); o.T(3, 1, "o").T(5, 4, "?!?");
         // the staircase room
-        o.g(3); c(3); o.E("door", 1, 1, { to: "attic" }).mark("atticBack", 1, 1).g(8); c(8); o.E("mouse", 6, 1).T(3, 4, "B?B").g(4); c(4); o.E("flip", 2, 4, { g: -1 }).g(16); c(16); o.R(0, 1, 16, 1, "^").R(4, 5, 1, 2, "S").R(10, 4, 1, 3, "S").E("plane", 13, 3).arc(5, 5, 4, 0).g(5); c(5); o.E("flip", 2, 5, { g: 1 }).g(6); c(6); o.E("soldier", 4, 1);
+        o.g(3); c(3); o.E("door", 1, 1, { to: "attic" }).mark("atticBack", 1, 1).g(8); c(8); o.E("mouse", 6, 1).T(3, 4, "B?B").g(4); c(4); o.E("flip", 2, 4, { g: -1 }).g(16); c(16); o.R(0, 1, 16, 1, "^").R(4, 6, 1, 2, "S").R(10, 5, 1, 3, "S").E("plane", 13, 3).arc(5, 5, 4, 0).g(5); c(5); o.E("flip", 2, 5, { g: 1 }).g(6); c(6); o.E("soldier", 4, 1);
         // floating free: four arrows in a row across the abyss
         o.gap(20); c(4, 2); o.sec(); o.E("flip", -19, 3, { g: -1 }).E("flip", -14, 7, { g: 1 }).E("flip", -9, 2, { g: -1 }).E("flip", -4, 7, { g: 1 }).cut(-20, 4, 0, 1).cut(-17, 3, 0, 1, T.ROCK).cut(-12, 3, 9, 11, T.ROCK).cut(-7, 3, 0, 1, T.ROCK).T(-11, 4, "*");
         o.g(18); c(18); o.E("ball", 5, 1).E("bed", 12, 1);
@@ -337,7 +337,7 @@
         o.g(8).mark("landing", 2, 1).T(4, 1, "o").E("clocky", 6, 1);
         // blocks to the beat above the void, lightning clouds
         o.gap(24).T(1, 1, "XX").T(4, 2, "YY").T(7, 4, "XX").T(10, 4, "%%").T(13, 3, "YY").T(16, 1, "XX").T(19, 2, "YY").T(22, 1, "XX").arc(1, 4, 21, 2).T(10, 9, "*").T(9, 7, "===").E("cloudy", [6, 17], 9, { span: 160 });
-        o.g(6).T(2, 1, "o").E("flip", 4, 4, { g: -1 }).ceil(0, 6, 14).g(20).ceil(0, 20, 14).R(0, 1, 20, 1, "^").R(6, 4, 1, 2, "S").R(13, 4, 1, 2, "S").arc(1, 4, 18, 0).g(6).ceil(0, 6, 14).E("flip", 2, 4, { g: 1 }).E("clocky", 4, 1);
+        o.g(6).T(2, 1, "o").E("flip", 4, 4, { g: -1 }).ceil(0, 6, 10).g(20).ceil(0, 20, 10).R(0, 1, 20, 1, "^").R(6, 6, 1, 2, "S").R(13, 6, 1, 2, "S").arc(1, 5, 18, 0).g(6).ceil(0, 6, 10).E("flip", 2, 5, { g: 1 }).E("clocky", 4, 1);
         // cannon over the thorn sea, then up the tower
         o.g(6).T(1, 1, "o").E("cannon", 4, 1, { a: 1.1, v: 1550, da: 0.3 }).gap(16).T(6, 9, "g*g").arc(3, 7, 10, 2).g(4).E("ghost", 2, 5).T(2, 1, "k").T(2, 9, "").by(8).g(8).E("stamp", 4, 5, { A: 256, per: 2.2 }).T(6, 1, "o").to(20).gap(4).plat(1.5, 8, { ty: "v", A: 220, per: 5, sk: "cloud" }).g(6).E("clocky", [3, 5], 1);
         arena(o, 4, 22);
@@ -355,6 +355,8 @@
     // what hangs from a ceiling touches it
     const at = (c, r) => lv.map[r * lv.w + c];
     for (let c = 0; c < lv.w; c++) for (let r = 1; r < lv.h; r++) if (at(c, r) === T.SPIKED && at(c, r - 1) !== T.ROCK) { let q = r - 1; while (q > 0 && r - q < 5 && at(c, q) === T.AIR) q--; if (at(c, q) === T.ROCK) { lv.map[r * lv.w + c] = T.AIR; lv.map[(q + 1) * lv.w + c] = T.SPIKED; } }
+    // sleeping bats need a ceiling to hang from; where there is none they flutter on the spot
+    for (const e of lv.ents) if (e.k === "bat") { const c = Math.floor(e.x / TS); let q = Math.floor((e.y - 40) / TS); const q0 = q; while (q >= 0 && at(c, q) !== T.ROCK) q--; if (q >= 0 && q0 - q < 7) { e.hang = (q + 1) * TS; e.y = e.hang + 62; } }
     for (const e of lv.ents) if (e.k === "stal") { const c = Math.floor(e.x / TS); let q = Math.floor((e.y - 80) / TS); while (q > 0 && at(c, q) !== T.ROCK) q--; if (at(c, q) === T.ROCK) e.y = (q + 1) * TS + 90; }
     return lv;
   };
