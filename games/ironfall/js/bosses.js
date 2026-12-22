@@ -332,7 +332,7 @@
         if (b.st > 2.6) { b.st = 0; b.state = U.pick(["missiles", "beam", "stomp", hard ? "beam" : "missiles"]); }
       } else if (b.state === "missiles") {
         if (Math.floor((b.st - dt) / 0.3) !== Math.floor(b.st / 0.3) && b.st < 1.8) {
-          G.eshoot(b.bx - b.face * 60, b.y - 200, U.rand(-150, 150), -420, { kind: "missile", homing: 2.4, r: 8, dmg: 16, life: 5 }); A.sfx("missile");
+          G.eshoot(b.bx + b.face * 10, b.y - 188, U.rand(-150, 150), -420, { kind: "missile", homing: 2.4, r: 8, dmg: 16, life: 5 }); A.sfx("missile");
         }
         if (b.st > 2.2) { b.state = "walk"; b.st = 0; }
       } else if (b.state === "beam") {
@@ -348,11 +348,11 @@
       b.face = p.x < b.bx ? -1 : 1;
       // chest gun bursts while walking
       if (b.entered && b.state === "walk" && Math.floor((b.t - dt) / 1.4) !== Math.floor(b.t / 1.4)) {
-        fan(b.bx + b.face * 165, b.y - 6, aimA(b.bx + b.face * 165, b.y - 6), hard ? 5 : 3, 0.14, 400, { kind: "bolt", rgb: "255,150,40", r: 7 }); A.sfx("eshot2");
+        fan(b.bx + b.face * 200, b.y - 6, aimA(b.bx + b.face * 200, b.y - 6), hard ? 5 : 3, 0.14, 400, { kind: "bolt", rgb: "255,150,40", r: 7 }); A.sfx("eshot2");
       }
       const bob = Math.abs(Math.sin(b.step * Math.PI)) * 10;
       b.x = b.bx; b.y = floor - hipH - 60 - bob;
-      cock.x = b.bx + b.face * 66; cock.y = b.y - 95;
+      cock.x = b.bx + b.face * 104; cock.y = b.y - 76;
       hull.x = b.bx; hull.y = b.y + 25;
       const s = Math.sin(b.step * Math.PI);
       legL.x = b.bx - 60 + s * 40; legL.y = floor - 120; legR.x = b.bx + 60 - s * 40; legR.y = floor - 120;
@@ -365,8 +365,8 @@
       ctx.save(); leg(x - 60 + s * 40, -1); ctx.restore();
       leg(x + 60 - s * 40, 1);
       spr(ctx, b, "titan", x, y, { flip });
-      if (b.gun > 0) Gfx.glowAt(ctx, "255,80,40", x + f * 170, y - 6, 60 * b.gun, 0.9, true);
-      Gfx.glowAt(ctx, "255,150,60", x + f * 66, y - 95, 74, 0.45 + 0.2 * Math.sin(b.t * 6));
+      if (b.gun > 0) Gfx.glowAt(ctx, "255,80,40", x + f * 206, y - 6, 60 * b.gun, 0.9, true);
+      Gfx.glowAt(ctx, "255,150,60", x + f * 110, y - 75, 74, 0.45 + 0.2 * Math.sin(b.t * 6));
       drawHazards(ctx, b);
     };
     return b;
