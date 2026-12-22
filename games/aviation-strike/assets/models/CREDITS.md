@@ -1,6 +1,6 @@
 # Reference photos of the 3D models
 
-The vehicles, helicopters and aircraft of the Bundeswehr and of the Russian Ground Forces were built after these photos. The photos themselves are not part of the game; the licence belongs to the photo. All of them are on [Wikimedia Commons](https://commons.wikimedia.org) under the file name given here.
+The vehicles, helicopters and aircraft (and the Tigers in the title picture) of the Bundeswehr and of the Russian Ground Forces were built after these photos. The photos themselves are not part of the game; the licence belongs to the photo. All of them are on [Wikimedia Commons](https://commons.wikimedia.org) under the file name given here.
 
 | Model | Photos |
 |---|---|

@@ -4,6 +4,8 @@ A real-time strategy game for the browser in the spirit of *Sudden Strike* (Fire
 
 Play it at https://wagiminator.github.io/games/aviation-strike/
 
+**Version 1.2.1:** the turrets are cut off at the turret ring and turn about its middle, vehicles and wrecks lean sideways with the slope, every FARP stands on an open field (nothing grows on it, and it can only be set up where the trucks and all four pads have room), and real Tigers of the Bundeswehr in the title picture.
+
 **Version 1.2 – vehicles, helicopters and aircraft after photos:** all 24 types of the Bundeswehr and of the Russian Ground Forces (all but the attack UAV, which all armies share, and the soldiers) are built anew after photos of the real ones – shape, proportions, real size in metres and camouflage. Road wheels, tracks and tyres are round and closed, and the hull is closed under the turret. The models have fewer triangles than before (2,200 to 5,300 instead of about 7,000 to 8,000) and are in `assets/models/` (2.3 MB together). The types of the US Army and of the People's Liberation Army keep their models for now. The photographers are listed in [assets/models/CREDITS.md](assets/models/CREDITS.md).
 
 **Version 1.1 – look and feel:** new light with a sky, haze and moving cloud shadows (a different time of day from battle to battle), trees and bushes made of leaves, grass and wheat in the wind, a river that reflects the sky, land up to the horizon, explosions, smoke and fire from a fluid simulation, burning wrecks, tracks in the ground, camera shake, an opening flight for every battle, a camera behind the unit (C), a new battle display, a new title screen, real sound effects and music that follows the fighting. The rules, the units and the balance are unchanged. See *Look and sound* and *Graphics quality* below.
@@ -37,7 +39,7 @@ Play it at https://wagiminator.github.io/games/aviation-strike/
   - land on the FARP pads to refuel, rearm and be repaired (four pads, so four helicopters at a time); on the ground they are easy targets;
   - run out of fuel → emergency landing; a FARP set up next to them refuels them.
   - **Tiger UHT** with PARS 3 LR and Stinger, **H145M LKH** with 8 × Spike ER2 (fires at anything your units spot, 600 m), **NH90** for air assault, enemy **Ka-52M** flying sorties from its own FARP.
-- **FARP that moves by land:** pack up (30 s) → drive as a column of trucks → set up (45 s, open firm ground only). No service while packed up.
+- **FARP that moves by land:** pack up (30 s) → drive as a column of trucks → set up (45 s, on open firm ground with room for the trucks and all four pads). No service while packed up.
 - **Air assault:** select infantry, right-click an NH90 to board; select the NH90, press U and click a landing zone. It lands, unloads and flies back to the FARP.
 - **Specials:** paratroopers from an A400M (once per battle, wind scatter, air defence on the route), long range attack UAVs (10 drones, every 2 minutes, air defence shoots some down), LUNA NG reconnaissance UAV.
 - **Computer opponent:** knows only what its units spot; holds posts at the objectives and strikes at enemies that come close; infantry digs in; a tank reserve counter-attacks lost objectives; the artillery fires short missions at spotted groups; the Ka-52 attacks from its fixed FARP.

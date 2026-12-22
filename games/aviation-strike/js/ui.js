@@ -119,7 +119,7 @@
       c.font = `400 70px ${D.LOGO}`; c.textAlign = "left"; c.textBaseline = "alphabetic"; c.fillStyle = g; c.fillText("AVIATION", 52, 112); g = c.createLinearGradient(0, 120, 0, 180); g.addColorStop(0, "#ffd68a"); g.addColorStop(0.5, "#ffb63d"); g.addColorStop(1, "#d9781a"); c.fillStyle = g; c.fillText("STRIKE", 52, 176); c.restore();
       c.fillStyle = "#ffb63d"; c.fillRect(56, 194, 64, 3); D.text(c, "COMBINED ARMS · REAL TIME · 2031", 132, 196, 16, "#e6ecf1", "left", 700);
       (this.items || []).forEach((b, k) => D.button(c, b, k === this.focus));
-      D.text(c, "Version 1.2 · Mouse, touch, keyboard or gamepad · F fullscreen · M sound", 56, H - 34, 14, "#c9d2da", "left", 600);
+      D.text(c, "Version 1.2.1 · Mouse, touch, keyboard or gamepad · F fullscreen · M sound", 56, H - 34, 14, "#c9d2da", "left", 600);
       D.text(c, "CC-BY-SA 3.0 wagiminator.github.io", 56, H - 15, 12, "#8d99a4", "left", 600);
     },
   };

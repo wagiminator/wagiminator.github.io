@@ -463,6 +463,9 @@
   // landing spots around a FARP: two pads
   // four landing pads around the FARP: two on each side
   G.FARP_PADS = 4;
+  G.FARP_HALF = [35, 48]; // half length and half width of the whole site with its pads
+  // room for the whole site: firm ground without trees, houses and water under the trucks and on all four pads
+  G.farpFits = (m, f) => M.landable(m, f.x, f.y) && G.factor(m, "wheel", M.idx(m, f.x, f.y)) > 0 && [0, 1, 2, 3].every((k) => M.landable(m, ...G.farpPad(f, k)));
   G.farpPad = (f, slot) => {
     const al = (slot & 1 ? 1 : -1) * 22, si = (slot & 2 ? 1 : -1) * 36, c = Math.cos(f.ang), s = Math.sin(f.ang);
     return [f.x + c * al - s * si, f.y + s * al + c * si];
@@ -591,7 +594,7 @@
     const m = G.S.map;
     if (f.farpState === "deployed") { f.farpState = "packing"; f.farpT = G.PACK_T; f.order = null; G.sfx("pack", f.x, f.y); G.ev("farpPack", { id: f.id }); return true; }
     if (f.farpState === "mobile") {
-      if (!M.landable(m, f.x, f.y) || G.factor(m, "wheel", M.idx(m, f.x, f.y)) <= 0) { G.msg("The FARP needs open, firm ground to set up.", f.side); return false; }
+      if (!G.farpFits(m, f)) { G.msg("The FARP needs open, firm ground for its trucks and all four landing pads.", f.side); return false; }
       f.farpState = "deploying"; f.farpT = G.DEPLOY_T; f.order = null; f.path = null; G.sfx("pack", f.x, f.y); G.ev("farpDeployStart", { id: f.id }); return true;
     }
     return false;
