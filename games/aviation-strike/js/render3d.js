@@ -17,36 +17,37 @@
   // units are drawn larger than life, as in 2D (there 2×), so they can be read from above
   const VIS = { ground: 1.6, air: 1.3, plane: 1, men: 1.7, codeMen: 2.2 };
   const CDN = "https://d2ol7oe51mr4n9.cloudfront.net/user_3MSM6OfaNZ3pFtv671CDk0fPutR/";
-  // the 3D models: forward is +x, the ground at y = 0, real size in metres, nodes "hull" and (if it turns) "turret"
+  const SITE = "https://wagiminator.github.io/games/aviation-strike/"; // for a copy opened as a file
+  // the 3D models (own: in assets/models, else on the CDN): forward is +x, the ground at y = 0, real size in metres, nodes "hull" and (if it turns) "turret"
   R3.MODELS = {
-    leo2a8: { remote: CDN + "31c394ea-0800-4a94-90d3-d1993f605fd0.glb" },
-    t90m: { remote: CDN + "a12fdfbc-24d0-4423-a79c-c42e185535ae.glb" },
-    t80bvm: { remote: CDN + "969ed7cb-d77d-4037-a418-e2fc9e501d86.glb" },
-    puma: { remote: CDN + "95ced31c-d97a-42cc-ace4-d1d2441791c3.glb" },
-    bmp3: { remote: CDN + "64b02681-85e0-4691-a645-72457d98444d.glb" },
-    pzh2000: { remote: CDN + "69b60090-cbf1-4bad-b0fa-ce6287b422c0.glb" },
-    msta: { remote: CDN + "6938b2c5-aa35-491b-af4f-25f9e371d0b6.glb" },
-    skyranger: { remote: CDN + "eddbe27f-d372-4737-ae5c-195e5fc8a262.glb" },
-    torm2: { remote: CDN + "445ad040-f004-4b2d-accc-61d8b5eef9af.glb" },
-    pantsir: { remote: CDN + "2e9c777a-939f-49fc-8007-121e21e8b8f9.glb" },
-    mars2: { remote: CDN + "abd258aa-dded-47fa-9235-ac3303a4bfd9.glb", double: true }, // thin launcher walls
-    fennek: { remote: CDN + "e77c394b-b765-4a91-b9ee-2c5877e75980.glb" },
-    tiger: { remote: CDN + "38463942-84ce-4410-b0c1-ea386c1fa171.glb", tail: { hub: [-5.3, 5.5, -0.65], r: 1.45, side: -1, z0: 0.28, z1: 1.15 } },
-    lkh: { remote: CDN + "14c81ee7-cfbc-4404-b58d-52943bf03144.glb" },
-    nh90: { remote: CDN + "f37b03c2-800c-4a85-945b-dd2c611376cf.glb", double: true, tail: { hub: [-6.72, 5.67, -0.42], r: 1.45, side: -1, z0: 0.3, z1: 0.62 } },
-    ka52: { remote: CDN + "b9985e92-c286-423f-b969-cdd77483a4bf.glb" },
-    a400m: { remote: CDN + "449fef4d-310d-4acb-b09e-10cffa4989e7.glb" },
+    leo2a8: { own: true },
+    t90m: { own: true },
+    t80bvm: { own: true },
+    puma: { own: true },
+    bmp3: { own: true },
+    pzh2000: { own: true },
+    msta: { own: true },
+    skyranger: { own: true },
+    torm2: { own: true },
+    pantsir: { own: true },
+    mars2: { own: true },
+    fennek: { own: true },
+    tiger: { own: true, tail: { hub: [-6.08, 3.62, 0.58], r: 1.1, side: 1, z0: 0.42, z1: 0.8 } },
+    lkh: { own: true },
+    nh90: { own: true, tail: { hub: [-6.72, 4.68, -0.6], r: 1.45, side: -1, z0: 0.42, z1: 1 } },
+    ka52: { own: true },
+    a400m: { own: true },
     lrauv: { remote: CDN + "48f9be98-01f4-47be-bfe8-daeda6da94f4.glb" },
-    luna: { remote: CDN + "dcca375e-acf7-487d-95cd-eb3aff2a3a0e.glb" },
+    luna: { own: true },
     // the campaigns of Russia, the USA and China (tail.make: tail rotor blades made by code, where the generated ones
     // turned across the flight direction or were canted)
     // Russia
-    btr82a: { remote: CDN + "afc87b12-35a8-4e15-9b6d-9cc823ecb733.glb" },
-    tigr: { remote: CDN + "2c0e9540-d657-47b6-a34d-03e8395da090.glb" },
-    tornados: { remote: CDN + "7633fdf9-232f-4509-a40d-31bada6cc0e6.glb" },
-    mi8: { remote: CDN + "263c7d55-67bb-4762-a141-d6bb2071e0a0.glb", double: true, tail: { hub: [-8.42, 6.45, 0], r: 1.75, side: -1, z0: 0.25, z1: 0.45, make: 3 } },
-    orlan: { remote: CDN + "21b17610-8c3d-4c50-9a04-afdeb404a682.glb" },
-    il76: { remote: CDN + "f55f00be-2cf6-4f3d-9534-653b26f198eb.glb" },
+    btr82a: { own: true },
+    tigr: { own: true },
+    tornados: { own: true },
+    mi8: { own: true, tail: { hub: [-8.8, 5.2, 0], r: 1.75, side: -1, z0: 0.25, z1: 0.45, make: 3 } },
+    orlan: { own: true },
+    il76: { own: true },
     // USA
     m1e3: { remote: CDN + "d04862c8-9d29-43fa-9e6e-76bf6d99fe68.glb" },
     m1a2: { remote: CDN + "96e83adc-ee3f-4ac5-8e01-998ddaa11413.glb" },
@@ -925,9 +926,9 @@
           const ms = Array.isArray(o.material) ? o.material : [o.material];
           for (const mm of ms) {
             if ("metalness" in mm) { mm.metalness = 0.12; mm.roughness = 0.62; mm.metalnessMap = null; mm.roughnessMap = null; mm.envMapIntensity = 1.15; }
-            mm.color.multiplyScalar(id.startsWith("inf_") ? 1.25 : 1.42); mm.defines = Object.assign(mm.defines || {}, { UNIT3: 1 }); // the textures are dark; a light rim keeps the shapes readable
+            mm.color.multiplyScalar(info.own ? 1.38 : id.startsWith("inf_") ? 1.25 : 1.42); mm.defines = Object.assign(mm.defines || {}, { UNIT3: 1 }); // the textures are dark; a light rim keeps the shapes readable
             if (mm.map) mm.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-            if (info.double) mm.side = THREE.DoubleSide;
+            if (info.double || info.own) mm.side = THREE.DoubleSide;
           }
         }
         if (o.name === "hull") hull = o;
@@ -948,7 +949,7 @@
           // drawn a little smaller, in the darkened mean colour of the vehicle's texture
           sc.updateMatrixWorld(true);
           let tm = null; turret.traverse((o) => { if (!tm && o.isMesh) tm = o; });
-          if (tm) {
+          if (tm && !info.own) { // (the hulls of our own models are closed)
             const g = bakeGeo(tm), p = g.attributes.position, deck = plug.getWorldPosition(new THREE.Vector3()).y + 0.04 * par.getWorldScale(new THREE.Vector3()).y;
             let pts = [];
             for (const band of [0.15, 0.3, 0.45]) { pts = []; for (let i = 0; i < p.count; i++) if (p.getY(i) < deck + band) pts.push([p.getX(i), p.getZ(i)]); if (pts.length >= 12) break; }
@@ -978,7 +979,7 @@
       void hull;
     };
     const fail2 = () => { e.state = "none"; };
-    const remote = () => (info.remote ? loader.load(info.remote, ok, undefined, fail2) : fail2());
+    const far = info.own ? SITE + R3.modelFile(id) : info.remote, remote = () => (far ? loader.load(far, ok, undefined, fail2) : fail2());
     if (location.protocol === "file:") remote(); else loader.load(R3.modelFile(id), ok, undefined, remote);
     return e;
   }
