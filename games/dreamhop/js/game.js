@@ -8,11 +8,12 @@
   let scene = null, ground = null, cape = null, eyes = [], bolts = 0, lastStep = 0, deadCb = null, tipA = 0, combo = 0;
 
   /* ---------- Starting a level ---------- */
+  const GLIDE = 0.8; // seconds in which the picture glides to a new aim
   const RAIL = 66; // height of the rail below the deck of the wagons
   const HOP = 0.55; // seconds of the hop into bed at the end of a level
   const KIND = { bug: "bug0", clocky: "clocky0", toybox: "toybox" };
   G.newGame = (level = 0) => { G.run = C.newRun(); G.run.level = level; G.run.cheated = !!G.cheat; };
-  function pagesOf(lv) { const pages = new Set(As.GROUPS[lv.def.world + 1]); for (const e of lv.ents) for (const k of [e.k + "0", e.sk + "0", "d_" + e.sk]) if (As.FR[k]) pages.add(As.FR[k][0]); if (lv.def.fly) pages.add(As.FR.blimp0[0]); return pages; }
+  function pagesOf(lv) { const pages = new Set(As.GROUPS[lv.def.world + 1]); for (const e of lv.ents) for (const k of [e.k, e.sk, "d_" + e.sk]) { if (As.FR[k]) pages.add(As.FR[k][0]); for (let i = 0; As.FR[k + i]; i++) pages.add(As.FR[k + i][0]); /* the pictures of an animation can lie on several pages */ } return pages; }
   // loads the pictures a level needs
   G.need = function (n) {
     const lv = L.build(n), jobs = [As.load("sky" + lv.def.sky), As.load("tex" + (lv.def.world + 1)), As.load("cap" + (lv.def.world + 1))];
@@ -27,7 +28,7 @@
     const same = G.lv && G.lv.n === n; C.cheat = G.cheat;
     G.lv = L.build(n); C.start(G.lv, G.run, at); if (at && at.got) C.s.got = at.got; G.run.level = n;
     if (!same || !scene) scene = Gfx.Scene(G.lv); ground = Gfx.Ground(G.lv); Gfx.parts.length = 0; cape = null; eyes = []; G.t = 0; deadCb = null; G.over = false; G.done = false;
-    const c = camGoal(); G.cam.x = c[0]; G.cam.y = c[1]; G.cam._x = undefined; G.al = 1; G.look = 0; G.deco = decorate(G.lv); G.near = [];
+    const c = camGoal(); G.cam.x = c[0]; G.cam.y = c[1]; G.cam._x = undefined; G.al = 1; G.look = 0; G.glide = null; G.aim = C.s.auto ? "auto" : C.s.arena ? "arena" : ""; G.deco = decorate(G.lv); G.near = [];
     G.song = G.lv.def.music; A.playSong(G.song);
   };
   C.hook = {
@@ -93,6 +94,9 @@
     for (const e of s.ents) if (E[e.k].foe && !E[e.k].air) { const q = e.ground && e.k !== "ball" && C.SL[e.slope]; e.lean = (e.lean || 0) + ((q ? Math.atan2(q[0] - q[1], 1) : 0) - (e.lean || 0)) * Math.min(1, dt * 14); if (Math.abs(e.lean) < 0.004) e.lean = 0; }
     // camera
     const L0 = clamp(p.vx * 0.42, -260, 260); G.look = (G.look || 0) + (L0 - (G.look || 0)) * Math.min(1, dt * 2.6); const c = camGoal(), k = s.auto ? 1 : Math.min(1, dt * (p.mode === "warp" ? 9 : 10));
+    // when the picture gets a new aim (pillow, arena), it glides there instead of jumping
+    const aim = s.auto ? "auto" : s.arena ? "arena" : ""; if (aim !== G.aim) { G.aim = aim; if (Math.abs(c[0] - G.cam.x) < 2200) G.glide = { x: G.cam.x - c[0], t: 0 }; }
+    if (G.glide) { const q = G.glide; q.t += dt; const f = clamp(q.t / GLIDE, 0, 1); c[0] += q.x * (1 - f * f * (3 - 2 * f)); if (f === 1) G.glide = null; }
     if (Math.abs(c[0] - G.cam.x) > 2200 || (p.mode === "warp" && p.warped && p.mt < 0.5)) { G.cam.x = c[0]; G.cam.gy = p.y - 440; G.cam.y = camGoal()[1]; } else { G.cam.x += (c[0] - G.cam.x) * k; G.cam.y += (c[1] - G.cam.y) * Math.min(1, dt * 8); }
     stepCape(dt);
   };
@@ -100,10 +104,10 @@
   /* ---------- Lulu ---------- */
   // the cape is a picture that turns around the collar: it streams behind her, hangs down when she stands and opens like a parachute
   // place of the collar in every pose, measured from the anchor of the figure
-  const NECK = { l_idle: [3, -57], l_run: [3, -57], l_jump: [6, -60], l_fall: [2, -50], l_slide: [2, -38], l_cart: [3, -62], l_fly: [1, 2], l_swim: [12, 5], l_climb: [0, -3], l_cheer: [3, -62], l_sleep: [-5, -38] };
+  const NECK = { l_idle: [3, -57], l_run: [3, -57], l_jump: [6, -60], l_fall: [2, -50], l_slide: [2, -38], l_cart: [3, -62], l_fly: [2, -3], l_swim: [4, -3], l_climb: [0, -3], l_cheer: [3, -62], l_sleep: [-5, -38] };
   function stepCape(dt) {
     const p = C.s.p, still = p.ground && !p.mode && !p.slide && Math.abs(p.vx) < 30, v = p.mode === "loop" ? 900 : p.mode === "cart" ? 620 : p.mode === "fly" ? 420 : p.swim ? 200 : Math.abs(p.vx);
-    const goal = p.mode === "loop" || p.mode === "cart" ? 0.06 : clamp(Math.atan2(190 - p.vy * p.g * 0.75, v + 60), -1.15, 1.2); if (!cape) cape = { a: goal, t: 0, still: 0 };
+    const goal = p.mode === "loop" || p.mode === "cart" ? 0.06 : p.swim ? -0.1 : p.mode === "fly" ? 0.02 /* above her back in the water, above the pillow in the air */ : clamp(Math.atan2(190 - p.vy * p.g * 0.75, v + 60), -1.15, 1.2); if (!cape) cape = { a: goal, t: 0, still: 0 };
     cape.a += (goal - cape.a) * Math.min(1, dt * 11); cape.t += dt * (7 + Math.min(11, (v + Math.abs(p.vy) * 0.5) / 60)); cape.still = still ? cape.still + dt : 0;
   }
   // called inside the frame of the figure: right is where she looks
@@ -252,7 +256,7 @@
       case "door": spr(g, "door", x, y + 4); if (Math.abs(s.p.x - x) < 80 && Math.abs(s.p.y - y) < 60) Gfx.text(g, "▲", x, y - 164 + Math.sin(t * 6) * 5, 30, "#fff6b0"); break;
       case "cannon": if (!C.solidAt(x, y + 10)) spr(g, "p_cloud", x, y + 2, { s: 1.1 }); spr(g, "carriage", x, y + 5, { s: 1.45 }); { const k = e.ft > 0 ? 1 + e.ft * 0.6 : 1, inC = s.p.mode === "cannon" && s.p.ref === e.id; spr(g, "barrel", x, y - 74, { rot: -e.a, sx: k + (inC ? Math.sin(t * 14) * 0.03 : 0), sy: 2 - k, s: 0.95 }); if (inC) Gfx.text(g, "JUMP!", x, y - 156, 26, "#fff6b0"); } break;
       case "loop": loopTrack(g, e); break;
-      case "cart": spr(g, "minecart", x, y + 2); Gfx.text(g, "!", x, y - 96 + Math.sin(t * 6) * 6, 40, "#fff6b0"); break;
+      case "cart": spr(g, "minecart", x, y); Gfx.text(g, "!", x, y - 96 + Math.sin(t * 6) * 6, 40, "#fff6b0"); break;
       case "pillow": Gfx.glow(g, x, y - 40, 90, "rgba(210,160,255,1)", 0.5); spr(g, "i_pillow", x, y - 40 + Math.sin(t * 3) * 8, { s: 1.5 }); break;
       case "cstar": Gfx.glow(g, x, y - 32, 70, "rgba(160,200,255,1)", e.on ? 0.3 : 0.7); spr(g, fr("star", e.on ? 0 : t, 9), x, y - 32 + Math.sin(t * 2) * 5, { s: e.on ? 0.8 : 1.15, a: e.on ? 0.6 : 1 }); if (!e.on) for (let i = 1; i <= Math.min(5, e.seg.length); i++) { const q = e.seg[Math.min(e.seg.length - 1, i * 3)]; g.globalAlpha = 0.25 + 0.25 * Math.sin(t * 4 - i); g.fillStyle = "#ffffff"; g.beginPath(); g.arc(q[0] * TS + 32, q[1] * TS + 20, 4, 0, TAU); g.fill(); } g.globalAlpha = 1; break;
       case "mill": break;
