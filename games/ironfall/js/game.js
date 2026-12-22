@@ -336,7 +336,8 @@
   }
   function respawn() {
     const p = G.player;
-    if (locked()) spawnPlayer(G.arena.x0 + 2 * T, G.arena.floor);
+    if (locked() && G.lv.jet) spawnPlayer(G.jetX + 160, G.arena.floor - 340);
+    else if (locked()) spawnPlayer(G.arena.x0 + 2 * T, G.arena.floor);
     else if (G.lv.jet) { const x = G.jetX + 200; spawnPlayer(x, openSpan(x, p.y) || p.y); }
     else spawnPlayer(G.cp.x, G.cp.y);
     G.player.face = G.lv.jet ? 1 : p.face;
@@ -837,6 +838,17 @@
     for (let y = Math.max(0, Math.floor((G.cam.y + 60) / q)); y <= (G.cam.y + G.vh - 60) / q; y++) for (let x = Math.max(0, Math.floor((G.cam.x + 40) / q)); x <= (G.cam.x + G.vw - 40) / q; x++) if (x < mw && y * mw + x < lv.seen.length) lv.seen[y * mw + x] = 1;
   }
 
+  // cheat: straight to the boss of the stage, if there is one
+  G.toBoss = function () {
+    const lv = G.lv, a = lv.arena, p = G.player;
+    if (!a) { Fx.text(p.x, p.y - 90, "NO BOSS IN THIS STAGE", "255,140,120", 15); return false; }
+    if (G.arena || p.dead > 0 || !(G.phase === "play" || G.phase === "intro")) return false;
+    G.phase = "play"; G.phaseT = 0; G.t = Math.max(G.t, 4); G.msg = null; G.eb.length = 0; G.showMap = false;
+    if (lv.jet) { G.jetX = lv.w * T - G.vw - 40; p.x = G.jetX + 200; p.y = a.floor - 300; } else { p.x = a.x0 + 5 * T; p.y = a.floor; }
+    p.vx = p.vy = 0; p.gyro = 0; p.inv = Math.max(p.inv, 1.5); G.cp = { x: p.x, y: p.y }; snapCamera();
+    return true;
+  };
+
   /* ---------- Stage flow ---------- */
   G.progress = () => (G.lv.jet ? U.clamp(G.jetX / (G.lv.w * T - G.vw), 0, 1) : 0);
   function updateFlow(dt) {
@@ -859,7 +871,7 @@
         stageBonus();
       }
       // boss arena
-      if (lv.arena && !G.arena && p.x > lv.arena.x0 + 4 * T && p.x < lv.arena.x1 - 2 * T && p.y > lv.arena.floor - 14 * T && p.y < lv.arena.floor + 10 && p.dead <= 0) {
+      if (lv.arena && !G.arena && p.dead <= 0 && (lv.jet ? G.jetX >= lv.w * T - G.vw : p.x > lv.arena.x0 + 4 * T && p.x < lv.arena.x1 - 2 * T && p.y > lv.arena.floor - 14 * T && p.y < lv.arena.floor + 10)) {
         G.arena = Object.assign({ locked: true }, lv.arena);
         G.phase = "warning"; G.phaseT = 0;
         A.stopMusic(); A.sfx("alarm");
