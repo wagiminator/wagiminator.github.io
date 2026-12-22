@@ -730,16 +730,16 @@ See `games/bedside-manor/README.md`.
 
 ### DREAMHOP
 
-Cute jump-and-run as a homage to the 1987 home computer classic The Great Giana Sisters. The heroine Lulu, all enemies, bosses, levels, graphics and music are original, drawn by code and synthesized with the Web Audio API.
+Cute and cheeky comic jump-and-run as a homage to the 8- and 16-bit classics, above all The Great Giana Sisters (1987), with hand-drawn graphics, painted parallax scenery, a title picture, a story told in pictures and an ending. The heroine Lulu, all inhabitants of her dreams, levels, graphics and music are original.
 
-- Four dream worlds with three levels each (Meadow of Naps, Crystal Caverns, Sugar Hills, Starlight Clouds); the last level of every world ends with a boss.
-- Star blocks with gems, hidden blocks, bricks, springs, moving platforms, pits, lava and checkpoints.
-- Power-ups: dream orb, star wand, clock, lightning, bubble and lollipops; 100 gems give an extra life.
-- Pixel graphics with parallax backgrounds and many small animations; chiptune soundtrack.
-- Keyboard, mouse and gamepad controls, fullscreen mode (F).
+- Fifteen hand-made levels in five worlds on a patchwork quilt, each with an idea of its own: a hill that wakes up, a stampede of sheep, windmill sails, a cave without light, a mine cart ride, diving, icing slides with loops, a giant rolling candy ball, rising strawberry milk, blocks that swap with every jump, gravity upside down, a clockwork, moon hops, a flight on a pillow and a castle full of tricks. All of it was checked with the game's own rules: every star, gem and ledge can be reached.
+- 24 kinds of animated enemies and five big bosses: Grumpy Toadstool, Mole King Rockbert, the Bubblegum Blob, Jolly Jack and The Nightmare.
+- Blanket cape for gliding, star wand, dream bubble and more; three sleeping stars in every level, secret rooms, beanstalks and rabbit holes.
+- A track for every level in seamless loops, sampled sound effects and voices; optional scanlines.
+- Keyboard, mouse and gamepad controls, fullscreen mode (F). Levels already reached can be chosen on the map.
 - Top 10 highscore list stored in the browser; entering a name is optional.
 
-See `games/dreamhop/README.md`.
+Code: `js/core.js` (rules, movement), `js/things.js` (items, contraptions, enemies), `js/bosses.js` (bosses), `js/levels.js` (level builder, levels), `js/gfx.js` (sprites, particles, scenery), `js/game.js` (camera, picture), `js/audio.js`, `js/music.js` and `js/sfx.js` (sound), `js/ui.js` (screens, HUD), `js/main.js` (main loop); see `games/dreamhop/README.md`.
 
 ### Feather Frenzy
 

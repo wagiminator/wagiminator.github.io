@@ -11,7 +11,7 @@
   const ctx = canvas.getContext("2d");
   const view = { scale: 1, ox: 0, oy: 0, dpr: 1 };
 
-  const Main = (XA.Main = { state: "boot" });
+  const Main = (XA.Main = { state: "boot", scanlines: Store.get("scanlines", true) });
   let cur = States.boot;
 
   function setState(name, arg) {
@@ -75,9 +75,9 @@
   const SECRET = [68, 65, 89, 68, 82, 69, 65, 77].map((c) => String.fromCharCode(c)).join("");
   const PADSEQ = ["p12", "p12", "p13", "p13", "p14", "p15", "p14", "p15", "p1", "p0"].join(",");
   function toggleSecret() {
-    G.cheat = !G.cheat;
+    G.cheat = XA.Core.cheat = !G.cheat;
     if (G.cheat && G.run) G.run.cheated = true;
-    A.sfx(G.cheat ? "secret" : "secretOff");
+    A.sfx(G.cheat ? "star" : "dark");
   }
   function checkSecret() {
     if (Main.state === "nameentry") { typedBuf = ""; return; }
@@ -103,8 +103,26 @@
     ctx.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.imageSmoothingEnabled = true;
     cur.draw(ctx);
+    XA.UI.iris.draw(ctx);
     ctx.restore();
+    if (Main.scanlines) drawScanlines();
+  }
+
+  /* ---------- Scanlines like on a CRT: every line of the television is three logical pixels high ---------- */
+  let scanPat = null, scanP = 0;
+  function drawScanlines() {
+    const p = Math.max(2, Math.round(3 * view.scale));
+    if (p !== scanP) {
+      scanP = p;
+      const c = document.createElement("canvas"); c.width = 4; c.height = p;
+      const g = c.getContext("2d"), d = Math.max(1, Math.round(p * 0.4));
+      g.fillStyle = "rgba(20,0,40,0.2)"; g.fillRect(0, p - d, 4, d);
+      scanPat = ctx.createPattern(c, "repeat");
+    }
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, Math.round(view.ox), Math.round(view.oy));
+    ctx.fillStyle = scanPat; ctx.fillRect(0, 0, Math.round(W * view.scale), Math.round(H * view.scale)); ctx.restore();
   }
 
   function frame(now) {
@@ -120,7 +138,7 @@
     if (cur.input) cur.input(dt);
     acc += dt;
     let n = 0;
-    while (acc >= STEP && n < 6) { if (cur.update) cur.update(STEP); acc -= STEP; n++; }
+    while (acc >= STEP && n < 6) { if (cur.update) cur.update(STEP); XA.UI.iris.update(STEP); acc -= STEP; n++; }
     if (n === 6) acc = 0;
     render();
     I.endFrame();
@@ -129,17 +147,16 @@
   // Test hook: advance the simulation without rendering
   Main.simulate = function (seconds) {
     const n = Math.round(seconds / STEP);
-    for (let i = 0; i < n; i++) if (cur.update) cur.update(STEP);
+    for (let i = 0; i < n; i++) { if (cur.update) cur.update(STEP); XA.UI.iris.update(STEP); }
   };
 
   function start() {
-    Gfx.init();
     setState("boot");
     requestAnimationFrame(frame);
   }
   if (document.fonts && document.fonts.load) {
     Promise.race([
-      Promise.all([document.fonts.load("20px \"Press Start 2P\""), document.fonts.load("600 20px Rajdhani")]),
+      Promise.all([document.fonts.load("20px \"Lilita One\""), document.fonts.load("600 20px Fredoka")]),
       new Promise((r) => setTimeout(r, 1500)),
     ]).then(start, start);
   } else start();

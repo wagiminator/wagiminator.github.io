@@ -1,283 +1,231 @@
-/* DREAMHOP: cute pixel graphics drawn by code (crisp, alpha-thresholded), tiles, backgrounds */
+/* DREAMHOP: drawing - sprites, particles, the parallax scenery and the ground */
 "use strict";
 
 (function (XA) {
-  const U = XA.U, TAU = U.TAU;
-  const Gfx = (XA.Gfx = { spr: {} });
-  const LW = (Gfx.LW = 320), LH = (Gfx.LH = 180), TS = (Gfx.TS = 16);
+  const U = XA.U, As = XA.Assets, C = XA.Core, { TS, T, SL } = C, TAU = Math.PI * 2;
+  const Gfx = (XA.Gfx = {}), W = U.W, H = U.H, D = As.D;
+  const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; };
+  Gfx.canvas = canvas;
 
-  // draw with canvas primitives, then snap every pixel to fully opaque or transparent
-  function pix(w, h, draw) {
-    const c = document.createElement("canvas"); c.width = w; c.height = h;
-    const g = c.getContext("2d");
-    draw(g, w, h);
-    const d = g.getImageData(0, 0, w, h), a = d.data;
-    for (let i = 3; i < a.length; i += 4) a[i] = a[i] > 110 ? 255 : 0;
-    g.putImageData(d, 0, 0);
-    return c;
-  }
-  Gfx.pix = pix;
-  const R = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-  const C = (g, c, x, y, r) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
-  const E = (g, c, x, y, rx, ry, rot = 0) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, TAU); g.fill(); };
-  const P = (g, c, pts) => { g.fillStyle = c; g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.closePath(); g.fill(); };
-  function star(g, c, x, y, r) { const pts = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r; pts.push(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } P(g, c, pts); }
-  Gfx.star = star;
-
-  /* ---------- Lulu, the dreaming heroine (20 x 24, feet at the bottom centre) ---------- */
-  function hero(o) {
-    return pix(22, 26, (g) => {
-      const ox = 11, by = 25; // bottom centre
-      const pw = o.power;
-      const hair = pw ? "#ff4ac8" : "#1ec8b8", hairD = pw ? "#c0208a" : "#128a80", outline = "#2a1838";
-      const bob = o.bob || 0;
-      const hy = by - 16 + bob; // head centre y
-      // legs and slippers
-      const lp = o.legs || [0, 0];
-      for (let i = 0; i < 2; i++) {
-        const lx = ox - 3 + i * 5 + lp[i], ly = by - 5 + (o.legY ? o.legY[i] : 0);
-        R(g, "#ffd2b0", lx, ly, 2, 3);
-        E(g, "#8a5aff", lx + 1 + (o.face || 1) * 0.5, by - 1.5 + (o.legY ? o.legY[i] : 0), 2.4, 1.6);
-      }
-      // pyjama body
-      g.fillStyle = outline; g.beginPath(); g.roundRect(ox - 6, hy + 5, 12, 10, 3); g.fill();
-      g.fillStyle = "#ff8ac0"; g.beginPath(); g.roundRect(ox - 5, hy + 6, 10, 8, 2.5); g.fill();
-      R(g, "#ffffff", ox - 3, hy + 8, 1, 1); R(g, "#ffffff", ox + 2, hy + 10, 1, 1); R(g, "#ffffff", ox - 1, hy + 12, 1, 1);
-      R(g, "#ffe040", ox - 1, hy + 6, 2, 1);
-      // arms
-      const arm = o.arms || "down";
-      g.fillStyle = "#ffd2b0";
-      if (arm === "down") { R(g, "#ff8ac0", ox - 7, hy + 7, 2, 4); R(g, "#ff8ac0", ox + 5, hy + 7, 2, 4); R(g, "#ffd2b0", ox - 7, hy + 11, 2, 1); R(g, "#ffd2b0", ox + 5, hy + 11, 2, 1); }
-      else if (arm === "up") { R(g, "#ff8ac0", ox - 8, hy + 1, 2, 6); R(g, "#ff8ac0", ox + 6, hy + 1, 2, 6); R(g, "#ffd2b0", ox - 8, hy, 2, 2); R(g, "#ffd2b0", ox + 6, hy, 2, 2); }
-      else if (arm === "swing") { const s = o.swing || 0; R(g, "#ff8ac0", ox - 7 - s, hy + 7, 2, 4); R(g, "#ff8ac0", ox + 5 + s, hy + 7, 2, 4); }
-      else if (arm === "shoot") { R(g, "#ff8ac0", ox + 4, hy + 7, 5, 2); R(g, "#ffd2b0", ox + 9, hy + 7, 2, 2); R(g, "#ff8ac0", ox - 7, hy + 7, 2, 4); }
-      // head
-      C(g, outline, ox, hy, 7.2);
-      C(g, "#ffd2b0", ox, hy + 0.5, 6.2);
-      // hair (bob with fringe, or wild spiky power hair)
-      if (pw) {
-        const pts = [];
-        for (let i = 0; i <= 8; i++) { const a = Math.PI + (i / 8) * Math.PI, r = i % 2 ? 7.5 : 10.5; pts.push(ox + Math.cos(a) * r, hy - 1 + Math.sin(a) * r); }
-        pts.push(ox + 7, hy + 3, ox - 7, hy + 3);
-        P(g, hair, pts);
-        R(g, hairD, ox - 7, hy - 1, 2, 5); R(g, hairD, ox + 5, hy - 1, 2, 5);
-      } else {
-        g.fillStyle = hair; g.beginPath(); g.ellipse(ox, hy - 2, 7.5, 6.5, 0, Math.PI, TAU); g.fill();
-        R(g, hair, ox - 7.5, hy - 2, 3, 7); R(g, hair, ox + 4.5, hy - 2, 3, 7);
-        R(g, hairD, ox - 7.5, hy + 3, 3, 2); R(g, hairD, ox + 4.5, hy + 3, 3, 2);
-        P(g, hair, [ox - 5, hy - 3, ox + 5, hy - 3, ox + 4, hy, ox + 1, hy - 1.5, ox - 2, hy, ox - 5, hy - 1]);
-      }
-      star(g, pw ? "#fff6a0" : "#ffe040", ox + 4.5, hy - 5, 2.6);
-      // face
-      const f = o.face || 1, ex = ox + f * 1;
-      if (o.eyes === "closed" || o.blink) { R(g, outline, ex - 3, hy + 1, 2, 1); R(g, outline, ex + 1, hy + 1, 2, 1); }
-      else if (o.eyes === "x") { R(g, outline, ex - 3, hy, 1, 1); R(g, outline, ex - 2, hy + 1, 1, 1); R(g, outline, ex - 3, hy + 2, 1, 1); R(g, outline, ex - 1, hy, 1, 1); R(g, outline, ex - 1, hy + 2, 1, 1); R(g, outline, ex + 1, hy, 1, 1); R(g, outline, ex + 2, hy + 1, 1, 1); R(g, outline, ex + 3, hy, 1, 1); R(g, outline, ex + 1, hy + 2, 1, 1); R(g, outline, ex + 3, hy + 2, 1, 1); }
-      else { R(g, outline, ex - 3, hy, 2, 3); R(g, outline, ex + 1, hy, 2, 3); R(g, "#ffffff", ex - 3, hy, 1, 1); R(g, "#ffffff", ex + 1, hy, 1, 1); }
-      R(g, "#ff9a9a", ex - 5, hy + 3, 2, 1); R(g, "#ff9a9a", ex + 3, hy + 3, 2, 1);
-      if (o.mouth === "o") R(g, "#a02040", ex - 0.5, hy + 4, 2, 2);
-      else if (o.mouth === "smile") { R(g, "#a02040", ex - 1.5, hy + 4, 4, 1); R(g, "#a02040", ex - 0.5, hy + 5, 2, 1); }
-      else if (o.mouth === "yawn") E(g, "#a02040", ex, hy + 4.5, 1.6, 2);
-      else R(g, "#a02040", ex - 0.5, hy + 4, 2, 1);
-    });
-  }
-
-  /* ---------- Enemies (16 x 16); colours depend on the world ---------- */
-  const EN = {
-    walker(g, f, p) {
-      // a grumpy little beetle: round shell with dots, small head with antennae
-      const step = f ? 1 : -1;
-      for (let i = 0; i < 3; i++) { R(g, "#1a1020", 4 + i * 3 + (i % 2 ? step : -step), 13, 2, 3); }
-      E(g, "#1a1020", 9, 9, 6.5, 5.6); E(g, p.a, 9, 8.6, 5.6, 4.7);
-      R(g, "#1a1020", 9, 4, 1, 9);
-      C(g, p.b, 6.5, 7, 1.2); C(g, p.b, 11.5, 7, 1.2); C(g, p.b, 7, 10.5, 1); C(g, p.b, 11, 10.5, 1);
-      C(g, p.d, 3.5, 10, 3.2);
-      R(g, "#ffffff", 1, 8, 2, 2); R(g, "#1a1020", 1, 9, 1, 1); R(g, "#ffffff", 4, 8, 2, 2); R(g, "#1a1020", 4, 9, 1, 1);
-      R(g, "#1a1020", 1, 7, 2, 1); R(g, "#1a1020", 4, 7, 2, 1);
-      g.strokeStyle = "#1a1020"; g.lineWidth = 1; g.beginPath(); g.moveTo(2, 7); g.lineTo(0, 3); g.moveTo(5, 7); g.lineTo(6, 3); g.stroke();
-    },
-    squashed(g, f, p) { E(g, p.d, 8, 13.5, 8, 2.5); E(g, p.a, 8, 13, 7, 2); R(g, "#1a1020", 4, 12, 3, 1); R(g, "#1a1020", 9, 12, 3, 1); },
-    flyer(g, f, p) {
-      E(g, "rgba(230,250,255,1)", 5, f ? 3 : 6, 4, f ? 3 : 2); E(g, "rgba(230,250,255,1)", 11, f ? 3 : 6, 4, f ? 3 : 2);
-      E(g, p.d, 8, 10, 6.5, 5.5); E(g, p.a, 8, 10, 5.5, 4.6);
-      R(g, p.b, 3, 9, 10, 2); R(g, p.b, 4, 12, 8, 1.5);
-      R(g, "#ffffff", 4, 7, 3, 3); R(g, "#1a1020", 5, 8, 2, 2); R(g, "#ffffff", 9, 7, 3, 3); R(g, "#1a1020", 10, 8, 2, 2);
-      P(g, "#1a1020", [7, 15, 9, 15, 8, 16]);
-    },
-    jumper(g, f, p) {
-      const sq = f ? 1 : 0;
-      E(g, p.d, 8, 11 + sq, 7.5, 5 - sq); E(g, p.a, 8, 10.6 + sq, 6.6, 4.2 - sq);
-      C(g, p.d, 4.5, 6 + sq * 2, 3); C(g, p.d, 11.5, 6 + sq * 2, 3); C(g, "#ffffff", 4.5, 6 + sq * 2, 2.2); C(g, "#ffffff", 11.5, 6 + sq * 2, 2.2);
-      R(g, "#1a1020", 4, 6 + sq * 2, 2, 2); R(g, "#1a1020", 11, 6 + sq * 2, 2, 2);
-      R(g, p.b, 5, 12 + sq, 6, 1); R(g, p.d, 1, 14, 4, 2); R(g, p.d, 11, 14, 4, 2);
-    },
-    spiky(g, f, p) {
-      for (let i = 0; i < 9; i++) { const a = Math.PI + (i / 8) * Math.PI; P(g, p.b, [8 + Math.cos(a - 0.2) * 5, 10 + Math.sin(a - 0.2) * 5, 8 + Math.cos(a) * 8.5, 10 + Math.sin(a) * 8.5, 8 + Math.cos(a + 0.2) * 5, 10 + Math.sin(a + 0.2) * 5]); }
-      E(g, p.d, 8, 11, 6.5, 5); E(g, p.a, 9, 11.5, 5, 3.6);
-      R(g, "#1a1020", 10 + (f ? 1 : 0), 10, 2, 2); R(g, "#1a1020", 13, 12, 2, 1);
-      R(g, p.d, 4 + (f ? 1 : 0), 14, 3, 2); R(g, p.d, 10 - (f ? 1 : 0), 14, 3, 2);
-    },
-    spitter(g, f, p) {
-      R(g, "#a0602a", 4, 12, 8, 4); R(g, "#7a4018", 4, 12, 8, 1);
-      R(g, "#3a9a3a", 7, 7, 2, 5);
-      E(g, p.a, 8, 5, 6, f ? 4.5 : 3.5); E(g, p.d, 8, 5.5, 3.5, f ? 2.5 : 1);
-      R(g, "#ffffff", 4, 2, 2, 2); R(g, "#ffffff", 10, 2, 2, 2);
-    },
+  /* ---------- Sprites ---------- */
+  // draws a sprite with its anchor at x, y; o = { sx, sy, rot, a (alpha), add }
+  Gfx.spr = function (g, n, x, y, o) {
+    const f = As.FR[n], p = f && As.pages[f[0]]; if (!p) return;
+    if (!o) { g.drawImage(p, f[1], f[2], f[3], f[4], x - f[5] / D, y - f[6] / D, f[3] / D, f[4] / D); return; }
+    g.save(); g.translate(x, y); if (o.rot) g.rotate(o.rot); const s = o.s || 1; g.scale((o.sx || 1) * s, (o.sy || 1) * s); if (o.a !== undefined) g.globalAlpha *= o.a; if (o.add) g.globalCompositeOperation = "lighter";
+    g.drawImage(p, f[1], f[2], f[3], f[4], -f[5] / D, -f[6] / D, f[3] / D, f[4] / D); g.restore();
   };
-  Gfx.WORLD_PAL = [
-    { walker: { a: "#e8283a", b: "#1a1020", d: "#3a2a2a" }, flyer: { a: "#ffd030", b: "#2a1a10", d: "#8a5a00" }, jumper: { a: "#5ad04a", b: "#ffe0a0", d: "#1a6a1a" }, spiky: { a: "#e0b080", b: "#6a4020", d: "#3a2010" }, spitter: { a: "#ff4a6a", d: "#7a0a2a" } },
-    { walker: { a: "#40c0a0", b: "#d0fff0", d: "#2a2048" }, flyer: { a: "#5a4a7a", b: "#ffcc40", d: "#1a1030" }, jumper: { a: "#40c0e0", b: "#c0f0ff", d: "#105a7a" }, spiky: { a: "#80e0ff", b: "#ffffff", d: "#2a6a8a" }, spitter: { a: "#c060ff", d: "#4a1060" } },
-    { walker: { a: "#ff6ab0", b: "#ffffff", d: "#8a1a50" }, flyer: { a: "#ffe060", b: "#ff4a8a", d: "#a06000" }, jumper: { a: "#60e0a0", b: "#e0fff0", d: "#1a7a4a" }, spiky: { a: "#ffa040", b: "#ffffff", d: "#a04a00" }, spitter: { a: "#ff8a30", d: "#8a3000" } },
-    { walker: { a: "#ffd040", b: "#6a4aff", d: "#4a3a8a" }, flyer: { a: "#5a5aff", b: "#ffe040", d: "#1a1a6a" }, jumper: { a: "#ff7ad0", b: "#ffd8f0", d: "#7a1a5a" }, spiky: { a: "#ffe040", b: "#fff8c0", d: "#8a6a00" }, spitter: { a: "#40e0ff", d: "#0a4a6a" } },
-  ];
-
-  /* ---------- Items ---------- */
-  const ITEMS = {
-    gem: (f) => pix(12, 12, (g) => { const w = [5, 3.5, 1, 3.5][f]; P(g, "#1a6aa0", [6 - w - 1, 4, 6, 0, 6 + w + 1, 4, 6, 11]); P(g, f === 2 ? "#a0e8ff" : "#40c8ff", [6 - w, 4, 6, 1, 6 + w, 4, 6, 10]); if (w > 2) { R(g, "#e8ffff", 6 - w + 1, 3, 2, 2); } }),
-    orb: () => pix(14, 14, (g) => { C(g, "#8a2a8a", 7, 7, 6.5); C(g, "#ff6ad8", 7, 7, 5.5); C(g, "#ffd8f8", 5, 5, 2); star(g, "#fff6a0", 7, 7.5, 3); }),
-    wand: () => pix(14, 14, (g) => { R(g, "#8a5a2a", 3, 7, 2, 7); R(g, "#c08a4a", 4, 7, 1, 7); star(g, "#ffe040", 6, 5, 5.5); star(g, "#fff8c0", 6, 5, 2.5); }),
-    lolly: () => pix(14, 16, (g) => { R(g, "#ffffff", 6, 8, 2, 8); C(g, "#ff3a6a", 7, 6, 6); g.strokeStyle = "#ffffff"; g.lineWidth = 1.5; g.beginPath(); for (let a = 0; a < 12; a += 0.3) { const r = a * 0.45; g.lineTo(7 + Math.cos(a) * r, 6 + Math.sin(a) * r); } g.stroke(); }),
-    clock: () => pix(14, 14, (g) => { C(g, "#8a5a00", 7, 7.5, 6.5); C(g, "#ffffff", 7, 7.5, 5); R(g, "#2a1838", 6.5, 3.5, 1, 4.5); R(g, "#2a1838", 7, 7, 3, 1); R(g, "#ffd040", 2, 0, 3, 3); R(g, "#ffd040", 9, 0, 3, 3); }),
-    bolt: () => pix(14, 14, (g) => { P(g, "#8a6a00", [8, 0, 1, 8, 6, 8, 4, 14, 13, 5, 8, 5, 10, 0]); P(g, "#ffe040", [8, 1, 2.5, 7.5, 7, 7.5, 5.5, 12, 11.5, 5.5, 7, 5.5, 9, 1]); }),
-    bubble: () => pix(14, 14, (g) => { C(g, "#40a0ff", 7, 7, 6.5); C(g, "#a8e0ff", 7, 7, 5.3); C(g, "#ffffff", 5, 5, 1.8); }),
-    shot: (f) => pix(8, 8, (g) => star(g, f ? "#fff6a0" : "#ffe040", 4, 4.3, 4)),
-    seed: () => pix(6, 6, (g) => { C(g, "#3a1a0a", 3, 3, 2.8); C(g, "#ff8a3a", 3, 3, 2); }),
-    debris: () => pix(5, 5, (g) => { R(g, "#5a2a10", 0, 0, 5, 5); R(g, "#c86a3a", 0, 0, 4, 4); }),
+  // frame of an animation at a time, frames per second
+  Gfx.fr = (n, t, fps = 12) => n + (((Math.floor(t * fps) % As.AN[n]) + As.AN[n]) % As.AN[n]);
+  Gfx.size = (n) => { const f = As.FR[n]; return [f[3] / D, f[4] / D]; };
+  // white flash of a sprite that has been hit
+  const fl = canvas(700, 700);
+  Gfx.flash = function (g, n, x, y, o, col = "#ffffff", a = 0.8) {
+    const f = As.FR[n], p = f && As.pages[f[0]]; if (!p) return; const q = fl.getContext("2d"), k = Math.min(1, 690 / Math.max(f[3], f[4])), w = f[3] * k, h = f[4] * k;
+    q.globalCompositeOperation = "source-over"; q.clearRect(0, 0, 700, 700); q.drawImage(p, f[1], f[2], f[3], f[4], 0, 0, w, h); q.globalCompositeOperation = "source-in"; q.fillStyle = col; q.fillRect(0, 0, w, h);
+    g.save(); g.translate(x, y); if (o && o.rot) g.rotate(o.rot); const s = (o && o.s) || 1; g.scale(((o && o.sx) || 1) * s, ((o && o.sy) || 1) * s); g.globalAlpha *= a; g.drawImage(fl, 0, 0, w, h, -f[5] / D, -f[6] / D, f[3] / D, f[4] / D); g.restore();
+  };
+  const glows = {};
+  Gfx.glow = function (g, x, y, r, col, a = 1) {
+    let c = glows[col]; if (!c) { c = glows[col] = canvas(128, 128); const q = c.getContext("2d"), l = q.createRadialGradient(64, 64, 0, 64, 64, 64); l.addColorStop(0, col); l.addColorStop(0.35, col.replace(/[\d.]+\)$/, "0.35)")); l.addColorStop(1, col.replace(/[\d.]+\)$/, "0)")); q.fillStyle = l; q.fillRect(0, 0, 128, 128); }
+    g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha *= a; g.drawImage(c, x - r, y - r, r * 2, r * 2); g.restore();
   };
 
-  /* ---------- Worlds: palettes, tiles, decorations, backgrounds ---------- */
-  Gfx.WORLDS = [
-    { name: "Meadow of Naps", sky: ["#6ac8ff", "#d8f4ff"], grass: "#5ad04a", grassD: "#2a8a2a", dirt: "#c08050", dirtD: "#8a5030", dirtL: "#e0a070", brick: "#e0703a", brickD: "#8a3a1a", block: "#ffc030", liquid: ["#3a8aff", "#a0d8ff"], deco: ["flower", "flower2", "bush", "mushroom"], bg: "hills", song: "w1" },
-    { name: "Crystal Caverns", sky: ["#1a1438", "#3a2a5a"], grass: "#6ae0c0", grassD: "#2a8a7a", dirt: "#5a5a8a", dirtD: "#34345a", dirtL: "#8a8ab8", brick: "#4a6ad0", brickD: "#1a2a6a", block: "#b080ff", liquid: ["#ff5a1a", "#ffd040"], deco: ["crystal", "glowshroom", "crystal2", "rocks"], bg: "cave", song: "w2", dark: true },
-    { name: "Sugar Hills", sky: ["#ffb0d8", "#fff0f8"], grass: "#ff8ac8", grassD: "#d04a90", dirt: "#c88a5a", dirtD: "#8a5a3a", dirtL: "#f0c090", brick: "#7a3a1a", brickD: "#3a1a08", block: "#60d8ff", liquid: ["#6a3a1a", "#a0603a"], deco: ["cane", "gumdrop", "lollydeco", "cupcake"], bg: "candy", song: "w3" },
-    { name: "Starlight Clouds", sky: ["#14103a", "#4a2a7a"], grass: "#ffffff", grassD: "#c8c8f0", dirt: "#8a7ad0", dirtD: "#5a4aa0", dirtL: "#b8a8f0", brick: "#ffd040", brickD: "#a07a00", block: "#ff7ad0", liquid: ["#2a1a5a", "#4a3a8a"], deco: ["stardeco", "moondeco", "cloudlet", "stardeco"], bg: "stars", song: "w4", dark: true },
-  ];
-
-  function tiles(w) {
-    const T = {};
-    T.ground = pix(16, 16, (g) => {
-      R(g, w.dirt, 0, 0, 16, 16);
-      for (let i = 0; i < 6; i++) { R(g, w.dirtD, (i * 7) % 14, (i * 5) % 13 + 2, 3, 2); R(g, w.dirtL, (i * 11 + 3) % 14, (i * 3 + 7) % 13, 2, 1); }
-    });
-    T.top = pix(16, 16, (g) => {
-      g.drawImage(T.ground, 0, 0);
-      R(g, w.grassD, 0, 0, 16, 6); R(g, w.grass, 0, 0, 16, 4);
-      for (let x = 0; x < 16; x += 4) R(g, w.grass, x + 1, 4, 2, 2 + (x % 8 ? 1 : 0));
-      R(g, "rgba(255,255,255,0.7)", 2, 1, 3, 1); R(g, "rgba(255,255,255,0.7)", 10, 1, 2, 1);
-    });
-    T.brick = pix(16, 16, (g) => {
-      R(g, w.brickD, 0, 0, 16, 16);
-      for (let y = 0; y < 4; y++) for (let x = -1; x < 3; x++) { const ox = y % 2 ? 4 : 0; R(g, w.brick, x * 8 + ox + 1, y * 4 + 1, 6, 2); R(g, "rgba(255,255,255,0.35)", x * 8 + ox + 1, y * 4 + 1, 6, 1); }
-    });
-    T.block = [0, 1, 2, 3].map((f) => pix(16, 16, (g) => {
-      R(g, "#5a3a10", 0, 0, 16, 16); R(g, w.block, 1, 1, 14, 14);
-      R(g, "rgba(255,255,255,0.6)", 1, 1, 14, 1); R(g, "rgba(0,0,0,0.25)", 1, 14, 14, 1);
-      for (const [x, y] of [[2, 2], [13, 2], [2, 13], [13, 13]]) R(g, "#5a3a10", x, y, 1, 1);
-      star(g, "#ffffff", 8, 8.5, 4.6 + (f === 1 ? 0.6 : f === 3 ? -0.4 : 0));
-      if (f === 2) R(g, "#ffffff", 11, 4, 1, 1);
-    }));
-    T.used = pix(16, 16, (g) => { R(g, "#5a3a10", 0, 0, 16, 16); R(g, "#a08060", 1, 1, 14, 14); R(g, "#7a5a40", 3, 3, 10, 10); R(g, "#a08060", 4, 4, 8, 8); });
-    T.solid = pix(16, 16, (g) => { R(g, w.dirtD, 0, 0, 16, 16); R(g, w.dirtL, 1, 1, 14, 3); R(g, w.dirt, 1, 4, 14, 11); R(g, w.dirtD, 4, 7, 3, 2); R(g, w.dirtD, 10, 10, 3, 2); });
-    T.oneway = pix(16, 16, (g) => { R(g, w.grassD, 0, 0, 16, 5); R(g, w.grass, 0, 0, 16, 3); R(g, w.dirtD, 2, 5, 2, 3); R(g, w.dirtD, 12, 5, 2, 3); });
-    T.spikes = pix(16, 16, (g) => { for (let i = 0; i < 4; i++) { P(g, "#5a5a6a", [i * 4, 16, i * 4 + 2, 6, i * 4 + 4, 16]); P(g, "#e0e0f0", [i * 4 + 1, 16, i * 4 + 2, 8, i * 4 + 2.5, 16]); } });
-    T.liquid = [0, 1, 2, 3].map((f) => pix(16, 16, (g) => {
-      R(g, w.liquid[0], 0, 3, 16, 13);
-      for (let x = 0; x < 16; x++) R(g, w.liquid[1], x, 2 + Math.round(Math.sin((x + f * 4) * Math.PI / 8) * 1.5), 1, 2);
-    }));
-    T.liquidD = pix(16, 16, (g) => R(g, w.liquid[0], 0, 0, 16, 16));
-    T.door = pix(24, 40, (g) => {
-      E(g, "#2a1838", 12, 20, 12, 20); E(g, "#8a5aff", 12, 20, 11, 19); E(g, "#c8a0ff", 12, 20, 8, 16); E(g, "#ffffff", 12, 21, 5, 12);
-      for (let i = 0; i < 5; i++) star(g, "#ffe040", 4 + i * 4, 3 + Math.abs(2 - i) * 2, 2.2);
-    });
-    T.pillow = pix(16, 12, (g) => { g.fillStyle = "#2a1838"; g.beginPath(); g.roundRect(0, 2, 16, 10, 4); g.fill(); g.fillStyle = "#ffffff"; g.beginPath(); g.roundRect(1, 3, 14, 8, 3); g.fill(); R(g, "#b0d0ff", 3, 6, 10, 1); });
-    T.pillowOn = pix(16, 12, (g) => { g.fillStyle = "#2a1838"; g.beginPath(); g.roundRect(0, 2, 16, 10, 4); g.fill(); g.fillStyle = "#fff6a0"; g.beginPath(); g.roundRect(1, 3, 14, 8, 3); g.fill(); star(g, "#ffb000", 8, 7, 3); });
-    T.spring = [0, 1].map((f) => pix(16, 16, (g) => { R(g, "#5a5a6a", 2, 14, 12, 2); for (let i = 0; i < 3; i++) R(g, "#c0c0d0", 4, 13 - i * (f ? 2 : 3) - 2, 8, 1); R(g, "#ff3a5a", 1, f ? 6 : 3, 14, 3); }));
-    T.moving = pix(48, 10, (g) => { g.fillStyle = "#2a1838"; g.beginPath(); g.roundRect(0, 0, 48, 10, 4); g.fill(); g.fillStyle = w.block; g.beginPath(); g.roundRect(1, 1, 46, 7, 3); g.fill(); for (let i = 0; i < 4; i++) star(g, "#ffffff", 8 + i * 11, 4.5, 2.4); });
-    // decorations (drawn on top of ground tiles)
-    const D = {
-      flower: () => pix(10, 14, (g) => { R(g, "#2a8a2a", 4, 6, 2, 8); E(g, "#3aaa3a", 7, 10, 3, 1.5); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; C(g, "#ff6aa0", 5 + Math.cos(a) * 2.5, 4 + Math.sin(a) * 2.5, 1.8); } C(g, "#ffe040", 5, 4, 1.5); }),
-      flower2: () => pix(10, 14, (g) => { R(g, "#2a8a2a", 4, 6, 2, 8); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; C(g, "#ffffff", 5 + Math.cos(a) * 2.5, 4 + Math.sin(a) * 2.5, 1.8); } C(g, "#ffb000", 5, 4, 1.5); }),
-      bush: () => pix(28, 14, (g) => { for (const [x, r] of [[6, 6], [14, 8], [22, 6]]) C(g, "#2a8a2a", x, 14 - r * 0.7, r); for (const [x, r] of [[6, 5], [14, 7], [22, 5]]) C(g, "#4ac04a", x, 13 - r * 0.7, r); R(g, "#ff4a6a", 10, 6, 2, 2); R(g, "#ff4a6a", 19, 8, 2, 2); }),
-      mushroom: () => pix(14, 14, (g) => { R(g, "#fff0d8", 5, 7, 4, 7); E(g, "#e8902a", 7, 6, 7, 5); g.fillRect(0, 6, 14, 1); C(g, "#ffe8a0", 4, 4, 1.5); C(g, "#ffe8a0", 9, 3, 1.3); C(g, "#ffe8a0", 11, 6, 1); }),
-      crystal: () => pix(14, 18, (g) => { P(g, "#2a6a8a", [2, 18, 4, 6, 7, 2, 10, 6, 12, 18]); P(g, "#80e0ff", [4, 18, 5, 7, 7, 3, 8, 7, 10, 18]); R(g, "#ffffff", 6, 6, 1, 6); }),
-      crystal2: () => pix(16, 14, (g) => { P(g, "#6a2a8a", [0, 14, 3, 4, 6, 14]); P(g, "#d080ff", [1, 14, 3, 6, 5, 14]); P(g, "#6a2a8a", [5, 14, 9, 0, 13, 14]); P(g, "#d080ff", [6, 14, 9, 2, 12, 14]); }),
-      glowshroom: () => pix(12, 14, (g) => { R(g, "#c0f0ff", 5, 6, 2, 8); E(g, "#40ffd0", 6, 6, 6, 4); g.fillRect(0, 6, 12, 1); C(g, "#ffffff", 4, 4, 1); }),
-      rocks: () => pix(18, 8, (g) => { E(g, "#34345a", 5, 6, 5, 3); E(g, "#5a5a8a", 5, 5, 4, 2.5); E(g, "#34345a", 13, 6, 5, 3.5); E(g, "#5a5a8a", 13, 5, 4, 3); }),
-      cane: () => pix(12, 24, (g) => { g.lineCap = "round"; g.strokeStyle = "#ffffff"; g.lineWidth = 3; g.beginPath(); g.moveTo(4, 24); g.lineTo(4, 8); g.arc(7, 8, 3, Math.PI, 0); g.stroke(); g.strokeStyle = "#ff3a5a"; g.setLineDash([2, 2]); g.stroke(); }),
-      gumdrop: () => pix(12, 10, (g) => { E(g, "#40c060", 6, 9, 6, 8); g.fillStyle = "#80ff9a"; g.fillRect(2, 3, 2, 2); }),
-      lollydeco: () => pix(12, 24, (g) => { R(g, "#ffffff", 5, 10, 2, 14); C(g, "#ffb000", 6, 6, 5.5); C(g, "#ff6a00", 6, 6, 3); C(g, "#fff0a0", 6, 6, 1.2); }),
-      cupcake: () => pix(14, 14, (g) => { P(g, "#c06a2a", [2, 7, 12, 7, 11, 14, 3, 14]); E(g, "#ffd0e8", 7, 6, 6, 4); C(g, "#ff3a5a", 7, 2, 2); }),
-      stardeco: () => pix(12, 12, (g) => { star(g, "#ffe040", 6, 6.5, 6); star(g, "#fff8c0", 6, 6.5, 2.5); }),
-      moondeco: () => pix(12, 12, (g) => { C(g, "#fff6c0", 6, 6, 5.5); C(g, "rgba(0,0,0,1)", 8.5, 4.5, 4.5); }),
-      cloudlet: () => pix(20, 10, (g) => { C(g, "#d8d8ff", 6, 6, 4); C(g, "#d8d8ff", 12, 5, 5); C(g, "#d8d8ff", 16, 7, 3); C(g, "#ffffff", 7, 5, 3.4); C(g, "#ffffff", 12, 4, 4.2); }),
-    };
-    T.deco = w.deco.map((k) => {
-      const c = D[k]();
-      if (k === "moondeco") { const g = c.getContext("2d"); g.globalCompositeOperation = "destination-out"; C(g, "#000", 8.5, 4.5, 4.5); }
-      return c;
-    });
-    return T;
-  }
-
-  function background(w, k) {
-    const far = document.createElement("canvas"); far.width = 640; far.height = 180;
-    const near = document.createElement("canvas"); near.width = 640; near.height = 180;
-    const g1 = far.getContext("2d"), g2 = near.getContext("2d"), r = U.rng(k * 31 + 7);
-    const hills = (g, col, base, amp, f, ph) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, 180); for (let x = 0; x <= 640; x += 4) g.lineTo(x, base - Math.abs(Math.sin((x / 640) * Math.PI * f + ph)) * amp); g.lineTo(640, 180); g.fill(); };
-    if (w.bg === "hills") {
-      for (let i = 0; i < 7; i++) { const x = r() * 640, y = 20 + r() * 50, s = 10 + r() * 14; g1.fillStyle = "#ffffff"; for (let j = 0; j < 4; j++) { g1.beginPath(); g1.arc(x + j * s * 0.7, y - (j % 2) * s * 0.3, s * 0.6, 0, TAU); g1.fill(); } }
-      hills(g1, "#a8e0a0", 130, 50, 3, 0.4);
-      hills(g2, "#7ac870", 160, 40, 5, 1.1);
-      for (let i = 0; i < 18; i++) { const x = r() * 640; g2.fillStyle = "#4aa040"; g2.beginPath(); g2.arc(x, 150, 6 + r() * 6, 0, TAU); g2.fill(); }
-    } else if (w.bg === "cave") {
-      for (let i = 0; i < 40; i++) { g1.fillStyle = r() < 0.5 ? "#2a2050" : "#3a3070"; const x = r() * 640, h = 20 + r() * 60; g1.beginPath(); g1.moveTo(x - 8, 0); g1.lineTo(x, h); g1.lineTo(x + 8, 0); g1.fill(); }
-      for (let i = 0; i < 30; i++) { const x = r() * 640, y = 40 + r() * 120; g1.fillStyle = `rgba(120,220,255,${0.2 + r() * 0.3})`; g1.fillRect(x, y, 2, 2); }
-      hills(g2, "#2a2450", 170, 60, 6, 0.3);
-      for (let i = 0; i < 14; i++) { const x = r() * 640; g2.fillStyle = "#5a3a8a"; g2.beginPath(); g2.moveTo(x - 6, 180); g2.lineTo(x, 120 + r() * 30); g2.lineTo(x + 6, 180); g2.fill(); }
-    } else if (w.bg === "candy") {
-      hills(g1, "#ffd0e8", 120, 40, 4, 0);
-      for (let i = 0; i < 9; i++) { const x = r() * 640, y = 60 + r() * 50; g1.fillStyle = U.pick(["#ffa0d0", "#a0e0ff", "#fff0a0"]); g1.beginPath(); g1.arc(x, y, 12, 0, TAU); g1.fill(); g1.fillStyle = "#ffffff"; g1.fillRect(x - 1, y + 12, 2, 70); }
-      hills(g2, "#ffb0d8", 160, 30, 6, 0.8);
-      for (let i = 0; i < 10; i++) { const x = r() * 640; g2.fillStyle = "#8a4a2a"; g2.fillRect(x, 120, 14, 60); g2.fillStyle = "#ffffff"; for (let y = 124; y < 180; y += 10) g2.fillRect(x, y, 14, 3); }
-    } else {
-      for (let i = 0; i < 90; i++) { g1.fillStyle = r() < 0.2 ? "#ffe8a0" : "#ffffff"; g1.fillRect(r() * 640, r() * 140, r() < 0.15 ? 2 : 1, r() < 0.15 ? 2 : 1); }
-      g1.fillStyle = "#fff6c0"; g1.beginPath(); g1.arc(480, 40, 18, 0, TAU); g1.fill(); g1.fillStyle = "#14103a"; g1.beginPath(); g1.arc(490, 34, 16, 0, TAU); g1.fill();
-      for (let i = 0; i < 8; i++) { const x = r() * 640, y = 130 + r() * 30; g2.fillStyle = "#5a4a9a"; for (let j = 0; j < 5; j++) { g2.beginPath(); g2.arc(x + j * 12, y - (j % 2) * 5, 10, 0, TAU); g2.fill(); } }
+  /* ---------- Particles ---------- */
+  const P = (Gfx.parts = []);
+  const add = (o) => { if (P.length < 420) P.push(Object.assign({ vx: 0, vy: 0, g: 0, t: 0, l: 0.6, r: 0, vr: 0, s: 1 }, o)); };
+  const R = (a, b) => a + Math.random() * (b - a);
+  Gfx.fx = function (n, x, y, a) {
+    switch (n) {
+      case "gem": for (let i = 0; i < 7; i++) add({ k: "spark", x, y, vx: R(-170, 170), vy: R(-240, 60), g: 500, l: R(0.3, 0.6), c: "#9af6ff" }); break;
+      case "popgem": add({ k: "spr", n: "gem", an: 24, x, y: y - 30, vy: -620, g: 1500, l: 0.55 }); break;
+      case "spark": for (let i = 0; i < 5; i++) add({ k: "spark", x, y, vx: R(-160, 160), vy: R(-160, 160), l: R(0.2, 0.45), c: "#ffe88a" }); break;
+      case "star": for (let i = 0; i < 22; i++) { const q = (i / 22) * TAU; add({ k: "star", x, y, vx: Math.cos(q) * R(120, 380), vy: Math.sin(q) * R(120, 380), l: R(0.6, 1.1), s: R(0.4, 1), vr: R(-6, 6) }); } add({ k: "ring", x, y, l: 0.5, s: 170, c: "255,232,138" }); break;
+      case "power": for (let i = 0; i < 18; i++) add({ k: "star", x: x + R(-40, 40), y: y + R(-50, 50), vy: R(-220, -60), l: R(0.5, 1), s: R(0.3, 0.8), vr: R(-5, 5) }); add({ k: "ring", x, y, l: 0.45, s: 120, c: "255,190,240" }); break;
+      case "dust": for (let i = 0; i < (a || 4); i++) add({ k: "puff", x: x + R(-18, 18), y: y - R(0, 10), vx: R(-110, 110), vy: R(-90, -10), l: R(0.3, 0.6), s: R(0.35, 0.8), r: R(0, 6) }); break;
+      case "jump": for (let i = 0; i < 3; i++) add({ k: "puff", x: x + R(-14, 14), y: y - 4, vx: R(-90, 90), vy: R(-30, 10), l: 0.32, s: R(0.3, 0.55), r: R(0, 6) }); break;
+      case "land": for (let i = 0; i < (a > 950 ? 8 : 4); i++) add({ k: "puff", x, y: y - 4, vx: (i % 2 ? 1 : -1) * R(60, 220), vy: R(-50, 0), l: R(0.3, 0.5), s: R(0.3, 0.7), r: R(0, 6) }); break;
+      case "shock": for (const d of [-1, 1]) for (let i = 0; i < 6; i++) add({ k: "puff", x, y: y - 6, vx: d * R(120, 420), vy: R(-80, 0), l: R(0.3, 0.6), s: R(0.4, 0.9), r: R(0, 6) }); add({ k: "ring", x, y, l: 0.3, s: 130, c: "255,255,255" }); break;
+      case "smash": for (let i = 0; i < 9; i++) add({ k: "bit", x: x + R(-24, 24), y: y + R(-24, 24), vx: R(-260, 260), vy: R(-520, -80), g: 1900, l: R(0.6, 1), s: R(8, 20), r: R(0, 6), vr: R(-12, 12), c: a === T.CRUMB ? "#b9753a" : a === T.BRICK ? "#5d86c4" : "" }); break;
+      case "pow": add({ k: "spr", n: "q_boom", x, y, l: 0.26, grow: 1, r: R(-0.4, 0.4) }); for (let i = 0; i < 8; i++) { const q = R(0, TAU); add({ k: "star", x, y, vx: Math.cos(q) * R(160, 330), vy: Math.sin(q) * R(160, 330), l: R(0.35, 0.6), s: R(0.35, 0.7), vr: R(-8, 8) }); } break;
+      case "boom": add({ k: "spr", n: "q_boom", x, y, l: 0.3, grow: 1.5, r: R(-1, 1) }); for (let i = 0; i < 6; i++) add({ k: "puff", x, y, vx: R(-200, 200), vy: R(-200, 120), l: R(0.4, 0.8), s: R(0.5, 1.2), r: R(0, 6) }); break;
+      case "hurt": for (let i = 0; i < 10; i++) { const q = R(0, TAU); add({ k: "star", x, y, vx: Math.cos(q) * 260, vy: Math.sin(q) * 260, l: 0.5, s: 0.6, vr: 8 }); } break;
+      case "die": Gfx.fx("star", x, y); break;
+      case "splash": for (let i = 0; i < Math.min(16, 5 + (a || 0) / 70); i++) add({ k: "drop", x: x + R(-24, 24), y, vx: R(-190, 190), vy: R(-520, -140), g: 1500, l: R(0.4, 0.8), s: R(3, 8) }); add({ k: "ring", x, y, l: 0.4, s: 90, c: "220,250,255", flat: 1 }); break;
+      case "bigsplash": for (let i = 0; i < 70; i++) add({ k: "drop", x: x + R(-190, 190), y, vx: R(-420, 420), vy: R(-1300, -300), g: 1800, l: R(0.9, 1.7), s: R(6, 24), c: "#6a3414" }); break;
+      case "bubbles": for (let i = 0; i < 5; i++) add({ k: "bub", x: x + R(-20, 20), y: y + R(-20, 20), vx: R(-40, 40), vy: R(-120, -50), l: R(0.7, 1.4), s: R(3, 9) }); break;
+      case "warp": for (let i = 0; i < 26; i++) { const q = R(0, TAU), d = R(40, 130); add({ k: "star", x: x + Math.cos(q) * d, y: y - 40 + Math.sin(q) * d, vx: -Math.cos(q) * d * 2.2, vy: -Math.sin(q) * d * 2.2, l: 0.45, s: R(0.3, 0.7), vr: 9 }); } break;
+      case "glow": for (let i = 0; i < 24; i++) { const q = (i / 24) * TAU; add({ k: "spark", x, y, vx: Math.cos(q) * R(200, 700), vy: Math.sin(q) * R(200, 700), l: R(0.4, 0.8), c: "#fff0a0" }); } add({ k: "ring", x, y, l: 0.7, s: 420, c: "255,240,160" }); break;
+      case "flipg": add({ k: "ring", x, y, l: 0.4, s: 150, c: "255,120,230" }); for (let i = 0; i < 12; i++) add({ k: "spark", x: x + R(-30, 30), y, vy: R(-300, 300), l: 0.4, c: "#ff9af0" }); break;
+      case "puff": add({ k: "puff", x, y, l: 0.3, s: 0.6 }); break;
+      case "piece": add({ k: "piece", x, y, vy: -260, l: 2.6, g: 0 }); Gfx.fx("star", x, y); break;
+      case "cartoff": add({ k: "spr", n: "minecart", x, y, vx: 260, vy: -300, g: 1700, l: 1.4, vr: 5 }); break;
+      case "text": add({ k: "text", x, y, vy: -70, l: a && a.length > 6 ? 1.5 : 0.9, tx: a }); break;
     }
-    return { far, near };
-  }
-
-  Gfx.init = function () {
-    // heroine frames for both forms
-    Gfx.hero = [false, true].map((pw) => ({
-      idle: hero({ power: pw, mouth: "smile" }),
-      blink: hero({ power: pw, blink: true, mouth: "smile" }),
-      walk: [0, 1, 2, 3].map((i) => { const a = [[-1, 1], [0, 0], [1, -1], [0, 0]][i]; return hero({ power: pw, legs: a, legY: [i === 1 ? -1 : 0, i === 3 ? -1 : 0], arms: "swing", swing: a[0], bob: i % 2 ? -1 : 0 }); }),
-      jump: hero({ power: pw, arms: "up", mouth: "o", legs: [-1, 1], legY: [-2, 0] }),
-      fall: hero({ power: pw, arms: "up", mouth: "o", legs: [1, -1] }),
-      shoot: hero({ power: pw, arms: "shoot", mouth: "smile" }),
-      win: [hero({ power: pw, arms: "up", mouth: "smile", eyes: "closed" }), hero({ power: pw, arms: "up", mouth: "smile", bob: -2 })],
-      sleep: [hero({ power: pw, eyes: "closed", mouth: "yawn" }), hero({ power: pw, eyes: "closed", bob: 1 })],
-      dead: hero({ power: pw, arms: "up", eyes: "x", mouth: "o" }),
-    }));
-    Gfx.enemies = Gfx.WORLD_PAL.map((pal) => {
-      const out = {};
-      for (const k of ["walker", "flyer", "jumper", "spiky", "spitter"]) out[k] = [0, 1].map((f) => pix(16, 16, (g) => EN[k](g, f, pal[k])));
-      out.squashed = pix(16, 16, (g) => EN.squashed(g, 0, pal.walker));
-      return out;
-    });
-    for (const k in ITEMS) Gfx.spr[k] = k === "gem" ? [0, 1, 2, 3].map((f) => ITEMS[k](f)) : k === "shot" ? [0, 1].map((f) => ITEMS[k](f)) : ITEMS[k]();
-    Gfx.tiles = Gfx.WORLDS.map((w) => tiles(w));
-    Gfx.bgs = Gfx.WORLDS.map((w, i) => background(w, i));
+  };
+  Gfx.updateParts = function (dt) { for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.t += dt; if (p.t >= p.l) { P[i] = P[P.length - 1]; P.pop(); continue; } p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; if (p.k === "puff" || p.k === "bub") { p.vx *= 0.95; p.vy *= 0.97; } } };
+  Gfx.drawParts = function (g, bitCol) {
+    for (const p of P) {
+      const f = p.t / p.l, a = 1 - f;
+      switch (p.k) {
+        case "spark": g.globalAlpha = a; g.strokeStyle = p.c; g.lineWidth = 3; g.lineCap = "round"; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035); g.stroke(); g.globalAlpha = 1; break;
+        case "star": Gfx.spr(g, "q_star", p.x, p.y, { s: p.s * (f < 0.2 ? f * 5 : 1), rot: p.r, a: Math.min(1, a * 2) }); break;
+        case "puff": Gfx.spr(g, "q_puff", p.x, p.y, { s: p.s * (0.6 + f * 0.8), rot: p.r, a: a * 0.85 }); break;
+        case "spr": Gfx.spr(g, p.an ? Gfx.fr(p.n, p.t, p.an) : p.n, p.x, p.y, { s: p.grow ? (0.4 + Math.min(1, f * 3) * 0.7) * p.grow : 1, rot: p.r, a: Math.min(1, a * 3) }); break;
+        case "ring": g.globalAlpha = a; g.strokeStyle = `rgba(${p.c},1)`; g.lineWidth = 2 + a * 9; g.beginPath(); g.ellipse(p.x, p.y, p.s * Math.sqrt(f), p.s * Math.sqrt(f) * (p.flat ? 0.3 : 1), 0, 0, TAU); g.stroke(); g.globalAlpha = 1; break;
+        case "bit": g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.globalAlpha = Math.min(1, a * 3); g.fillStyle = p.c || bitCol; g.strokeStyle = "#2a1330"; g.lineWidth = 3; g.beginPath(); g.roundRect(-p.s / 2, -p.s / 2, p.s, p.s, 3); g.fill(); g.stroke(); g.restore(); break;
+        case "drop": g.globalAlpha = Math.min(1, a * 2); g.fillStyle = p.c || "#bff4ff"; g.beginPath(); g.arc(p.x, p.y, p.s, 0, TAU); g.fill(); g.globalAlpha = 1; break;
+        case "bub": g.globalAlpha = Math.min(1, a * 2) * 0.8; g.strokeStyle = "#e0ffff"; g.lineWidth = 2; g.beginPath(); g.arc(p.x, p.y, p.s, 0, TAU); g.stroke(); g.globalAlpha = 1; break;
+        case "piece": { const y = p.y + 60 * f; Gfx.glow(g, p.x, y, 170, "rgba(255,226,120,1)", Math.min(1, a * 3)); Gfx.spr(g, "gear", p.x, y, { s: 0.62, rot: p.t * 2, a: Math.min(1, a * 4) }); break; }
+        case "text": { const s = p.t < 0.12 ? 0.6 + p.t * 5 : 1.15 - Math.min(0.15, (p.t - 0.12) * 1.5); Gfx.text(g, p.tx, p.x, p.y, 30 * s, "#fff6b0", "center", Math.min(1, a * 3)); break; }
+      }
+    }
   };
 
-  Gfx.drawBackground = function (g, wi, camX, camY, t) {
-    const w = Gfx.WORLDS[wi], B = Gfx.bgs[wi];
-    const gr = g.createLinearGradient(0, 0, 0, LH);
-    gr.addColorStop(0, w.sky[0]); gr.addColorStop(1, w.sky[1]);
-    g.fillStyle = gr; g.fillRect(0, 0, LW, LH);
-    const fx = Math.floor(((-camX * 0.2) % 640 + 640) % 640), nx = Math.floor(((-camX * 0.5) % 640 + 640) % 640);
-    const fy = Math.floor(-camY * 0.1), ny = Math.floor(-camY * 0.25);
-    g.drawImage(B.far, fx - 640, fy); g.drawImage(B.far, fx, fy);
-    g.drawImage(B.near, nx - 640, ny + 10); g.drawImage(B.near, nx, ny + 10);
+  /* ---------- Lettering ---------- */
+  const FONT = '"Lilita One", "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
+  Gfx.text = function (g, s, x, y, size, col = "#ffffff", align = "center", a = 1, out = "#3a1450") {
+    g.save(); g.globalAlpha *= a; g.font = `${size}px ${FONT}`; g.textAlign = align; g.textBaseline = "middle"; g.lineJoin = "round"; g.strokeStyle = out; g.lineWidth = Math.max(4, size * 0.2); g.strokeText(s, x, y + size * 0.05); g.lineWidth *= 0.75; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); g.restore();
   };
+
+  /* ---------- Colour moods of the fifteen levels ----------
+     haze: colour of the distance, hills: near to far, liquid: top and bottom, tint: light over the scene */
+  const MOOD = [
+    { haze: "#ffe9b8", hills: ["#6fb544", "#8fc968", "#b9dc9a"], tint: null, air: "leaves" },
+    { haze: "#c77aa8", hills: ["#4a5f8a", "#6b6da6", "#946fae"], tint: ["#5a3a90", 0.2], air: "fireflies", dusk: 1 },
+    { haze: "#c98a70", hills: ["#566b3c", "#7a7a50", "#a07a62"], tint: ["#ff9a50", 0.08], air: "wind" },
+    { haze: "#2c2a66", hills: ["#1c1a48", "#26235c", "#322f74"], tint: ["#101040", 0.2], air: "spores" },
+    { haze: "#8a6ad0", hills: ["#3b2a78", "#5a3f9c", "#7a5abc"], tint: null, air: "glitter" },
+    { haze: "#1c86a0", hills: ["#0f4a68", "#146480", "#1a7a94"], tint: ["#0a5a90", 0.16], air: "bubbles" },
+    { haze: "#ffe0ea", hills: ["#f39ac0", "#f7b6d2", "#fbd2e2"], tint: null, air: "sugar" },
+    { haze: "#ffc070", hills: ["#8a4a24", "#b06a34", "#d08a4c"], tint: ["#ff7a20", 0.1], air: "embers" },
+    { haze: "#ffd6ec", hills: ["#f08ac0", "#f4aad0", "#f8c8e2"], tint: null, air: "sugar" },
+    { haze: "#33407c", hills: ["#4a3868", "#4a4a80", "#46548e"], tint: ["#2a2a78", 0.14], air: "dust" },
+    { haze: "#f0cdb8", hills: ["#5f8f8c", "#86aaa2", "#b0c2b4"], tint: null, air: "dust" },
+    { haze: "#b08a48", hills: ["#5a3420", "#7a5028", "#9a6c34"], tint: ["#ffb040", 0.08], air: "dust" },
+    { haze: "#8a7ad8", hills: ["#6f5fc0", "#8f80d8", "#b0a4ec"], tint: null, air: "stars" },
+    { haze: "#8f80c0", hills: ["#7a6cc0", "#9a8cd4", "#beb0e8"], tint: null, air: "stars" },
+    { haze: "#4a6a52", hills: ["#2a2a44", "#3a3f58", "#4c5a62"], tint: ["#301860", 0.16], air: "embers2" },
+  ];
+  const LIQ = [["#8a5cd0", "#4a2a90"], ["#6ad0ff", "#2060a0"], ["#8a4a20", "#4a2208"], ["#7ae0c0", "#208a80"], ["#a050e0", "#401080"]];
+  const BIG = [["windmill", "oak", "pillows", "hay", "shroom"], ["crystal", "glowshroom", "mine", "pillar", "arch"], ["cake", "cotton", "ginger", "icecream", "lollies"], ["tower2", "teddy", "top", "dollhouse", "rocket"], ["nightower", "clocktree", "moonpole", "mirror", "gate"]];
+  const SMALL = [["rose", "sunfl", "toads", "grass", "fence", "berry", "daisy", "bell", "grass", "daisy"], ["gshroom", "pinkc", "crate", "stalag", "fern", "gold", "lantern", "moss", "gshroom", "moss"], ["gumdrop", "canes", "cupcake", "chocrock", "macaron", "jello", "liquo", "wafer"], ["cubes", "cactus", "pencils", "marbles", "yoyo", "duck", "car", "rings"], ["bloom", "swirl", "streetlamp", "starcry", "melt", "thorn", "oldpil", "bloom"]];
+  Gfx.MOOD = MOOD; Gfx.LIQ = LIQ;
+  const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const mix = (a, b, f) => { const p = hex(a), q = hex(b); return `rgb(${p.map((v, i) => Math.round(v + (q[i] - v) * f)).join()})`; };
+
+  /* ---------- Scenery: painted sky and five layers of hills, landmarks and plants ---------- */
+  Gfx.Scene = function (lv) {
+    const n = lv.n, wi = lv.def.world, mood = MOOD[n], rng = U.rng(900 + n * 31), layers = [], tall = lv.def.tower, air = lv.def.grav || lv.def.fly || tall;
+    const LW = 2816, img = (name) => As.FR[name], tex = As.img["tex" + (wi + 1)], cap = As.img["cap" + (wi + 1)], [cw, ch, cy0] = As.CAP[wi];
+    // a piece of ground floating in the air, with crumbs below
+    const island = (g, X, y, w, k) => { const p = new Path2D(), a = w * 0.66, d = Math.min(150, w * 0.5) * (0.8 + k * 0.3); p.moveTo(X - a, y); p.lineTo(X + a, y); p.bezierCurveTo(X + a * 1.02, y + d * 0.42, X + a * 0.62, y + d * 0.4, X + a * 0.42, y + d * 0.72); p.bezierCurveTo(X + a * 0.26, y + d, X + a * 0.02, y + d * 0.86, X - a * 0.12, y + d * 1.02); p.bezierCurveTo(X - a * 0.34, y + d * 0.9, X - a * 0.4, y + d * 0.52, X - a * 0.64, y + d * 0.5); p.bezierCurveTo(X - a * 0.94, y + d * 0.44, X - a * 1.02, y + d * 0.3, X - a, y); g.save(); g.lineJoin = "round"; g.strokeStyle = "#1c1038"; g.lineWidth = 7 * k + 2; g.stroke(p); g.clip(p); const q = g.createPattern(tex, "repeat"); if (q.setTransform) q.setTransform(new DOMMatrix().scale(0.5 * k + 0.15)); g.fillStyle = q; g.fill(p); const l = g.createLinearGradient(0, y, 0, y + d); l.addColorStop(0, "rgba(20,0,40,0)"); l.addColorStop(1, "rgba(20,0,40,0.6)"); g.fillStyle = l; g.fill(p); g.restore(); const s = (0.5 * k + 0.3) / D, hh = ch * s, sw = Math.min(cw, (a * 2 + 12) / s); g.save(); g.beginPath(); g.roundRect(X - a - 6, y - 60, a * 2 + 12, 60 + hh, 12); g.clip(); for (let x = X - a - 6; x < X + a + 6; x += sw * s) g.drawImage(cap, 0, 0, sw, ch, x, y - cy0 * s, sw * s + 0.5, hh); g.restore(); };
+    // one layer: hills with things standing on them, dipped into the haze of the distance
+    const layer = (f, base, amp, scale, haze, col, list, gap, small) => {
+      const c = canvas(LW, H), g = c.getContext("2d"), ph = [rng() * TAU, rng() * TAU, rng() * TAU], y = (x) => base + (Math.sin((x / LW) * TAU * 2 + ph[0]) * 0.55 + Math.sin((x / LW) * TAU * 5 + ph[1]) * 0.3 + Math.sin((x / LW) * TAU * 9 + ph[2]) * 0.15) * amp;
+      let x = rng() * gap, last = ""; const things = [];
+      while (x < LW - 60) { let nme; do nme = list[Math.floor(rng() * list.length)]; while (nme === last && list.length > 1); last = nme; things.push([nme, x, scale * (0.8 + rng() * 0.4), rng() < 0.5 && nme !== "windmill" ? -1 : 1]); x += gap * (0.6 + rng() * 0.8); }
+      const stand = () => { for (const [nme, px, s, fl2] of things) for (const o of [0, LW, -LW]) { const X = px + o, f2 = img("d_" + nme); if (!f2 || X < -400 || X > LW + 400) continue; Gfx.spr(g, "d_" + nme, X, y(px) + 14 * scale + (air ? 0 : 0), { s, sx: fl2 }); } };
+      if (air) { // no ground in the sky: every landmark stands on its own floating island
+        for (const th of things) { const yy = 200 + rng() * (H - 330), w = Gfx.size("d_" + th[0])[0] * th[2]; for (const o of [0, LW, -LW]) { const X = th[1] + o; island(g, X, yy, w, scale); Gfx.spr(g, "d_" + th[0], X, yy + 4, { s: th[2], sx: th[3] }); } }
+      } else {
+        if (!small) stand();
+        const gr = g.createLinearGradient(0, base - amp, 0, H); gr.addColorStop(0, col); gr.addColorStop(1, mix(small ? "#20183a" : mood.haze, mood.hills[0], small ? 0.55 : 0.35)); g.fillStyle = gr; g.beginPath(); g.moveTo(0, H); for (let q = 0; q <= LW; q += 16) g.lineTo(q, y(q)); g.lineTo(LW, H); g.fill();
+        g.strokeStyle = "rgba(255,255,255,0.28)"; g.lineWidth = 5 * scale + 2; g.beginPath(); for (let q = 0; q <= LW; q += 16) g.lineTo(q, y(q) + 3); g.stroke();
+        if (small) stand();
+      }
+      if (haze) { g.globalCompositeOperation = "source-atop"; g.globalAlpha = haze; const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, mood.haze); q.addColorStop(1, mood.haze); g.fillStyle = q; g.fillRect(0, 0, LW, H); g.globalAlpha = 1; }
+      layers.push({ c, f, w: LW });
+    };
+    const B = BIG[wi], Q = SMALL[wi];
+    if (lv.def.sea) { layer(0.16, 560, 60, 0.42, 0.72, mood.hills[2], ["crystal", "arch", "pillar"], 520); layer(0.4, 620, 50, 0.66, 0.5, mood.hills[1], ["glowshroom", "crystal", "arch"], 640); }
+    else if (air) { layer(0.1, 0, 0, 0.28, 0.8, mood.hills[2], B, 560); layer(0.24, 0, 0, 0.42, 0.66, mood.hills[1], B, 900); }
+    else { layer(0.12, 500, 50, 0.36, 0.66, mood.hills[2], B, 420); layer(0.26, 560, 60, 0.56, 0.42, mood.hills[1], B, 620); layer(0.46, 640, 50, 0.8, 0.32, mood.hills[0], B, 980); layer(0.66, 690, 26, 1.0, 0.08, mix(mood.hills[0], "#201030", 0.25), Q, 190, true); }
+    // dark blurred things right in front of the eye
+    const fc = canvas(LW, 420), fg = fc.getContext("2d"); let fx = 200;
+    if (!air) { while (fx < LW - 200) { const nm = Q[Math.floor(rng() * Q.length)]; fg.save(); if ("filter" in fg) fg.filter = "blur(5px)"; Gfx.spr(fg, "d_" + nm, fx, 425, { s: 2.1 + rng() * 0.8, sx: rng() < 0.5 ? -1 : 1 }); fg.restore(); fx += 620 + rng() * 700; } fg.globalCompositeOperation = "source-atop"; fg.fillStyle = "rgba(24,10,44,0.72)"; fg.fillRect(0, 0, LW, 420); }
+    const motes = []; for (let i = 0; i < 46; i++) motes.push([rng() * 1400, rng() * 800, 0.3 + rng() * 0.9, rng() * TAU, rng()]);
+    const sky = As.img["sky" + lv.def.sky], wpx = lv.rooms[0].x1 * TS;
+    return {
+      mood, wi,
+      back(g, cx, cy, t, prog) {
+        if (sky) { if (tall) { const h = sky.height * (W / sky.width), f = U.clamp(cy / (lv.h * TS - H), 0, 1); g.drawImage(sky, 0, -(h - H) * f, W, h); } else { const sc = (H * 1.14) / sky.height, w = sky.width * sc, f = U.clamp(cx / Math.max(1, wpx - W), 0, 1), v = U.clamp(cy / Math.max(1, lv.h * TS - H), 0, 1); g.drawImage(sky, -(w - W) * f, -(H * 0.14) * v, w, H * 1.14); } }
+        else { g.fillStyle = mood.haze; g.fillRect(0, 0, W, H); }
+        const vy = (lv.h * TS - H - cy);
+        for (const l of layers) { let x = -((cx * l.f + (air ? t * 14 * l.f : 0)) % l.w); if (x > 0) x -= l.w; const y = air ? ((tall ? -cy * 0 : 0) + Math.sin(t * 0.4 + l.f * 9) * 8) : Math.max(-30, vy * l.f * 0.55); g.drawImage(l.c, x, y); if (x + l.w < W) g.drawImage(l.c, x + l.w, y); }
+        if (mood.dusk && prog > 0.2) { const a = Math.min(1, (prog - 0.2) * 1.5); g.fillStyle = `rgba(16,14,60,${a * 0.5})`; g.fillRect(0, 0, W, H); for (let i = 0; i < 70; i++) { const h1 = U.hash(i, 3), h2 = U.hash(i, 5); g.globalAlpha = a * (0.4 + 0.6 * Math.abs(Math.sin(t * 1.4 + i))); g.fillStyle = "#fff8d0"; g.fillRect(h1 * W, h2 * 330, 2.5, 2.5); } g.globalAlpha = 1; }
+      },
+      // what floats in the air
+      air(g, cx, cy, t) {
+        const k = mood.air;
+        for (const [mx, my, d, ph, q] of motes) {
+          let x = mx - cx * d * 0.9, y = my - cy * d * 0.7; 
+          if (k === "leaves" || k === "wind") { const v = k === "wind" ? 330 : 70; x += t * v * d; y += t * 30 * d + Math.sin(t * 2 + ph) * 26; } else if (k === "embers" || k === "embers2") { y -= t * 60 * d; x += Math.sin(t + ph) * 30; } else if (k === "bubbles") { y -= t * 50 * d; x += Math.sin(t * 2 + ph) * 10; } else if (k === "sugar") { y += t * 38 * d; x += Math.sin(t + ph) * 30; } else { x += Math.sin(t * 0.5 + ph) * 40; y += Math.cos(t * 0.4 + ph) * 30; }
+          x = ((x % 1400) + 1400) % 1400 - 60; y = ((y % 800) + 800) % 800 - 40;
+          switch (k) {
+            case "leaves": case "wind": g.save(); g.translate(x, y); g.rotate(t * 2 * d + ph); g.globalAlpha = 0.75; g.fillStyle = q < 0.5 ? "#ffd0e0" : q < 0.8 ? "#d6f0a0" : "#ffe08a"; g.beginPath(); g.ellipse(0, 0, 7 * d + 2, 3 * d + 1.5, 0, 0, TAU); g.fill(); g.restore(); break;
+            case "fireflies": case "spores": Gfx.glow(g, x, y, 14 * d + 5, k === "spores" ? "rgba(120,240,255,1)" : "rgba(255,240,130,1)", 0.35 + 0.5 * Math.sin(t * 2 + ph * 3)); break;
+            case "glitter": case "stars": { const a = Math.abs(Math.sin(t * 1.6 + ph * 4)); g.globalAlpha = a; g.fillStyle = q < 0.5 ? "#ffffff" : "#ffd6ff"; const s = 2 + d * 4 * a; g.beginPath(); g.moveTo(x - s, y); g.quadraticCurveTo(x, y, x, y - s); g.quadraticCurveTo(x, y, x + s, y); g.quadraticCurveTo(x, y, x, y + s); g.quadraticCurveTo(x, y, x - s, y); g.fill(); g.globalAlpha = 1; break; }
+            case "bubbles": g.globalAlpha = 0.5; g.strokeStyle = "#d8ffff"; g.lineWidth = 1.6; g.beginPath(); g.arc(x, y, 3 + d * 6, 0, TAU); g.stroke(); g.globalAlpha = 1; break;
+            case "sugar": g.globalAlpha = 0.85; g.fillStyle = "#ffffff"; g.beginPath(); g.arc(x, y, 1.5 + d * 2.5, 0, TAU); g.fill(); g.globalAlpha = 1; break;
+            case "embers": case "embers2": g.globalAlpha = 0.5 + 0.5 * Math.sin(t * 5 + ph); g.fillStyle = k === "embers" ? "#ffd070" : "#c890ff"; g.beginPath(); g.arc(x, y, 1.5 + d * 2.4, 0, TAU); g.fill(); g.globalAlpha = 1; break;
+            default: g.globalAlpha = 0.28; g.fillStyle = "#fff4d0"; g.beginPath(); g.arc(x, y, 1.5 + d * 2, 0, TAU); g.fill(); g.globalAlpha = 1;
+          }
+        }
+      },
+      front(g, cx, cy) { if (air) return; const y = H - 250 + (lv.h * TS - H - cy) * 1.3; if (y > H) return; let x = -((cx * 1.38) % LW); g.drawImage(fc, x, y); if (x + LW < W) g.drawImage(fc, x + LW, y); },
+    };
+  };
+
+  /* ---------- The ground: painted into chunks that are kept ---------- */
+  const LINE = ["#2f1a16", "#15123a", "#5a1c24", "#2c1a34", "#17103a"];
+  Gfx.Ground = function (lv) {
+    const wi = lv.def.world, tex = As.img["tex" + (wi + 1)], cap = As.img["cap" + (wi + 1)], [cw, ch, cy0] = As.CAP[wi], N = 4, SC = 1.5, BL = 3, chunks = new Map(), w = lv.w, h = lv.h;
+    const map = () => C.s.map, id = (c, r) => (c < 0 || c >= w ? T.ROCK : r < 0 ? (map()[Math.max(0, c)] === T.ROCK ? T.ROCK : 0) : r >= h ? id(c, h - 1) : map()[r * w + c]);
+    const full = (t) => t === T.ROCK || t === T.STONE || t === T.CONVR || t === T.CONVL || t === T.ICE, body = (t) => full(t) || SL[t];
+    // how deep inside the ground a tile lies: gives soft dark cores
+    const depth = new Uint8Array(w * h).fill(9); { const q = []; for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) if (!full(lv.map[r * w + c])) { depth[r * w + c] = 0; q.push(r * w + c); } for (let i = 0; i < q.length; i++) { const k = q[i], d = depth[k] + 1, c = k % w; if (d > 6) continue; for (const j of [c > 0 ? k - 1 : -1, c < w - 1 ? k + 1 : -1, k - w, k + w]) if (j >= 0 && j < w * h && depth[j] > d) { depth[j] = d; q.push(j); } } }
+    const capStrip = (g, x, x1, y, sh = 0, sl = 0) => { // the edge along a level or sloping line
+      g.save(); g.transform(1, sl, 0, 1, 0, y - sl * x); let q = x; while (q < x1) { const u = (((q * D) % cw) + cw) % cw, m = Math.min(x1 - q, (cw - u) / D); g.drawImage(cap, u, 0, Math.max(1, m * D), ch, q, -cy0 / D + sh, m + 0.4, ch / D); q += m; } g.restore();
+    };
+    Gfx.capStrip = capStrip;
+    function paint(cx, cy) {
+      const cv = canvas((N * TS + BL * 2) * SC, (N * TS + BL * 2) * SC), g = cv.getContext("2d"), X0 = cx * N, Y0 = cy * N; g.setTransform(SC, 0, 0, SC, (BL - X0 * TS) * SC, (BL - Y0 * TS) * SC); let any = false;
+      const path = new Path2D();
+      for (let r = Y0 - 1; r <= Y0 + N; r++) for (let c = X0 - 1; c <= X0 + N; c++) {
+        const t = id(c, r), x = c * TS, y = r * TS; if (!body(t)) continue; any = true;
+        if (full(t)) { const U1 = body(id(c, r - 1)), D1 = body(id(c, r + 1)), L1 = body(id(c - 1, r)), R1 = body(id(c + 1, r)), q = 16; path.roundRect(x - (L1 ? 0.6 : 0), y - (U1 ? 0.6 : 0), TS + (R1 ? 1.2 : L1 ? 0.6 : 0), TS + (D1 ? 1.2 : 0.6), [!U1 && !L1 ? q : 0, !U1 && !R1 ? q : 0, !D1 && !R1 ? q : 0, !D1 && !L1 ? q : 0]); }
+        else { const [a, b] = SL[t]; path.moveTo(x - 0.6, y + TS + 0.6); path.lineTo(x - 0.6, y + TS - a * TS); path.lineTo(x + TS + 0.6, y + TS - b * TS); path.lineTo(x + TS + 0.6, y + TS + 0.6); path.closePath(); }
+      }
+      if (any) {
+        g.save(); g.lineJoin = "round"; g.strokeStyle = LINE[wi]; g.lineWidth = 9; g.stroke(path); g.clip(path);
+        const p = g.createPattern(tex, "repeat"); if (p.setTransform) p.setTransform(new DOMMatrix().scale(0.625)); g.fillStyle = p; g.fillRect(X0 * TS - TS, Y0 * TS - TS, (N + 2) * TS, (N + 2) * TS);
+        const m = canvas(N + 4, N + 4), q = m.getContext("2d"), im = q.createImageData(N + 4, N + 4); for (let r = 0; r < N + 4; r++) for (let c = 0; c < N + 4; c++) { const C1 = X0 + c - 2, R1 = Y0 + r - 2, d = C1 < 0 || C1 >= w ? 4 : R1 < 0 || R1 >= h ? 5 : depth[R1 * w + C1]; im.data[(r * (N + 4) + c) * 4 + 3] = Math.min(190, Math.max(0, d - 1) * 42); im.data[(r * (N + 4) + c) * 4 + 2] = 24; im.data[(r * (N + 4) + c) * 4] = 14; }
+        q.putImageData(im, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(m, (X0 - 2) * TS, (Y0 - 2) * TS, (N + 4) * TS, (N + 4) * TS);
+        // light from the left, shade on the right and below
+        for (let r = Y0 - 1; r <= Y0 + N; r++) for (let c = X0 - 1; c <= X0 + N; c++) { if (!full(id(c, r))) continue; const x = c * TS, y = r * TS; if (!body(id(c - 1, r))) { const l = g.createLinearGradient(x, 0, x + 16, 0); l.addColorStop(0, "rgba(255,255,255,0.3)"); l.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = l; g.fillRect(x, y, 16, TS); } if (!body(id(c + 1, r))) { const l = g.createLinearGradient(x + TS - 26, 0, x + TS, 0); l.addColorStop(0, "rgba(20,0,40,0)"); l.addColorStop(1, "rgba(20,0,40,0.5)"); g.fillStyle = l; g.fillRect(x + TS - 26, y, 26, TS); } if (!body(id(c, r + 1))) { const l = g.createLinearGradient(0, y + TS - 26, 0, y + TS); l.addColorStop(0, "rgba(20,0,40,0)"); l.addColorStop(1, "rgba(20,0,40,0.5)"); g.fillStyle = l; g.fillRect(x, y + TS - 26, TS, 26); } }
+        g.restore();
+        for (let r = Y0 - 1; r <= Y0 + N; r++) {
+          for (let c = X0 - 1; c <= X0 + N; c++) {
+            const t = id(c, r), up = id(c, r - 1);
+            if (SL[t]) { const [a, b] = SL[t], x = c * TS; capStrip(g, x - 0.5, x + TS + 0.5, (r + 1) * TS - a * TS, 0, (a - b)); }
+            else if (full(t) && !body(up)) { const L1 = body(id(c - 1, r)) , R1 = body(id(c + 1, r)); capStrip(g, c * TS - (L1 ? 0.3 : 7), (c + 1) * TS + (R1 ? 0.3 : 7), r * TS); }
+          }
+        }
+      }
+      return any ? cv : null;
+    }
+    // one-way ledges are thin pieces of turf
+    const ledge = (g, x, y, n) => { g.save(); g.beginPath(); g.roundRect(x - 5, y - 30, n * TS + 10, 30 + 34, [12, 12, 22, 22]); g.save(); g.beginPath(); g.roundRect(x - 5, y + 2, n * TS + 10, 34, [6, 6, 18, 18]); g.strokeStyle = LINE[wi]; g.lineWidth = 7; g.stroke(); g.fillStyle = LINE[wi]; g.fill(); g.restore(); g.clip(); capStrip(g, x - 6, x + n * TS + 6, y); g.restore(); };
+    return {
+      ledge, dirty(c, r) { for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) chunks.delete(Math.floor((c + a) / N) + "," + Math.floor((r + b) / N)); },
+      draw(g, cx, cy) {
+        const Q = N * TS, x0 = Math.floor(cx / Q), x1 = Math.floor((cx + W) / Q), y0 = Math.floor(cy / Q), y1 = Math.floor((cy + H) / Q), get = (x, y) => { const k = x + "," + y; let c = chunks.get(k); if (c === undefined) { c = paint(x, y); chunks.set(k, c); if (chunks.size > 110) chunks.delete(chunks.keys().next().value); } else { chunks.delete(k); chunks.set(k, c); } return c; };
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const c = get(x, y); if (c) g.drawImage(c, x * Q - BL, y * Q - BL, Q + BL * 2, Q + BL * 2); }
+        // paints one piece per picture in advance, so that nothing stutters later
+        for (const [a, b, c, d] of [[x1 + 1, x1 + 2, y0, y1], [x0 - 1, x0 - 1, y0, y1], [x0, x1, y1 + 1, y1 + 1], [x0, x1, y0 - 1, y0 - 1]]) for (let x = a; x <= b; x++) for (let y = c; y <= d; y++) if (!chunks.has(x + "," + y)) { get(x, y); return; }
+      },
+    };
+  };
+  Gfx.SMALL = SMALL;
 })(window.XA);
