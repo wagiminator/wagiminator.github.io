@@ -148,9 +148,9 @@ def run(cfg,name,out):
             for i in range(n):
                 j=(i+1)%n;a,b=path[i],path[j];ia,ib=ins[i],ins[j];l=np.hypot(*(b-a));f=lambda p,z:[p[0],p[1],z]
                 G.quad(f(a,zo),f(b,zo),f(b,zi),f(a,zi),'pad',(acc,acc+l));G.quad(f(ia,zi),f(ib,zi),f(ib,zo),f(ia,zo),dark)
-                G.quad(f(ia,zo),f(ib,zo),f(b,zo),f(a,zo),'link',(acc,acc+l));acc+=l
-            for x,y,r in Wn:wheel(G,x,y,r,zi+(zo-zi)*.15,zo+.05,gr.get('seg',16),rub,'side')
-            for x,y,r in En:wheel(G,x,y,r,zi+(zo-zi)*.2,zo+.08,12,dark,'side')
+                G.quad(f(a,zi),f(b,zi),f(ib,zi),f(ia,zi),dark);G.quad(f(ia,zo),f(ib,zo),f(b,zo),f(a,zo),'link',(acc,acc+l));acc+=l
+            for x,y,r in Wn:wheel(G,x,y,r,zi+(zo-zi)*.15,zo+.05,gr.get('seg',16),rub,'side',back=(34,34,31))
+            for x,y,r in En:wheel(G,x,y,r,zi+(zo-zi)*.2,zo+.08,12,dark,'side',back=(34,34,31))
             # dark wall of the tub and the roof over the track
             xa,xb=min(q[0] for q in Wn+En),max(q[0] for q in Wn+En);xs=np.unique(np.concatenate([ln[:,0],[xa,xb]]));xs=xs[(xs>=xa-1e-6)&(xs<=xb+1e-6)];zw=-(zc-.03);by=gr.get('belly',.45)
             for a,b in zip(xs[:-1],xs[1:]):
@@ -168,6 +168,9 @@ def run(cfg,name,out):
                 def cw(b,rad=rad):
                     A,B=split(*b,rad);B=clipz(*B,abs(zi)-.02);return weld(*join(A,B)) if len(B[1]) else weld(*A)
                 exact.append(cw)
+                def low(b,x=x,r=r,R=R): # nothing of the old tyre may stay under the new one
+                    A,B=split(*b,lambda p:np.maximum(p[:,1]-r*.55,np.abs(p[:,0]-x)-R*1.12));B=clipz(*B,abs(zi)-.02);return weld(*join(A,B)) if len(B[1]) else weld(*A)
+                if not gr.get('free'):exact.append(low)
                 wheel(G,x,y,r,zi,zo,gr.get('seg',18),rub,'side',back=dark)
                 if not gr.get('free'):
                     a=np.linspace(gr.get('arc',.12),np.pi-gr.get('arc',.12),11);zw=zi+.01
