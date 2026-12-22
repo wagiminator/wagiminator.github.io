@@ -31,7 +31,7 @@ Huge labyrinths in all directions, pixel-art graphics in the look of the late Am
   - **Gyroscope**: turn into an invulnerable wheel, roll through narrow tunnels and drop mines.
 - 100 diamonds or every 100,000 points give an extra life. A stage that has been reached once can be chosen in the title menu.
 - Pixel-art graphics: title picture, animated sprites, eleven backdrops with a parallax layer in front of them, textured rock with scenery, ending pictures. One Amiga pixel is two pixels of the 1280 x 720 screen. CRT scanlines can be switched on and off in the options.
-- Sampled soundtrack with a track for the title, each world, the flight, the bosses, the last boss and the ending. The synthesized tracker soundtrack is still there (Options → Soundtrack).
+- Sampled soundtrack with a track of its own for each of the twelve stages, the title, the bosses, the last boss and the ending, all of them in seamless loops. The synthesized tracker soundtrack is still there, also with a tune for every stage (Options → Soundtrack).
 - Sampled sound effects and a recorded announcer for weapons, extras, checkpoints, gates, stages and bosses.
 - Keyboard, mouse (360° aiming) and gamepad controls (twin-stick aiming with the right stick), fullscreen mode (F).
 - Top 10 highscore list stored in the browser; entering a name is optional.
@@ -68,7 +68,8 @@ In the flight stage the direction keys steer the jetpack freely. Under water the
 - `js/maps.js` – the maps of the twelve stages
 - `js/levels.js` – worlds, stages and the map loader
 - `js/sfx.js` – sampled sound effects and voices (MP3 as base64, so that they also work from `file://`)
-- `js/audio.js` – sampled soundtrack (`assets/music`), effects and voices; the synthesized soundtrack and effects as option and fallback
+- `js/music.js` – loop points of the tracks
+- `js/audio.js` – sampled soundtrack (`assets/music`: MP3 as base64 scripts, loaded when needed), effects and voices; the synthesized soundtrack and effects as option and fallback
 - `js/gfx.js` – drawing helpers, sprites, particles and explosions
 - `js/sprites.js` – the player's suit, items and projectiles
 - `js/themes.js` – the six worlds: backdrops, tiles, liquids, force fields and ambient particles

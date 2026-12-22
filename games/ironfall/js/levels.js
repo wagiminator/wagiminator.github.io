@@ -15,17 +15,17 @@
   ];
   const STAGES = [
     { world: 0, far: 0, name: "Landing Zone", sub: "Cross the canyon – through the sky or through the caves." },
-    { world: 0, far: 1, name: "Sunset Ridge", sub: "Climb the mountain. Something huge is waiting on its summit.", boss: "fist" },
+    { world: 0, far: 1, name: "Sunset Ridge", sub: "Climb the mountain. Something huge is waiting on its summit.", boss: "fist", music: "ridge" },
     { world: 1, far: 2, name: "The Big Fall", sub: "Follow the chasm down to where the rocks begin to glow." },
-    { world: 1, far: 3, name: "Drowned Temple", sub: "Red switches open the gates. The widow sleeps below.", boss: "widow" },
+    { world: 1, far: 3, name: "Drowned Temple", sub: "Red switches open the gates. The widow sleeps below.", boss: "widow", music: "temple" },
     { world: 5, far: 10, name: "Sunken City", sub: "The suit can dive. Two switches open the way through the drowned streets." },
     { world: 2, far: 4, name: "Hive Gate", sub: "The walls are alive – and they are hungry." },
-    { world: 2, far: 5, name: "Brood Chamber", sub: "The corridors wind inwards, towards the heart of the swarm.", boss: "hivemind" },
+    { world: 2, far: 5, name: "Brood Chamber", sub: "The corridors wind inwards, towards the heart of the swarm.", boss: "hivemind", music: "brood" },
     { world: 3, far: 6, name: "Steel Foundry", sub: "Belts, presses and molten steel. Keep moving." },
-    { world: 3, far: 7, name: "Assembly Tower", sub: "Under the roof the factory builds its biggest war machine.", boss: "titan" },
+    { world: 3, far: 7, name: "Assembly Tower", sub: "Under the roof the factory builds its biggest war machine.", boss: "titan", music: "tower" },
     { world: 4, far: 8, name: "Reactor Run", sub: "Jetpack on! Fly through the supply tunnel into the core.", music: "fly" },
     { world: 4, far: 8, name: "Core Access", sub: "All the way up: fans, lifts and gates." },
-    { world: 4, far: 9, name: "The Overmind", sub: "End it.", boss: "overmind" },
+    { world: 4, far: 9, name: "The Overmind", sub: "End it.", boss: "overmind", music: "brain" },
   ];
   // how hard a stage is (0 to 4) and the number of its spoken name
   STAGES.forEach((s, i) => { s.diff = [0, 0.3, 0.8, 1.1, 1.3, 1.8, 2.2, 2.7, 3, 3.2, 3.6, 4][i]; s.voice = i < 4 ? "v_stage" + (i + 1) : i === 4 ? "v_sunken" : "v_stage" + i; });

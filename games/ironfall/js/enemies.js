@@ -303,7 +303,7 @@
         e.fuse -= dt;
         if (e.fuse <= 0) {
           e.dead = true; if (e.spawn) e.spawn.state = "dead";
-          Fx.explode(e.x, e.y - 15, 40, { rgb: "255,120,80" }); A.sfx("boomBig");
+          Fx.explode(e.x, e.y - 15, 26, { rgb: "255,120,80" }); A.sfx("boomBig");
           if (dist(e) < 100) G.hurtPlayer(e.dmg, e.x);
         }
       }

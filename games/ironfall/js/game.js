@@ -59,6 +59,8 @@
     G.cam = { x: 0, y: 0 };
     snapCamera();
     A.playSong(lv.stage.music || lv.world.music);
+    if (lv.arena) A.prepare(lv.stage.boss === "overmind" ? "final" : "boss");
+    A.prepare("j_clear");
     A.say(`Stage ${index + 1}. ${lv.stage.name}.`, { force: true, key: lv.stage.voice });
   };
 
@@ -632,10 +634,11 @@
     G.stats.killed++;
     G.run.kills++;
     const cy = e.y - e.h / 2;
-    const big = e.r > 30;
-    Fx.explode(e.x, cy, big ? 48 : Math.max(20, e.r * 1.3), { rgb: e.boomRGB, debris: e.debris });
+    // small ones pop, only the heavy ones go up in a chain of explosions
+    const big = e.r >= 36 || e.maxHp / (1 + G.lv.stage.diff * 0.16) >= 22;
+    Fx.explode(e.x, cy, big ? 34 : e.r > 26 ? 18 : 15, { rgb: e.boomRGB, debris: e.debris, sc: big ? 2 : e.r > 26 ? 1.5 : e.r > 18 ? 1.25 : 1 });
     if (G.lv.swim) Fx.bubble(e.x, cy, big ? 26 : 9);
-    if (big) Fx.chain(e.x, cy, e.w, e.h, 5, 0.5, 28, { rgb: e.boomRGB });
+    if (big) Fx.chain(e.x, cy, e.w, e.h, 4, 0.45, 18, { rgb: e.boomRGB });
     if (big) Fx.shake = Math.max(Fx.shake, 5);
     A.sfx(big ? "boomBig" : "boom");
     G.addScore(e.score, e.x, cy - 20);
