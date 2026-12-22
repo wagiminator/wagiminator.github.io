@@ -49,7 +49,7 @@
   /* ---------- Contraptions ---------- */
   E.spring = { w: 60, h: 40, step(e, dt, p) { e.sq = Math.max(0, (e.sq || 0) - dt); if (!p.dead && !p.mode && p.vy > 0 && Math.abs(p.x - e.x) < 50 && p.y >= e.y - 44 && p.y <= e.y + 6) { p.vy = -(e.v || 2050); p.y = e.y - 42; p.up = true; p.ground = false; p.pound = 0; p.on = -1; e.sq = 0.3; C.snd("spring"); C.fx("dust", e.x, e.y - 30, 4); } } };
   E.check = { w: 60, h: 90, step(e) { const s = S(); if (!e.on && C.hit(e, 10) && !s.p.dead) { e.on = 1; C.checkpoint(e); if (s.run.hearts < 3) s.run.hearts++; C.snd("check"); C.fx("text", e.x, e.y - 100, "CHECKPOINT"); C.fx("power", e.x, e.y - 40); } } };
-  E.bed = { w: 120, h: 90, always: true, step(e) { const s = S(); if (e.lock) { if (s.boss && !s.boss.over) return; } if (s.phase === "play" && !s.p.dead && C.hit(e, 0)) { e.in = 1; s.p.x = e.x; s.p.y = e.y - 60; C.clear(); } } };
+  E.bed = { w: 120, h: 90, always: true, step(e) { const s = S(); if (e.lock) { if (s.boss && !s.boss.over) return; } if (s.phase === "play" && !s.p.dead && C.hit(e, 0)) { e.in = 1; e.fx = s.p.x; e.fy = s.p.y; s.p.x = e.x; s.p.y = e.y - 60; C.clear(); } } };
   E.sign = { w: 60, h: 80, step(e) { const s = S(); if (C.hit(e, 60)) s.tip = [e.txt, s.t]; } };
   E.lamp = { w: 56, h: 80, step(e) { const s = S(); e.on = s.light > 0 ? 1 : 0; if (C.hit(e, 4) && s.light < (e.dur || 9) - 0.6) { if (!s.light) C.snd("glow"); s.light = e.dur || 9; C.fx("glow", e.x, e.y - 50); } } };
   E.flip = { w: 60, h: 110, step(e) { const s = S(), p = s.p; if (p.g !== e.g && C.hit(e, 0) && !p.dead) { p.y -= p.g * p.h; p.g = e.g; p.vy = 0; p.ground = false; p.held = false; p.pound = 0; p.on = -1; C.snd("grav"); C.fx("flipg", p.x, p.y); s.shake = 0.12; } } };

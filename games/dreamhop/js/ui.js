@@ -68,7 +68,7 @@
       { label: "CONTINUE", when: () => reached() > 0, action: () => { G.newGame(reached()); change("map"); } }, { label: "NEW DREAM", action: () => { G.newGame(0); change("story", { k: "in", next: () => change("map") }); } },
       { label: "HIGHSCORES", action: () => go("highscores") }, { label: "OPTIONS", action: () => go("options", "title") }, { label: "CONTROLS", action: () => go("controls") },
     ], W - 262, 322, 380, 56, 10),
-    enter() { this.t = 0; this.idle = 0; this.menu.sel = 0; A.setDuck(false); A.ambient(null, 0); A.playSong("title"); XA.Main.setCursor(true); for (const n of ["map", "st1"]) As.load(n); As.group(1); },
+    enter() { this.t = 0; this.idle = 0; this.menu.sel = 0; A.setDuck(false); A.ambient(null, 0); A.playSong("title"); XA.Main.setCursor(true); for (const n of ["map", "st1", "st2", "st3", "st4"]) As.load(n); As.group(1); },
     input() { if (I.pressed.size || I.mouse.moved || I.pad.pressed.size || I.pad.dir.size) this.idle = 0; menuInput(this.menu); }, update(dt) { this.t += dt; this.idle += dt; if (this.idle > 32) go("highscores", { attract: true }); },
     draw(g) { titleBack(g, this.t); logo(g, W / 2, 158, 620, this.t); menuDraw(g, this.menu, this.t); txt(g, "An homage to the great jump-and-runs of the 8- and 16-bit years", 20, H - 44, 17, "#ffffff", "left"); txt(g, "CC BY-SA 3.0 wagiminator.github.io", 20, H - 20, 14, "#ffe8fa", "left"); },
   };
@@ -106,16 +106,29 @@
     in: [["st1", "in1", "Lulu was just falling asleep, when suddenly..."], ["st2", "in2", "...a grumpy Nightmare climbed through her window and stole the morning clock!"], ["st3", "in3", "It broke into five golden pieces, scattered over the land of dreams. And without the clock, morning will never come."], ["st4", "in4", "\"Not in MY dream!\" said Lulu. And off she hopped."]],
     end: [["en1", "en1", "When the storm was over, there was only a tiny little cloud. It could never fall asleep, because it was afraid of the dark."], ["en2", "en2", "So Lulu gave it the best thing against bad dreams: a hug."], ["en3", "en3", "The clock was whole again, the sun came up, and everybody danced."], ["en4", "en4", "Good morning, Lulu! And psst... don't wake the little cloud."]],
   };
+  // Every picture moves on its own clock and goes on moving while the next one is faded in; the next one only comes when the story teller has finished.
+  const FADE = 1.2, soft = (k) => k * k * (3 - 2 * k), still = (g, n, i, t) => picture(g, n, 1.03 + t * 0.007, (i % 2 ? 1 : -1) * t * 2, 0);
   States.story = {
-    t: 0, i: 0, enter(o) { this.o = o; this.i = 0; this.t = 0; this.said = false; for (const p of STORY[o.k]) As.load(p[0]); A.playSong(o.k === "in" ? "story" : "ending"); A.setDuck(true); XA.Main.setCursor(true); },
-    leave() { A.hush(); A.setDuck(false); this.o.next(); },
-    next() { if (iris.cb) return; if (this.i >= STORY[this.o.k].length - 1) this.leave(); else { this.i++; this.t = 0; this.said = false; A.hush(); } },
-    input() { if (I.hit("back") || I.hit("pause")) { this.leave(); return; } if (this.t > 0.5 && click()) { A.sfx("ok"); this.next(); } },
-    update(dt) { const p = STORY[this.o.k][this.i]; if (!As.img[p[0]]) return; this.t += dt; if (!this.said && this.t > 0.5) { this.said = true; A.speak("v_" + p[1]); if (p[1] === "in2") A.sfx("mare", 0.6); if (p[1] === "en1") A.sfx("sob", 0.5); if (p[1] === "en3") A.sfx("cheer", 0.7); if (p[1] === "en4") A.sfx("ring", 0.35); } if (this.t > Math.max(5, p[2].length * 0.075 + 2.6)) this.next(); },
+    t: 0, i: 0, old: null, late: false,
+    enter(o) { this.o = o; this.i = 0; this.t = 0; this.quiet = 0; this.said = this.want = false; this.old = null; for (const p of STORY[o.k]) As.load(p[0]); this.late = !As.img[STORY[o.k][0][0]]; A.playSong(o.k === "in" ? "story" : "ending"); A.setDuck(true); XA.Main.setCursor(true); },
+    leave() { if (iris.cb) return; A.hush(); A.setDuck(false); this.o.next(); },
+    next() {
+      const L0 = STORY[this.o.k]; if (iris.cb) return; if (this.i >= L0.length - 1) { this.leave(); return; }
+      if (!As.img[L0[this.i + 1][0]]) return; // still loading: the present picture stays
+      A.hush(); this.old = { i: this.i, t: this.t }; this.i++; this.t = 0; this.quiet = 0; this.said = false; this.late = false;
+    },
+    input() { if (I.hit("back") || I.hit("pause")) { this.leave(); return; } if (this.t > 0.25 && click() && !this.want) { A.sfx("ok"); this.want = true; } }, // waits for the end of the fade
+    update(dt) {
+      const p = STORY[this.o.k][this.i]; if (!As.img[p[0]]) return; this.t += dt; if (this.old) { this.old.t += dt; if (this.t >= FADE) this.old = null; }
+      if (!this.said && this.t > (this.i ? 0.8 : 0.6)) { this.said = true; A.speak("v_" + p[1]); if (p[1] === "in2") A.sfx("mare", 0.6); if (p[1] === "en1") A.sfx("sob", 0.5); if (p[1] === "en3") A.sfx("cheer", 0.7); if (p[1] === "en4") A.sfx("ring", 0.35); }
+      if (this.want && this.t >= FADE) { this.want = false; this.next(); return; } if (this.said && !A.speaking()) this.quiet += dt; if (this.quiet > 1.3 && this.t > (A.muted || !A.ctx || !A.sfxVol ? p[2].length * 0.075 + 2.6 : 5)) this.next();
+    },
     draw(g) {
-      const L0 = STORY[this.o.k], p = L0[this.i], t = this.t, z = 1.02 + t * 0.008; picture(g, p[0], z, (this.i % 2 ? 1 : -1) * t * 2.2, 0); if (this.t < 0.6) { g.globalAlpha = 1 - this.t / 0.6; if (this.i) picture(g, L0[this.i - 1][0], 1.06); else { g.fillStyle = "#1c0838"; g.fillRect(0, 0, W, H); } g.globalAlpha = 1; }
+      const L0 = STORY[this.o.k], p = L0[this.i], t = this.t, k = soft(clamp(t / FADE, 0, 1));
+      if (this.old) { still(g, L0[this.old.i][0], this.old.i, this.old.t); g.globalAlpha = k; } still(g, p[0], this.i, t); g.globalAlpha = 1; if (this.late && k < 1) { g.globalAlpha = 1 - k; g.fillStyle = "#2a1450"; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
       floaters(g, performance.now() / 1000); const l = g.createLinearGradient(0, H - 230, 0, H); l.addColorStop(0, "rgba(28,8,56,0)"); l.addColorStop(0.5, "rgba(28,8,56,0.72)"); l.addColorStop(1, "rgba(28,8,56,0.92)"); g.fillStyle = l; g.fillRect(0, H - 230, W, 230);
-      const n = Math.floor(Math.max(0, t - 0.4) * 34); wrap(g, p[2], W / 2, H - 108, 1050, 40, 31, "#fff8e0", "center", n); txt(g, "JUMP: next · ESC: skip", W - 20, H - 18, 15, "#ffd0f0", "right"); for (let i = 0; i < L0.length; i++) Gfx.spr(g, "q_star", W / 2 - 60 + i * 40, H - 24, { s: i === this.i ? 0.7 : 0.42, a: i <= this.i ? 1 : 0.4 });
+      if (this.old) { g.globalAlpha = clamp(1 - t / 0.45, 0, 1); wrap(g, L0[this.old.i][2], W / 2, H - 108, 1050, 40, 31, "#fff8e0"); g.globalAlpha = 1; }
+      const n = Math.floor(Math.max(0, t - (this.i ? 0.7 : 0.5)) * 34); if (n > 0) wrap(g, p[2], W / 2, H - 108, 1050, 40, 31, "#fff8e0", "center", n); txt(g, "JUMP: next · ESC: skip", W - 20, H - 18, 15, "#ffd0f0", "right"); for (let i = 0; i < L0.length; i++) Gfx.spr(g, "q_star", W / 2 - 60 + i * 40, H - 24, { s: i === this.i ? 0.42 + 0.28 * k : this.old && i === this.old.i ? 0.7 - 0.28 * k : 0.42, a: i < this.i ? 1 : i === this.i ? 0.4 + 0.6 * k : 0.4 });
     },
   };
 
@@ -141,9 +154,13 @@
 
   /* ---------- Level card ---------- */
   States.card = {
-    t: 0, ok: false, enter(o) { this.t = 0; this.o = o || {}; this.ok = false; const n = G.run.level; A.prepare(L.DEFS[n].music); G.need(n).then(() => { this.ok = true; }); XA.Main.setCursor(false); },
+    t: 0, ok: false, enter(o) { this.t = 0; this.o = o || {}; this.ok = false; const n = G.run.level, me = (this.key = {}); this.list = null; if (n === N - 1) for (const p of STORY.end) As.load(p[0]);
+      Promise.all([G.need(n), Promise.race([Promise.all([L.DEFS[n].music].concat(G.songs(n)).map(A.prepare)), new Promise((r) => setTimeout(r, 5000))])]).then(() => { if (this.key === me) { G.tidy(n); this.list = Object.keys(As.img).filter((k) => /^(atlas|sky|tex|cap)/.test(k)); } }); XA.Main.setCursor(false); },
     input() { if (this.ok && this.t > 0.7 && click()) this.start(); }, start() { if (iris.cb) return; change("play", this.o); }, update(dt) { this.t += dt; if (this.ok && this.t > 2.4) this.start(); },
-    draw(g) { const n = G.run.level, d = L.DEFS[n], t = this.t, k = 1 - Math.pow(1 - clamp(t * 2.2, 0, 1), 3); const im = As.img["sky" + d.sky]; if (im) { const h = d.tower ? (W * im.height) / im.width : H, w = d.tower ? W : (h * im.width) / im.height; g.drawImage(im, d.tower ? 0 : -(w - W) * (0.3 + t * 0.02), d.tower ? -(h - H) * 0.8 : 0, w, h); } else { g.fillStyle = "#2a1450"; g.fillRect(0, 0, W, H); } dim(g, 0.38); floaters(g, t); g.save(); g.translate((1 - k) * -700, 0); big(g, `WORLD ${label(n)}`, W / 2, 190, 44, "#9af0ff"); g.restore(); g.save(); g.translate((1 - k) * 900, 0); big(g, d.name, W / 2, 268, 76, "#fff06a"); g.restore(); g.globalAlpha = clamp(t * 2 - 1, 0, 1); txt(g, d.sub, W / 2, 344, 30, "#ffffff"); g.globalAlpha = 1; Gfx.spr(g, Gfx.fr("l_run", t, 16), W / 2 - 70, 560, { s: 1.5 }); big(g, "× " + G.run.lives, W / 2 + 70, 510, 48, "#ffffff", "left"); if (!this.ok) txt(g, "dreaming up...", W / 2, H - 40, 20, "#ffd0f0"); },
+    draw(g) {
+      // every picture is shown once behind the card, so that the graphics chip has them all before the level starts
+      if (this.list && !this.ok) { const im = As.img[this.list.pop()]; if (im) g.drawImage(im, 0, 0, W, H); if (!this.list.length) this.ok = true; }
+      const n = G.run.level, d = L.DEFS[n], t = this.t, k = 1 - Math.pow(1 - clamp(t * 2.2, 0, 1), 3); const im = As.img["sky" + d.sky]; if (im) { const h = d.tower ? (W * im.height) / im.width : H, w = d.tower ? W : (h * im.width) / im.height; g.drawImage(im, d.tower ? 0 : -(w - W) * (0.3 + t * 0.02), d.tower ? -(h - H) * 0.8 : 0, w, h); } else { g.fillStyle = "#2a1450"; g.fillRect(0, 0, W, H); } dim(g, 0.38); floaters(g, t); g.save(); g.translate((1 - k) * -700, 0); big(g, `WORLD ${label(n)}`, W / 2, 190, 44, "#9af0ff"); g.restore(); g.save(); g.translate((1 - k) * 900, 0); big(g, d.name, W / 2, 268, 76, "#fff06a"); g.restore(); g.globalAlpha = clamp(t * 2 - 1, 0, 1); txt(g, d.sub, W / 2, 344, 30, "#ffffff"); g.globalAlpha = 1; Gfx.spr(g, Gfx.fr("l_run", t, 16), W / 2 - 70, 560, { s: 1.5 }); big(g, "× " + G.run.lives, W / 2 + 70, 510, 48, "#ffffff", "left"); if (!this.ok) txt(g, "dreaming up...", W / 2, H - 40, 20, "#ffd0f0"); },
   };
 
   /* ---------- Play ---------- */
@@ -166,9 +183,9 @@
       if (s.phase === "clear" && s.phaseT > 1.6) { if (!this.cnt) this.cnt = { time: Math.floor(s.time), t: 0 }; this.cnt.t += dt; if (this.cnt.t > 0.6 && s.time > 0) { const d = Math.min(s.time, dt * 130); s.time -= d; C.score(Math.round(d * 50)); if (Math.floor(this.cnt.t * 18) !== Math.floor((this.cnt.t - dt) * 18)) A.sfx("tick"); } if (s.time <= 0) { this.ct += dt; if (this.ct > 1.5 && !this.done) { this.done = true; const n = G.run.level; if (!G.run.cheated) keepStars(n, s.got); if (bits(s.got) === 3) C.score(10000); G.run.hearts = 3; this.forward(); } } }
     },
     draw(g) {
-      G.render(g); const s = C.s; hud(g, s, this.t);
+      if (!this.paused) G.al = XA.Main.alpha; G.render(g, G.al); const s = C.s; hud(g, s, this.t);
       if (this.t < 2.4 && !this.paused) { const a = clamp(Math.min(this.t * 3, (2.4 - this.t) * 2), 0, 1); g.globalAlpha = a; big(g, G.lv.def.name, W / 2, 190, 52, "#fff06a"); g.globalAlpha = 1; }
-      if (s.phase === "clear" && s.phaseT > 1.2) { const k = clamp((s.phaseT - 1.2) * 3, 0, 1), y = -340 + 480 * (1 - Math.pow(1 - k, 3)); panel(g, W / 2 - 300, y, 600, 300, 0.9); big(g, s.boss ? "SWEET DREAMS!" : "SLEEP TIGHT!", W / 2, y + 52, 50, "#fff06a"); for (let i = 0; i < 3; i++) { const on = (s.got >> i) & 1; Gfx.spr(g, on ? Gfx.fr("star", s.t + i, 10) : "star0", W / 2 - 100 + i * 100, y + 134, { s: on ? 1.25 + 0.08 * Math.sin(s.t * 5 + i) : 1.1, a: on ? 1 : 0.2 }); } txt(g, "TIME BONUS", W / 2 - 200, y + 212, 24, "#9af0ff", "left"); big(g, U.fmt(Math.floor(s.time) * 50), W / 2 + 200, y + 212, 30, "#ffffff", "right"); txt(g, "SCORE", W / 2 - 200, y + 254, 24, "#9af0ff", "left"); big(g, U.fmt(G.run.score), W / 2 + 200, y + 254, 32, "#fff06a", "right"); }
+      if (s.phase === "clear" && s.phaseT > 1.2) { const k = clamp((s.phaseT - 1.2) * 3, 0, 1), y = -340 + 450 * (1 - Math.pow(1 - k, 3)); panel(g, W / 2 - 300, y, 600, 300, 0.9); big(g, s.boss ? "SWEET DREAMS!" : "SLEEP TIGHT!", W / 2, y + 52, 50, "#fff06a"); for (let i = 0; i < 3; i++) { const on = (s.got >> i) & 1; Gfx.spr(g, on ? Gfx.fr("star", s.t + i, 10) : "star0", W / 2 - 100 + i * 100, y + 134, { s: on ? 1.25 + 0.08 * Math.sin(s.t * 5 + i) : 1.1, a: on ? 1 : 0.2 }); } txt(g, "TIME BONUS", W / 2 - 200, y + 212, 24, "#9af0ff", "left"); big(g, U.fmt(Math.floor(s.time) * 50), W / 2 + 200, y + 212, 30, "#ffffff", "right"); txt(g, "SCORE", W / 2 - 200, y + 254, 24, "#9af0ff", "left"); big(g, U.fmt(G.run.score), W / 2 + 200, y + 254, 32, "#fff06a", "right"); }
       if (this.paused) { dim(g, 0.55); big(g, "PAUSED", W / 2, 190, 76, "#fff06a"); menuDraw(g, this.pauseMenu, performance.now() / 1000); }
     },
   };

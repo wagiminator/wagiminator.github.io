@@ -180,7 +180,7 @@
   /* ---------- The ground: painted into chunks that are kept ---------- */
   const LINE = ["#2f1a16", "#15123a", "#5a1c24", "#2c1a34", "#17103a"];
   Gfx.Ground = function (lv) {
-    const wi = lv.def.world, tex = As.img["tex" + (wi + 1)], cap = As.img["cap" + (wi + 1)], [cw, ch, cy0] = As.CAP[wi], N = 4, SC = 1.5, BL = 3, chunks = new Map(), w = lv.w, h = lv.h;
+    const wi = lv.def.world, tex = As.img["tex" + (wi + 1)], cap = As.img["cap" + (wi + 1)], [cw, ch, cy0] = As.CAP[wi], N = 4, SC = 1.5, BL = 3, chunks = new Map(), spare = [], w = lv.w, h = lv.h, dark = canvas(N + 4, N + 4); let pat = null, wait = 0;
     const map = () => C.s.map, id = (c, r) => (c < 0 || c >= w ? T.ROCK : r < 0 ? (map()[Math.max(0, c)] === T.ROCK ? T.ROCK : 0) : r >= h ? id(c, h - 1) : map()[r * w + c]);
     const full = (t) => t === T.ROCK || t === T.STONE || t === T.CONVR || t === T.CONVL || t === T.ICE, body = (t) => full(t) || SL[t];
     // how deep inside the ground a tile lies: gives soft dark cores
@@ -190,7 +190,7 @@
     };
     Gfx.capStrip = capStrip;
     function paint(cx, cy) {
-      const cv = canvas((N * TS + BL * 2) * SC, (N * TS + BL * 2) * SC), g = cv.getContext("2d"), X0 = cx * N, Y0 = cy * N; g.setTransform(SC, 0, 0, SC, (BL - X0 * TS) * SC, (BL - Y0 * TS) * SC); let any = false;
+      const cv = spare.pop() || canvas((N * TS + BL * 2) * SC, (N * TS + BL * 2) * SC), g = cv.getContext("2d"), X0 = cx * N, Y0 = cy * N; g.setTransform(SC, 0, 0, SC, (BL - X0 * TS) * SC, (BL - Y0 * TS) * SC); g.clearRect(X0 * TS - BL, Y0 * TS - BL, N * TS + BL * 2, N * TS + BL * 2); let any = false;
       const path = new Path2D();
       for (let r = Y0 - 1; r <= Y0 + N; r++) for (let c = X0 - 1; c <= X0 + N; c++) {
         const t = id(c, r), x = c * TS, y = r * TS; if (!body(t)) continue; any = true;
@@ -199,8 +199,8 @@
       }
       if (any) {
         g.save(); g.lineJoin = "round"; g.strokeStyle = LINE[wi]; g.lineWidth = 9; g.stroke(path); g.clip(path);
-        const p = g.createPattern(tex, "repeat"); if (p.setTransform) p.setTransform(new DOMMatrix().scale(0.625)); g.fillStyle = p; g.fillRect(X0 * TS - TS, Y0 * TS - TS, (N + 2) * TS, (N + 2) * TS);
-        const m = canvas(N + 4, N + 4), q = m.getContext("2d"), im = q.createImageData(N + 4, N + 4); for (let r = 0; r < N + 4; r++) for (let c = 0; c < N + 4; c++) { const C1 = X0 + c - 2, R1 = Y0 + r - 2, d = C1 < 0 || C1 >= w ? 4 : R1 < 0 || R1 >= h ? 5 : depth[R1 * w + C1]; im.data[(r * (N + 4) + c) * 4 + 3] = Math.min(190, Math.max(0, d - 1) * 42); im.data[(r * (N + 4) + c) * 4 + 2] = 24; im.data[(r * (N + 4) + c) * 4] = 14; }
+        if (!pat) { pat = g.createPattern(tex, "repeat"); if (pat.setTransform) pat.setTransform(new DOMMatrix().scale(0.625)); } g.fillStyle = pat; g.fillRect(X0 * TS - TS, Y0 * TS - TS, (N + 2) * TS, (N + 2) * TS);
+        const m = dark, q = m.getContext("2d", { willReadFrequently: true }), im = q.createImageData(N + 4, N + 4); for (let r = 0; r < N + 4; r++) for (let c = 0; c < N + 4; c++) { const C1 = X0 + c - 2, R1 = Y0 + r - 2, d = C1 < 0 || C1 >= w ? 4 : R1 < 0 || R1 >= h ? 5 : depth[R1 * w + C1]; im.data[(r * (N + 4) + c) * 4 + 3] = Math.min(190, Math.max(0, d - 1) * 42); im.data[(r * (N + 4) + c) * 4 + 2] = 24; im.data[(r * (N + 4) + c) * 4] = 14; }
         q.putImageData(im, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(m, (X0 - 2) * TS, (Y0 - 2) * TS, (N + 4) * TS, (N + 4) * TS);
         // light from the left, shade on the right and below
         for (let r = Y0 - 1; r <= Y0 + N; r++) for (let c = X0 - 1; c <= X0 + N; c++) { if (!full(id(c, r))) continue; const x = c * TS, y = r * TS; if (!body(id(c - 1, r))) { const l = g.createLinearGradient(x, 0, x + 16, 0); l.addColorStop(0, "rgba(255,255,255,0.3)"); l.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = l; g.fillRect(x, y, 16, TS); } if (!body(id(c + 1, r))) { const l = g.createLinearGradient(x + TS - 26, 0, x + TS, 0); l.addColorStop(0, "rgba(20,0,40,0)"); l.addColorStop(1, "rgba(20,0,40,0.5)"); g.fillStyle = l; g.fillRect(x + TS - 26, y, 26, TS); } if (!body(id(c, r + 1))) { const l = g.createLinearGradient(0, y + TS - 26, 0, y + TS); l.addColorStop(0, "rgba(20,0,40,0)"); l.addColorStop(1, "rgba(20,0,40,0.5)"); g.fillStyle = l; g.fillRect(x, y + TS - 26, TS, 26); } }
@@ -213,16 +213,18 @@
           }
         }
       }
-      return any ? cv : null;
+      if (!any) spare.push(cv); return any ? cv : null;
     }
     // one-way ledges are thin pieces of turf
     const ledge = (g, x, y, n) => { g.save(); g.beginPath(); g.roundRect(x - 5, y - 30, n * TS + 10, 30 + 34, [12, 12, 22, 22]); g.save(); g.beginPath(); g.roundRect(x - 5, y + 2, n * TS + 10, 34, [6, 6, 18, 18]); g.strokeStyle = LINE[wi]; g.lineWidth = 7; g.stroke(); g.fillStyle = LINE[wi]; g.fill(); g.restore(); g.clip(); capStrip(g, x - 6, x + n * TS + 6, y); g.restore(); };
+    const drop = (k) => { const c = chunks.get(k); chunks.delete(k); if (c && spare.length < 8) spare.push(c); };
     return {
-      ledge, dirty(c, r) { for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) chunks.delete(Math.floor((c + a) / N) + "," + Math.floor((r + b) / N)); },
+      ledge, dirty(c, r) { for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) drop(Math.floor((c + a) / N) + "," + Math.floor((r + b) / N)); },
       draw(g, cx, cy) {
-        const Q = N * TS, x0 = Math.floor(cx / Q), x1 = Math.floor((cx + W) / Q), y0 = Math.floor(cy / Q), y1 = Math.floor((cy + H) / Q), get = (x, y) => { const k = x + "," + y; let c = chunks.get(k); if (c === undefined) { c = paint(x, y); chunks.set(k, c); if (chunks.size > 110) chunks.delete(chunks.keys().next().value); } else { chunks.delete(k); chunks.set(k, c); } return c; };
+        const Q = N * TS, x0 = Math.floor(cx / Q), x1 = Math.floor((cx + W) / Q), y0 = Math.floor(cy / Q), y1 = Math.floor((cy + H) / Q), get = (x, y) => { const k = x + "," + y; let c = chunks.get(k); if (c === undefined) { c = paint(x, y); chunks.set(k, c); if (chunks.size > 110) drop(chunks.keys().next().value); } else { chunks.delete(k); chunks.set(k, c); } return c; };
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const c = get(x, y); if (c) g.drawImage(c, x * Q - BL, y * Q - BL, Q + BL * 2, Q + BL * 2); }
-        // paints one piece per picture in advance, so that nothing stutters later
+        // paints one piece at a time in advance, so that nothing stutters later
+        if (++wait % 3) return;
         for (const [a, b, c, d] of [[x1 + 1, x1 + 2, y0, y1], [x0 - 1, x0 - 1, y0, y1], [x0, x1, y1 + 1, y1 + 1], [x0, x1, y0 - 1, y0 - 1]]) for (let x = a; x <= b; x++) for (let y = c; y <= d; y++) if (!chunks.has(x + "," + y)) { get(x, y); return; }
       },
     };
