@@ -145,7 +145,7 @@
         o.g(16).ceil(0, 16, 5).E("miner", 10, 1).T(5, 4, "?P?").g(8).E("cart", 3, 1).tip(1, "All aboard! JUMP over the holes.");
         o.g(14).arc(6, 1, 6, 0).gd(4).g(6).gap(3).arc(0, 3, 3, 1).g(10).arc(3, 1, 4, 0).gap(4).arc(0, 3, 4, 1).g(8).E("bug", 5, 1).gu(5).g(6).E("bat", 5, 5).gap(4).g(6).T(2, 1, "S").T(2, 3, "g").g(9).T(4, 1, "S").T(4, 3, "g");
         // upper and lower track
-        o.g(8).E("check", 3, 1, { mode: "cart" }).up(3).g(3).gap(4).arc(0, 3, 4, 1).g(7).to(o.gr + 3).g(4).T(-6, 7, "======").T(0, 7, "==").T(-3, 8, "g*g").gap(5).arc(0, 3, 5, 1).g(10).E("stal", [4, 8], 9).gd(3).g(7).T(3, 1, "SS").T(3, 4, "gg");
+        o.g(8).E("check", 3, 1, { mode: "cart" }).up(3).g(3).gap(4).arc(0, 3, 4, 1).g(7).to(o.gr + 3).g(4).T(-6, 7, "======").T(0, 7, "==").T(-3, 8, "g*g").gap(5).arc(0, 3, 5, 1).g(10).ceil(1, 10, 10).E("stal", [4, 8], 9).gd(3).g(7).T(3, 1, "SS").T(3, 4, "gg");
         // the great trestle: hops over missing rails
         o.gap(3).g(4).gap(3).g(4).gap(4).g(5).arc(0, 2, 5, 0).gap(4).g(4).gap(3).g(9).E("bat", 5, 6).gu(6).g(5).E("check", 2, 1, { mode: "cart" });
         // the leap of faith
@@ -352,6 +352,10 @@
     const def = DEFS[n], lv = def.build(def); lv.n = n; lv.start = [2.5 * TS, 0];
     let r = 0; while (r < lv.h && lv.map[r * lv.w + 2] !== T.ROCK) r++;
     if (def.tower) { lv.start = [6 * TS, (lv.h - 5) * TS]; } else { if (r === 0) { while (r < lv.h && lv.map[r * lv.w + 2] === T.ROCK) r++; while (r < lv.h && lv.map[r * lv.w + 2] !== T.ROCK) r++; } lv.start[1] = r * TS; }
+    // what hangs from a ceiling touches it
+    const at = (c, r) => lv.map[r * lv.w + c];
+    for (let c = 0; c < lv.w; c++) for (let r = 1; r < lv.h; r++) if (at(c, r) === T.SPIKED && at(c, r - 1) !== T.ROCK) { let q = r - 1; while (q > 0 && r - q < 5 && at(c, q) === T.AIR) q--; if (at(c, q) === T.ROCK) { lv.map[r * lv.w + c] = T.AIR; lv.map[(q + 1) * lv.w + c] = T.SPIKED; } }
+    for (const e of lv.ents) if (e.k === "stal") { const c = Math.floor(e.x / TS); let q = Math.floor((e.y - 80) / TS); while (q > 0 && at(c, q) !== T.ROCK) q--; if (at(c, q) === T.ROCK) e.y = (q + 1) * TS + 90; }
     return lv;
   };
   if (typeof module !== "undefined") module.exports = L;

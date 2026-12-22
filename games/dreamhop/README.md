@@ -35,7 +35,7 @@ The story is told in pictures by a story teller, and it has a proper ending.
 - Hand-drawn comic graphics with cleanly animated figures: thirteen animations for Lulu, 24 kinds of enemies and five big bosses. Painted parallax scenery with a sky of its own for each level, weather, fireflies, light and water.
 - A track of its own for each level, the bosses, the secret rooms, the story and the ending, all in seamless loops; sampled sound effects and voices.
 - Three hearts, five lives, checkpoints and a world map: every level reached can be chosen again later (saved in the browser).
-- Optional scanlines like on an old monitor (Options).
+- Optional scanlines like on an old monitor (Options, off by default).
 - Keyboard, mouse and gamepad controls, fullscreen mode (F).
 - Highscore list (top 10, stored in the browser); entering a name is optional.
 
