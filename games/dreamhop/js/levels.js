@@ -109,7 +109,7 @@
         o.g(12).tip(4, "Windmill sails carry you round - jump off at the right moment.").gap(9); mill(4, 1, 190, 9); o.arc(2, 6, 5, 1).g(8).E("bug", 5, 1).T(3, 4, "?P?");
         o.gap(16); mill(4, 2, 210, 8); mill(11, 4, 210, -9); o.T(7, 8, "g*g").by(3).g(8).E("hedge", 5, 1).T(2, 1, "o");
         // updraughts
-        o.tip(4, "The wind blows upwards here. Just let yourself be carried!").gap(5).zone("wind", 0, 5, -6, 7, { fy: -5200, max: -560 }).arc(1, 5, 3, 0).by(6).g(5).E("bee", 2, 4, { span: 150 }).T(1, 4, "??").gap(6).zone("wind", 1, 4, -12, 1, { fy: -4600, max: -420 }).g(4).to(21).gap(3).g(9).E("frog", 5, 1).E("snail", 7, 1);
+        o.tip(4, "The wind blows upwards here. Just let yourself be carried!").gap(5).zone("wind", 0, 5, -6, 7, { fy: -5200, max: -560 }).arc(1, 5, 3, 0).by(6).g(5).E("bee", 2, 4, { span: 150 }).T(1, 4, "??").gap(6).zone("wind", 1, 4, -12, 3, { fy: -4600, max: -480 }).g(4).to(21).gap(3).g(9).E("frog", 5, 1).E("snail", 7, 1);
         // gusts that come and go
         o.gap(4).g(3).gap(4).g(3).T(1, 4, "!").gap(4); o.sec(); zoneGust(o, -18, 18); o.g(10).T(2, 1, "o").E("bee", [6, 9], 3);
         o.gap(12); mill(5.5, 3, 260, 10, 6); o.arc(3, 9, 6, 1).T(5, 12, "*").by(2).g(6).E("bug", [2, 4], 1).dn(2).g(5).T(1, 4, "B?B").E("hedge", 3, 1);
@@ -215,16 +215,16 @@
     },
     {
       name: "The Leaning Cake of Pisa", sub: "The strawberry milk is rising!", world: 2, music: "cake", sky: 9, time: 340, tower: 1,
-      rise: { v: 62, start: 0, y: 0 },
+      rise: { v: 44, gap: 900, pull: 1, start: 0, y: 0 },
       build(def) {
-        const H = 92, o = Builder(H, H - 5, def); def.rise.y = (H + 4) * TS; def.rise.start = (H - 13) * TS; def.rise.end = 15 * TS;
+        const H = 92, o = Builder(H, H - 5, def); def.rise.y = (H + 4) * TS; def.rise.start = (H - 16) * TS; def.rise.end = 15 * TS;
         // walls left and right, everything in between is climbing: rows are counted from the bottom
         o.g(2).cut(0, 2, 0, H - 1, T.ROCK).g(20).tip(4, "Up, up, up - and do not look down.").T(12, 1, "gg"); const X = o.x - 20; o.sec(); const P = (c, up, s) => o.T(c, up, s, H - 5, X), Q = (k, c, up, q) => o.E(k, c, up, q, H - 5, X), PL = (c, up, q) => o.E("plat", c, up, Object.assign({ w0: 150 }, q), H - 5, X);
         P(3, 3, "SSSS"); P(9, 5, "===="); P(15, 4, "SSS"); P(15, 8, "SSSS"); P(8, 9, "SSSS"); Q("gummy", 10, 10); P(2, 11, "===="); P(3, 13, "gg"); P(9, 13, "?P?"); P(8, 9, "SSSS"); P(1, 14, "SSS"); P(6, 16, "SSSSS"); P(14, 17, "===="); P(15, 19, "gg");
-        PL(9, 20, { ty: "h", A: 190, per: 4.4 }); P(1, 21, "SSS"); Q("lolly", 1, 22); P(6, 23, "&"); P(9, 28, "===="); P(9, 30, "gggg"); P(14, 25, "SSSS"); P(17, 26, "o"); P(2, 27, "SSS");
-        P(1, 31, "SSSS"); P(7, 33, "%%%%"); P(13, 34, "%%%"); P(17, 37, "SS"); P(17, 38, "*"); P(10, 37, "===="); Q("donut", 8, 40, { span: 300 }); P(4, 39, "SSS"); P(1, 42, "==="); P(6, 44, "SSSS"); Q("sour", 8, 45); P(12, 46, "==="); P(16, 48, "SSS"); P(17, 49, "o");
-        PL(8, 50, { ty: "v", A: 130, per: 4 }); P(2, 53, "SSSS"); Q("muffin", 4, 54); P(8, 55, "%%%"); P(13, 56, "SS"); P(16, 58, "&"); P(15, 64, "==="); P(10, 63, "===="); P(10, 65, "g*gg"); P(4, 62, "SSS"); P(1, 65, "===");
-        PL(6, 68, { ty: "circ", R: 150, per: 6, ph: 0 }); PL(6, 68, { ty: "circ", R: 150, per: 6, ph: Math.PI }); P(12, 69, "SSSS"); Q("lolly", 14, 70); P(17, 72, "SS"); P(18, 73, "o"); P(9, 73, "%%%%"); P(3, 74, "SSS"); P(1, 77, "SSS"); P(2, 80, "*"); P(5, 79, "==");
+        PL(9, 20, { ty: "h", A: 190, per: 5, w0: 190 }); P(1, 21, "SSS"); Q("lolly", 1, 22); P(5, 23, "&&&"); P(10, 23, "==="); P(9, 28, "===="); P(9, 30, "gggg"); P(14, 25, "SSSS"); P(17, 26, "o"); P(2, 27, "SSS");
+        P(1, 31, "SSSS"); P(7, 33, "SSSS"); P(13, 34, "%%%%"); P(17, 37, "SS"); P(17, 38, "*"); P(10, 37, "===="); Q("donut", 8, 40, { span: 300 }); P(4, 39, "SSS"); P(1, 42, "==="); P(6, 44, "SSSS"); Q("gummy", 8, 45); P(12, 46, "==="); P(16, 48, "SSS"); P(17, 49, "o");
+        PL(8, 50, { ty: "v", A: 130, per: 4.6, w0: 190 }); P(12, 51, "==="); P(2, 53, "SSSS"); Q("muffin", 4, 54); P(8, 54, "%%%%"); P(13, 56, "SSS"); P(15, 58, "&&&"); P(11, 60, "==="); P(15, 64, "==="); P(10, 63, "===="); P(10, 65, "g*gg"); P(4, 62, "SSS"); P(1, 65, "===");
+        PL(6, 68, { ty: "circ", R: 150, per: 8, w0: 190, ph: 0 }); PL(6, 68, { ty: "circ", R: 150, per: 8, w0: 190, ph: Math.PI }); P(12, 69, "SSSS"); P(17, 72, "SS"); P(18, 73, "o"); P(9, 73, "===="); P(3, 74, "SSS"); P(1, 77, "SSS"); P(2, 80, "*"); P(5, 79, "==");
         // the roof: arena on top
         const top = H - 5 - 81, r0 = top; o.sec(); for (let c = 6; c < 20; c++) o.T(c, 81, "S", H - 5, X); P(6, 81, "=="); P(8, 82, "o"); o.sec();
         o.to(r0 + 0); o.g(4); o.T(1, 1, "o"); const w = 21, X2 = o.x; o.g(w); o.g(1).R(0, 1, 1, r0, "S"); const wall = []; for (let q = 0; q < r0; q++) wall.push([o.x - 1, q]);
