@@ -812,7 +812,7 @@ Code: `js/physics.js` (rigid-body engine), `js/levels.js` (materials, sheep and 
 
 Run-and-gun action platformer as a homage to the C64/Amiga classic Turrican (Rainbow Arts, 1990), with pixel-art graphics, a title picture, a sampled soundtrack and optional CRT scanlines.
 
-- Twelve large, labyrinthine stages in six worlds: over and under a canyon, up a mountain, down a chasm, through a flooded temple, diving through a sunken city, a living hive, a foundry and an assembly tower, a jetpack flight through the reactor tunnel and the way up into the machine core. Five bosses that fill the screen: Iron Fist, Crystal Widow, Hive Mind, Titan Walker and the Overmind.
+- Twelve large, labyrinthine stages in six worlds: over and under a canyon, up a mountain, down a chasm, through a flooded temple, diving through a sunken city, a living hive, a foundry and an assembly tower, a jetpack flight through the reactor tunnel and the way up into the machine core. Six bosses that fill the screen: Iron Fist, Crystal Widow, Hive Mind, Titan Walker and the Overmind.
 - Map of everything seen so far (Tab), switches and gates, lifts, fans, conveyor belts, presses, force fields, crumbling ledges, hidden blocks, false walls, secret chambers and tunnels for the gyroscope. All ledges, items, lifts and switches were checked with the game's own physics: everything can be reached.
 - Five main weapons with four power levels (Spread Shot, Laser, Rebound, Flamer, Homing), the rotating lightning beam, power lines and the gyroscope; 46 animated enemy types, many of them at home in one stage only.
 - Sampled soundtrack in seamless loops with a track for every stage, the bosses and the ending (or the synthesized tracker version), sampled sound effects and a recorded announcer.
