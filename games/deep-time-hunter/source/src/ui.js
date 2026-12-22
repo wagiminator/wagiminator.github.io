@@ -3,6 +3,7 @@
 import { ERAS, RESERVES, FAUNA, WEAPONS, GEAR, MISSIONS, RESERVE_FAUNA, RADIO, RANKS, AGENCY } from "./data.js";
 import { doneCount, totalStars, rank, missionOpen, carryCap, loadWeight, scannerRange, saveProfile, exportProfile, importProfile, newProfile } from "./profile.js";
 import { clamp } from "./noise.js";
+import { btn, keyName, keyText, padActive } from "./pad.js";
 
 const $ = (id) => document.getElementById(id);
 const cr = (n) => `<span class="money">${Math.round(n).toLocaleString("en-US")} Cr</span>`;
@@ -14,7 +15,7 @@ export function missionGoal(m) {
   const n = FAUNA[m.target].name;
   if (m.type === "photo") return `Photograph ${m.minCount > 1 ? m.minCount + "× " : ""}${n}${m.maxDist ? ` closer than ${m.maxDist} m` : ""}`;
   if (m.type === "stalk") return `Get within ${m.maxDist} m of a ${n} unnoticed`;
-  if (m.type === "tranq") return `Dart a ${n} and take a sample (hold E)`;
+  if (m.type === "tranq") return `Dart a ${n} and take a sample (hold ${keyName("E")})`;
   let s = `Take a ${n}`;
   if (m.minSize) s += ` of ≥ ${Math.round(m.minSize * 100)} % size`;
   if (m.minDist) s += ` from > ${m.minDist} m`;
@@ -86,7 +87,7 @@ export class UI {
       const need = m.needs && !p.weapons.includes(m.needs) ? `<p class="neg">Needs the ${WEAPONS[m.needs].name} (armoury).</p>` : "";
       return `<div class="card ${sel === m.id ? "sel" : ""}"><h3>${m.title}</h3>
         <p class="meta">${TYPE[m.type]} · ${FAUNA[m.target].name} · ${starsHtml(st)}</p>
-        <p>${m.brief}</p>${need}
+        <p>${keyText(m.brief)}</p>${need}
         <p class="meta">Pay ${cr(pay)}${st ? " (repeat)" : ""} · ★★ clean · ★★★ also within ${m.par} min</p>
         <button data-mission="${m.id}" class="${sel === m.id ? "on" : ""}">${sel === m.id ? "Accepted" : "Accept"}</button></div>`;
     }).join("");
@@ -171,8 +172,8 @@ export class UI {
         btn = `<button data-buyg="${id}" ${p.money < G.price ? "disabled" : ""}>Buy one · ${cr(G.price)}</button>` + (lv ? `<button data-eqg="${id}" class="${eq ? "on" : ""}">${eq ? "Carried" : "Carry"}</button>` : "");
       } else if (lv) btn = `<button data-eqg="${id}" class="${eq ? "on" : ""}">${eq ? "Carried" : "Carry"}</button>`;
       else btn = `<button data-buyg="${id}" ${p.money < G.price ? "disabled" : ""}>Buy ${cr(G.price)}</button>`;
-      const key = G.key ? ` · key ${G.key}` : "";
-      return `<div class="card"><h3>${G.name}</h3><p class="meta">${G.weight ? G.weight + " kg" : "—"}${key}${info ? " · " + info : ""}</p><p>${G.text}</p>${btn}</div>`;
+      const key = G.key ? ` · ${padActive() ? "button" : "key"} ${keyName(G.key)}` : "";
+      return `<div class="card"><h3>${G.name}</h3><p class="meta">${G.weight ? G.weight + " kg" : "—"}${key}${info ? " · " + info : ""}</p><p>${keyText(G.text)}</p>${btn}</div>`;
     }).join("")}</div>`;
   }
 
@@ -249,6 +250,7 @@ export class UI {
       <h2>Resolution</h2><div class="row">${["auto", "0.5", "0.67", "0.85", "1"].map((v) => `<button data-res="${v}" class="${String(o.res) === v ? "on" : ""}">${v === "auto" ? "Auto" : Math.round(v * 100) + " %"}</button>`).join("")}${[30, 45, 60].map((t) => `<button data-target="${t}" class="${o.target === t ? "on" : ""}">${t} fps</button>`).join("")}</div>
       ${g.canFull() ? `<h2>Screen</h2><div class="row"><button id="mFull" class="${g.isFull() ? "on" : ""}">Fullscreen</button><span class="small">&nbsp;also Alt + Enter</span></div>` : ""}
       <div class="row"><button id="volDown">Volume –</button><button id="volUp">Volume +</button><button id="musDown">Music –</button><button id="musUp">Music +</button><button id="sensDown">Mouse –</button><button id="sensUp">Mouse +</button><span class="small" id="optTxt"></span></div>
+      <h2>Gamepad</h2><div class="row"><button id="stDown">Stick –</button><button id="stUp">Stick +</button><button id="stInv" class="${o.invY ? "on" : ""}">Invert up and down</button><button id="stRum" class="${o.rumble ? "on" : ""}">Rumble</button><span class="small" id="padTxt"></span></div>
       ${inHunt ? "" : `<h2>Save</h2><div class="row"><button id="mExp">Export save file</button><button id="mImp">Import save file</button><button id="mNew">Start a new career</button></div><p class="small">Progress is saved in this browser automatically.</p>`}
       <h2>Controls</h2><table>
       <tr><td class="k">Mouse</td><td>look · left fires · right aims (camera: zooms with the wheel)</td></tr>
@@ -258,8 +260,12 @@ export class UI {
       <tr><td class="k">E</td><td>use: time anchor, take a sample, lodge stations</td></tr>
       <tr><td class="k">T · G · X · H · Z</td><td>call · tree stand · flare · medical kit · anchor beacon</td></tr>
       <tr><td class="k">M · F · Esc</td><td>map · frames per second · menu</td></tr>
-      <tr><td class="k">Alt + Enter</td><td>fullscreen on and off</td></tr></table>`, false);
-    const upd = () => { $("optTxt").textContent = `Volume ${Math.round(o.vol * 10)} · Music ${Math.round(o.music * 10)} · Mouse ${Math.round(o.sens * 10000) / 10}`; g.saveOpts(); };
+      <tr><td class="k">Alt + Enter</td><td>fullscreen on and off</td></tr></table>
+      <h2>Controls on a gamepad</h2><table>
+      ${[["Left stick", `walk · click ${btn("L3")}: run`], ["Right stick", "look"], [`${btn("LT")} · ${btn("RT")}`, "aim (hold) · fire, take a picture"], [`${btn("LB")} (hold)`, "binoculars with range finder"], [`${btn("RB")} · ${btn("X")}`, "next weapon · reload"],
+        [btn("A"), "use: time anchor, take a sample (hold), lodge stations"], [`${btn("B")} · ${btn("Y")}`, "crouch on and off · animal call"], ["D-pad ↑ ↓", "medical kit · anchor beacon (camera raised: zoom)"], ["D-pad ← →", "tree stand · flare"],
+        [`${btn("BACK")} · ${btn("START")}`, "map · menu"]].map(([k, t]) => `<tr><td class="k">${k}</td><td>${t}</td></tr>`).join("")}</table>`, false);
+    const upd = () => { $("optTxt").textContent = `Volume ${Math.round(o.vol * 10)} · Music ${Math.round(o.music * 10)} · Mouse ${Math.round(o.sens * 10000) / 10}`; $("padTxt").textContent = `Stick ${Math.round(o.stick * 10)}`; g.saveOpts(); };
     upd();
     this.on("[data-q]", (b) => { o.quality = +b.dataset.q; g.world.setQuality(o.quality); g.resize(); upd(); this.menu(inHunt); });
     this.on("[data-res]", (b) => { o.res = b.dataset.res === "auto" ? "auto" : +b.dataset.res; g.resAuto = null; g.applyRes(); upd(); this.menu(inHunt); });
@@ -270,14 +276,24 @@ export class UI {
     $("musUp").onclick = () => { o.music = clamp(o.music + 0.1, 0, 1); g.audio.musicVol = o.music; upd(); };
     $("sensDown").onclick = () => { o.sens = clamp(o.sens - 0.0003, 0.0006, 0.006); upd(); };
     $("sensUp").onclick = () => { o.sens = clamp(o.sens + 0.0003, 0.0006, 0.006); upd(); };
+    $("stDown").onclick = () => { o.stick = clamp(o.stick - 0.1, 0.3, 2.5); upd(); };
+    $("stUp").onclick = () => { o.stick = clamp(o.stick + 0.1, 0.3, 2.5); upd(); };
+    $("stInv").onclick = (e) => { o.invY = !o.invY; e.target.classList.toggle("on", o.invY); upd(); };
+    $("stRum").onclick = (e) => { o.rumble = !o.rumble; e.target.classList.toggle("on", o.rumble); upd(); g.pad.rumble(0.8, 0.5, 200); };
     if ($("mFull")) $("mFull").onclick = () => g.toggleFull();
     $("mRes").onclick = () => g.closePanel();
     if (inHunt) $("mAbort").onclick = () => g.endExpedition("abort");
     else {
       $("mExp").onclick = () => exportProfile(this.p);
-      $("mImp").onclick = () => { const f = $("importFile"); f.value = ""; f.onchange = () => f.files[0] && importProfile(f.files[0]).then((p) => { g.setProfile(p); this.menu(false); }).catch((e) => alert(e.message)); f.click(); };
-      $("mNew").onclick = () => { if (confirm("Start a new career? Your progress in this browser is replaced.")) { g.setProfile(newProfile()); this.menu(false); } };
+      $("mImp").onclick = () => { if (padActive()) { $("padTxt").textContent = "Choosing a file needs a click with the mouse"; $("padTxt").scrollIntoView({ block: "nearest" }); return; } const f = $("importFile"); f.value = ""; f.onchange = () => f.files[0] && importProfile(f.files[0]).then((p) => { g.setProfile(p); this.menu(false); }).catch((e) => alert(e.message)); f.click(); };
+      $("mNew").onclick = () => this.newCareer();
     }
+  }
+
+  newCareer() {
+    this.open(`<h1>NEW CAREER</h1><p>Start a new career? Your progress in this browser is replaced.</p><button class="go" id="mNo">KEEP MY CAREER</button><button class="go" id="mYes">START ANEW</button>`, false);
+    $("mNo").onclick = () => this.menu(false);
+    $("mYes").onclick = () => { this.g.setProfile(newProfile()); this.menu(false); };
   }
 
   // ---------- results ----------

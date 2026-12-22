@@ -16,7 +16,7 @@ The title screen shows the loading progress; click to enter the lodge. The butto
 
 ## The lodge
 
-Walk around with W A S D and the mouse, look at a station and press E or click.
+Walk around with W A S D and the mouse, look at a station and press E or click – or use the sticks and the A button of a gamepad.
 
 | Station | Use |
 |---|---|
@@ -40,19 +40,26 @@ Ten contracts lead through Hell Creek: photographing a herd, clean kills, stalki
 
 ## Controls
 
-| Input | Action |
-|---|---|
-| Mouse | look |
-| Left button | fire, take a picture |
-| Right button (hold) | aim: scope, open sights, red dot or camera viewfinder (the wheel zooms the camera) |
-| W A S D · Shift · C | walk · run (loud) · crouch (quiet, harder to see) |
-| 1–4 · Q · wheel | choose a weapon |
-| R | reload |
-| B (hold) | binoculars with range finder (the best scanner also measures the size) |
-| E | time anchor, take a sample from a sleeping animal (hold), lodge stations |
-| T · G · X · H · Z | animal call · tree stand · signal flare · medical kit · anchor beacon |
-| M · F · Esc | map · frames per second · menu |
-| Alt + Enter | fullscreen on and off |
+| Action | Keyboard and mouse | Gamepad |
+|---|---|---|
+| Look | mouse | right stick |
+| Walk | W A S D | left stick (halfway: slowly) |
+| Run (loud) | Shift | click the left stick (ends when you stop) |
+| Crouch (quiet, harder to see) | C (hold) | B (on and off) |
+| Fire, take a picture | left button | RT |
+| Aim: scope, open sights, red dot or viewfinder | right button (hold) | LT (hold) |
+| Zoom of the camera | wheel | D-pad up and down while aiming |
+| Choose a weapon | 1–4 · Q · wheel | RB |
+| Reload | R | X |
+| Binoculars with range finder (the best scanner also measures the size) | B (hold) | LB (hold) |
+| Time anchor, take a sample from a sleeping animal (hold), lodge stations | E | A |
+| Animal call | T | Y |
+| Tree stand · signal flare | G · X | D-pad left · right |
+| Medical kit · anchor beacon | H · Z | D-pad up · down |
+| Map · menu | M · Esc | View · Menu (Back · Start) |
+| Frames per second · fullscreen | F · Alt + Enter | – |
+
+Gamepads with the standard layout work without any setup: just press a button. The texts on the screen then name the buttons (PlayStation pads show their own symbols), and the mouse is not needed any more. In the menus the D-pad or the left stick moves the frame, A selects, B goes back, LB and RB change the tab and the right stick scrolls. The speed of the stick, inverted up and down and the rumble are set in the menu. While you aim, the view turns a little slower as it passes over an animal. Browsers may keep the sound off until the page has been clicked once or a key has been pressed.
 
 ## Weapons and equipment
 

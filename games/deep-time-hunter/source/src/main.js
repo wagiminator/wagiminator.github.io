@@ -11,6 +11,7 @@ import { Lodge } from "./lodge.js";
 import { UI, missionGoal } from "./ui.js";
 import { Expedition } from "./expedition.js";
 import { rayDinos, prepareHits } from "./hitscan.js";
+import { Pad, padActive, keyName } from "./pad.js";
 import { FAUNA, WEAPONS, GEAR, MISSIONS, RADIO, RESERVES } from "./data.js";
 import { loadProfile, saveProfile, doneCount, codexNote, rank, carryCap, loadWeight, scannerSize, totalStars } from "./profile.js";
 
@@ -23,7 +24,7 @@ const ZONE = { head: "head shot", heart: "heart shot", body: "body shot", leg: "
 
 class Game {
   constructor() {
-    this.opts = { time: 0.28, sens: 0.0022, vol: 0.8, music: 0.5, quality: 1, res: "auto", target: 50, full: false };
+    this.opts = { time: 0.28, sens: 0.0022, vol: 0.8, music: 0.5, quality: 1, res: "auto", target: 50, full: false, stick: 1, invY: false, rumble: true };
     try { Object.assign(this.opts, JSON.parse(localStorage.getItem("dth.opts") || "{}")); } catch (e) { /* no storage */ }
     // no multisampling on the low level: it costs much on weak graphics chips
     this.world = new World($("view"), this.opts.quality !== 0);
@@ -35,6 +36,7 @@ class Game {
     this.wind = { dir: new THREE.Vector3(1, 0, 0), ang: 0, speed: 3 };
     this.state = "title"; this.panelOpen = false;
     this.keys = new Set(); this.mouse = { aim: false };
+    this.pad = new Pad(this);
     this.clock = new THREE.Timer();
     this.ray = new THREE.Raycaster();
     this.plan = null;
@@ -133,7 +135,7 @@ class Game {
       const p = this.profile, fresh = true;
       this.panelOpen = true;
       this.ui.open(`<h1>DEEP TIME HUNTER</h1><div class="sub">TEMPORA EXPEDITIONS · HUNTING IN THE DEEP PAST</div>
-        <p>${fresh ? "You are standing in the lodge of the agency. Walk around with W A S D and the mouse, look at a station and press E or click to use it." : `Welcome back, ${rank(p).name.toLowerCase()}. ${totalStars(p)} stars · ${p.money.toLocaleString("en-US")} Cr.`}</p>
+        <p>${fresh ? "You are standing in the lodge of the agency. Walk around with W A S D and the mouse, look at a station and press E or click to use it. On a gamepad: the two sticks and the A button." : `Welcome back, ${rank(p).name.toLowerCase()}. ${totalStars(p)} stars · ${p.money.toLocaleString("en-US")} Cr.`}</p>
         <table><tr><td class="k">Map table</td><td>assignments, free hunt, licences</td></tr><tr><td class="k">Armoury</td><td>weapons, equipment, supplies</td></tr>
         <tr><td class="k">Radio</td><td>messages from the agency</td></tr><tr><td class="k">Archive · trophy hall</td><td>what you have learned and taken</td></tr>
         <tr><td class="k">Time chamber</td><td>the jump into the past</td></tr></table>
@@ -169,7 +171,8 @@ class Game {
   /* ---------- an expedition ---------- */
   async startExpedition() {
     const p = this.profile, plan = this.plan;
-    if (!plan) return;
+    if (!plan || this.jumping) return;
+    this.jumping = true;
     await this.ensureAudio();
     this.closePanelOnly();
     this.warp(true);
@@ -199,7 +202,7 @@ class Game {
     this.seenT = 0; this.returnAsk = 0;
     this.audio.stopLoops(); this.audio.loop("forest", 0.5); this.audio.loop("river", 0); this.audio.music("music_hunt");
     this._strip = false;
-    this.state = "hunt";
+    this.state = "hunt"; this.jumping = false; this.pad.crouch = false; this.pad.release();
     $("lhud").classList.add("hidden"); $("hud").classList.remove("hidden");
     this.buildSlots();
     this.world.renderer.compile(this.world.scene, this.world.camera);
@@ -300,7 +303,7 @@ class Game {
   hurtPlayer(d, dmg) {
     const P = this.player;
     if (!P.alive || this.state !== "hunt") return;
-    P.health -= dmg; P.shake(1.2);
+    P.health -= dmg; P.shake(1.2); this.pad.rumble(1, 1, 350);
     $("hurt").style.opacity = 1;
     this.audio.play("thud", { gain: 1.2, verb: 0.1 });
     if (P.health <= 0) this.killPlayer(d);
@@ -338,11 +341,20 @@ class Game {
     setTimeout(() => { el.style.opacity = 0; }, 2600); setTimeout(() => el.remove(), 3300);
     if (this.state === "lodge") { this.lodgeMsg = text; this.lodgeMsgT = 2.2; }
   }
-  lock() { const c = $("view"); if (c.requestPointerLock) { const p = c.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } }
+  // the gamepad needs no captured mouse
+  lock() { const c = $("view"); if (!padActive() && c.requestPointerLock) { const p = c.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } }
   pause() {
     if (this.state !== "hunt" || !this.player.alive) return;
     this.state = "pause"; this.panelOpen = true;
+    document.exitPointerLock && document.exitPointerLock();
     this.ui.menu(true);
+  }
+  openMenu() { this.panelOpen = true; document.exitPointerLock && document.exitPointerLock(); this.ui.menu(false); }
+  toggleMap() { $("map").style.display = $("map").style.display === "block" ? "none" : "block"; }
+  // the texts name the keys or the buttons of the device in use
+  deviceChanged() {
+    if (this.exp && this.state === "hunt") this.buildSlots();
+    this.pad.hint();
   }
 
   // E: the anchor, a sleeping animal's sample
@@ -352,7 +364,7 @@ class Game {
     const sd = e.sampleTarget();
     if (sd) { this.sampling = { d: sd, t: 0 }; return; }
     if (e.nearAnchor()) {
-      if (e.mission && !e.done && this.returnAsk <= 0) { this.returnAsk = 4; this.msg("The assignment is not done – press E again to return anyway"); return; }
+      if (e.mission && !e.done && this.returnAsk <= 0) { this.returnAsk = 4; this.msg("The assignment is not done – press " + keyName("E") + " again to return anyway"); return; }
       this.audio.play("anchor", { gain: 1, verb: 0.3 });
       this.warp(true);
       setTimeout(() => { this.endExpedition("return"); this.warp(false); }, 650);
@@ -369,7 +381,7 @@ class Game {
       if (this.state === "hunt" && !this.panelOpen) {
         const P = this.player, X = this.exp;
         if (e.code === "KeyR") P.reload();
-        if (e.code === "KeyM") $("map").style.display = $("map").style.display === "block" ? "none" : "block";
+        if (e.code === "KeyM") this.toggleMap();
         if (/^Digit[1-4]$/.test(e.code)) { const id = P.list[+e.code.slice(5) - 1]; if (id) P.select(id); }
         if (e.code === "KeyQ") P.cycleWeapon(1);
         if (e.code === "KeyE" && !e.repeat) this.interact();
@@ -383,7 +395,7 @@ class Game {
       if (e.code === "KeyF" && (this.state === "hunt" || this.state === "lodge")) $("fps").classList.toggle("hidden");
       if (e.code === "Escape") {
         if (this.state === "lodge" && this.panelOpen) this.closePanel();
-        else if (this.state === "lodge" && !document.pointerLockElement) { this.panelOpen = true; this.ui.menu(false); }
+        else if (this.state === "lodge" && !document.pointerLockElement) this.openMenu();
         else if (this.state === "pause") this.closePanel();
         else if (this.state === "hunt" && !document.pointerLockElement) this.pause();
       }
@@ -421,13 +433,13 @@ class Game {
     addEventListener("contextmenu", (e) => e.preventDefault());
   }
   input() {
-    const k = this.keys;
-    return { f: k.has("KeyW") || k.has("ArrowUp"), b: k.has("KeyS") || k.has("ArrowDown"), l: k.has("KeyA") || k.has("ArrowLeft"), r: k.has("KeyD") || k.has("ArrowRight"), run: k.has("ShiftLeft") || k.has("ShiftRight"), crouch: k.has("KeyC") || k.has("ControlLeft"), aim: this.mouse.aim, bino: k.has("KeyB") && this.gear.binoculars };
+    const k = this.keys, g = this.pad;
+    return { mx: g.lx, mz: g.lz, f: k.has("KeyW") || k.has("ArrowUp"), b: k.has("KeyS") || k.has("ArrowDown"), l: k.has("KeyA") || k.has("ArrowLeft"), r: k.has("KeyD") || k.has("ArrowRight"), run: k.has("ShiftLeft") || k.has("ShiftRight") || g.run, crouch: k.has("KeyC") || k.has("ControlLeft") || g.crouch, aim: this.mouse.aim || g.aim, bino: (k.has("KeyB") || g.bino) && this.gear.binoculars };
   }
 
   /* ---------- HUD ---------- */
   buildSlots() {
-    $("slots").innerHTML = this.player.list.map((id, i) => `<div data-w="${id}">${i + 1} ${WEAPONS[id].short}</div>`).join("");
+    $("slots").innerHTML = this.player.list.map((id, i) => `<div data-w="${id}">${padActive() ? "" : i + 1 + " "}${WEAPONS[id].short}</div>`).join("");
   }
   hud(dt) {
     const P = this.player, e = this.exp, cam = this.world.camera;
@@ -442,22 +454,22 @@ class Game {
     $("viewfinder").style.display = P.aim > 0.6 && sight === "camera" && P.bino < 0.5 ? "block" : "none";
     $("vfZoom").textContent = `${(P.camZoom * 2.2).toFixed(1)}× tele`;
     $("bino").style.display = P.bino > 0.6 ? "block" : "none";
-    $("clickHint").style.display = document.pointerLockElement || this.manual ? "none" : "block";
+    $("clickHint").style.display = document.pointerLockElement || this.manual || padActive() ? "none" : "block";
     $("health").firstChild.style.width = Math.max(0, P.health) + "%";
     $("stance").textContent = (P.onStand ? "On the stand" : P.crouch > 0.5 ? "Crouching" : "Standing") + (this.gear.camo ? " · camo" : "") + (this.gear.scent ? " · cover scent" : "");
-    $("items").textContent = Object.entries(e.items).filter(([id]) => GEAR[id].key).map(([id, n]) => `${GEAR[id].key} ${GEAR[id].name.split(" ").pop().toLowerCase()} ×${n}`).join(" · ") + (e.calls.length ? ` · T call` : "") + (e.stand ? " · G stand" : "");
+    $("items").textContent = Object.entries(e.items).filter(([id]) => GEAR[id].key).map(([id, n]) => `${keyName(GEAR[id].key)} ${GEAR[id].name.split(" ").pop().toLowerCase()} ×${n}`).join(" · ") + (e.calls.length ? ` · ${keyName("T")} call` : "") + (e.stand ? ` · ${keyName("G")} stand` : "");
     // the assignment
     const m = e.mission;
     if (m) {
-      let st = e.done ? '<span class="ok">✓ done – back to the anchor (E)</span>' : missionGoal(m);
+      let st = e.done ? `<span class="ok">✓ done – back to the anchor (${keyName("E")})</span>` : missionGoal(m);
       if (!e.done && m.type === "stalk") { const t = this.dinos.filter((d) => d.alive && d.key === m.target).reduce((a, d) => Math.min(a, d.pos.distanceTo(P.pos) - d.L * 0.3), 1e9); if (t < 300) st += ` · ${Math.max(0, Math.round(t))} m`; }
       $("mission").innerHTML = `<b>${m.title}</b>${st}${e.beacon > 0 ? `<br>Anchor arrives in ${Math.ceil(e.beacon)} s` : ""}`;
     } else $("mission").innerHTML = `<b>Free hunt</b>${e.kills.length} taken${e.beacon > 0 ? ` · anchor in ${Math.ceil(e.beacon)} s` : ""}`;
     // prompt: sample, anchor
     let pr = "";
     if (this.sampling) pr = `Taking the sample… ${Math.round((this.sampling.t / 2.5) * 100)} %`;
-    else if (e.sampleTarget()) pr = "Hold E – take the sample";
-    else if (e.nearAnchor()) pr = e.done || !m ? "E – return to the present" : "E – return (assignment not done)";
+    else if (e.sampleTarget()) pr = `Hold ${keyName("E")} – take the sample`;
+    else if (e.nearAnchor()) pr = keyName("E") + (e.done || !m ? " – return to the present" : " – return (assignment not done)");
     $("prompt").textContent = pr; $("prompt").style.display = pr ? "block" : "none";
     // the anchor on screen and on the compass
     const A = e.anchor, am = $("anchorMark");
@@ -548,7 +560,7 @@ class Game {
     if (e.anchor) { const [x, y] = toM(e.anchor.x, e.anchor.z); c.fillStyle = "#7fe0ff"; c.strokeStyle = "#000"; c.fillRect(x - 5, y - 5, 10, 10); c.strokeRect(x - 5, y - 5, 10, 10); }
     const [px, py] = toM(P.pos.x, P.pos.z);
     c.save(); c.translate(px, py); c.rotate(-P.yaw); c.fillStyle = "#fff"; c.strokeStyle = "#000"; c.beginPath(); c.moveTo(0, -9); c.lineTo(6, 7); c.lineTo(-6, 7); c.closePath(); c.fill(); c.stroke(); c.restore();
-    c.fillStyle = "#000a"; c.fillRect(8, 8, 200, 24); c.fillStyle = "#fff"; c.font = "600 16px 'Barlow Condensed'"; c.fillText("N ↑   ■ anchor   M closes", 14, 26);
+    c.fillStyle = "#000a"; c.fillRect(8, 8, 200, 24); c.fillStyle = "#fff"; c.font = "600 16px 'Barlow Condensed'"; c.fillText(`N ↑   ■ anchor   ${keyName("M")} closes`, 14, 26);
   }
 
   /* ---------- main loop ---------- */
@@ -638,16 +650,17 @@ class Game {
   frame(dt, noDraw) {
     const W = this.world, r = W.renderer;
     this.audio.updateMusic(dt);
+    this.pad.poll(dt);
     if (this.state === "title") return;
     if (this.state === "lodge") {
       const L = this.lodge;
-      L.update(dt, this.input(), !this.panelOpen && !!document.pointerLockElement || (this.manual && !this.panelOpen));
+      L.update(dt, this.input(), !this.panelOpen && (!!document.pointerLockElement || padActive() || !!this.manual));
       {
         const s = !this.panelOpen && L.focus(), lp = $("lprompt");
         this.lodgeMsgT = (this.lodgeMsgT || 0) - dt;
-        const t = this.lodgeMsgT > 0 ? this.lodgeMsg : s ? (s.id === "chamber" && !this.plan ? "Time chamber – no destination yet" : s.name) + "  [E]" : "";
+        const t = this.lodgeMsgT > 0 ? this.lodgeMsg : s ? (s.id === "chamber" && !this.plan ? "Time chamber – no destination yet" : s.name) + `  [${keyName("E")}]` : "";
         lp.textContent = t; lp.style.display = t && !this.panelOpen ? "block" : "none";
-        $("lhint").textContent = document.pointerLockElement || this.panelOpen ? "WASD walk · mouse looks · E or click uses · Esc menu" : "Click to look around";
+        $("lhint").textContent = padActive() ? (this.panelOpen ? "" : this.pad.lodgeHint()) : document.pointerLockElement || this.panelOpen ? "WASD walk · mouse looks · E or click uses · Esc menu" : "Click to look around";
       }
       this.audio.listener(L.camera);
       if (noDraw) return;
