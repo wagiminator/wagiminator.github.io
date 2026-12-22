@@ -361,7 +361,7 @@ window.XA = window.XA || {};
     const E = C.E, act = s.auto ? s.auto.x + 640 : p.x;
     for (const e of s.ents) { const d = E[e.k]; if (d.plat) { const x = e.px, y = e.py; d.plat(e, dt); e.pdx = x === undefined ? 0 : e.px - x; e.pdy = y === undefined ? 0 : e.py - y; } }
     control(inp, dt);
-    if (s.rise && s.phase === "play") { const q = s.rise; if (!q.on) { if (p.y < q.start) { q.on = 1; snd("rumble"); s.shake = 0.6; } } else { q.y = Math.max(q.end || 0, q.y - q.v * dt - Math.max(0, q.y - p.y - 760) * dt * 1.5); } }
+    if (s.rise && s.phase === "play") { const q = s.rise; if (!q.on) { if (p.y < q.start) { q.on = 1; snd("rumble"); s.shake = 0.6; } } else { q.y = Math.max(q.end || 0, q.y - q.v * dt - Math.max(0, q.y - p.y - q.gap) * dt * q.pull); } }
     for (let i = s.crumb.length - 1; i >= 0; i--) { const k = s.crumb[i]; k[2] += dt; if (k[2] >= 0.5 && k[2] - dt < 0.5) { setTile(k[0], k[1], T.AIR); fx("smash", k[0] * TS + 32, k[1] * TS + 32, T.CRUMB); } if (k[2] > 3.5) { const x = k[0] * TS + 32, y = k[1] * TS; if (Math.abs(p.x - x) > 60 || p.y < y - 2 || p.y - p.h > y + 66) { setTile(k[0], k[1], T.CRUMB); s.crumb.splice(i, 1); } } }
     for (let i = s.bumps.length - 1; i >= 0; i--) { s.bumps[i][2] += dt; if (s.bumps[i][2] > 0.3) s.bumps.splice(i, 1); }
     const L = s.ents;
