@@ -15,7 +15,7 @@ Huge labyrinths in all directions, pixel-art graphics in the look of the late Am
   7. **Brood Chamber** – a spiral that winds into the heart of the hive. Boss: the **Hive Mind**.
   8. **Steel Foundry** – conveyor belts, presses and molten steel.
   9. **Assembly Tower** – climb the factory from the cellar to the roof. Boss: the **Titan Walker**.
-  10. **Reactor Run** – strap on the jetpack and fly through the supply tunnel.
+  10. **Reactor Run** – strap on the jetpack and fly through the supply tunnel. Boss: the **Dreadnought**.
   11. **Core Access** – all the way up: fans, lifts, force fields and gates.
   12. **The Overmind** – a last maze with three gates and a final boss in three phases.
 - **Labyrinths instead of corridors**: most of a stage lies off the direct way. Hidden blocks that only appear when they are shot, cracked walls, false walls, secret chambers and low tunnels that only the gyroscope fits through are full of diamonds, weapons and extra lives.
@@ -23,7 +23,7 @@ Huge labyrinths in all directions, pixel-art graphics in the look of the late Am
 - One-way ledges, crumbling ledges, lifts in both directions, fans that carry you up their shafts, conveyor belts, presses, pulsing force fields, spikes, water, acid, molten steel and plasma. Checkpoints and a time limit.
 - Every ledge, item, lift and switch was checked with the game's own physics: all of them can be reached, there is no place without a way out, and a test player has finished all twelve stages.
 - 46 enemy types, all of them animated, many with an attack of their own. Every stage has at least one inhabitant that lives nowhere else: canyon rays, charging rams, crystal bats, stone idols that wake up, snapping plants, bursting ticks, robots that throw molten steel, grabber drones, ramming interceptors, prism eyes with a cutting beam and teleporting reapers. The Sunken City has seven of its own: jellyfish, piranhas, anglerfish, electric eels, crabs, submarines and squids.
-- Five bosses that fill the screen; the view widens for the fight. Supplies fall into the arena when it takes longer.
+- Six bosses that fill the screen; the view widens for the fight. Supplies fall into the arena when it takes longer.
 - Weapons:
   - Five main weapons with four power levels each: Spread Shot, Laser, Rebound (bounces off walls), Flamer and Homing missiles.
   - The **lightning beam**: hold it and sweep it around like the famous Turrican whip.
@@ -75,6 +75,6 @@ In the flight stage the direction keys steer the jetpack freely. Under water the
 - `js/themes.js` – the six worlds: backdrops, tiles, liquids, force fields and ambient particles
 - `js/game.js` – player, weapons, items, checkpoints, camera and stage flow
 - `js/enemies.js`, `js/bestiary.js` – enemy types
-- `js/bosses.js` – the five bosses
+- `js/bosses.js` – the six bosses
 - `js/ui.js` – loading screen, title, options, controls, HUD, map, ending, highscores, name entry
 - `js/main.js` – main loop, scaling, scanlines, fullscreen, state machine

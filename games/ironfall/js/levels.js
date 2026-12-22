@@ -23,7 +23,7 @@
     { world: 2, far: 5, name: "Brood Chamber", sub: "The corridors wind inwards, towards the heart of the swarm.", boss: "hivemind", music: "brood" },
     { world: 3, far: 6, name: "Steel Foundry", sub: "Belts, presses and molten steel. Keep moving." },
     { world: 3, far: 7, name: "Assembly Tower", sub: "Under the roof the factory builds its biggest war machine.", boss: "titan", music: "tower" },
-    { world: 4, far: 8, name: "Reactor Run", sub: "Jetpack on! Fly through the supply tunnel into the core.", music: "fly" },
+    { world: 4, far: 8, name: "Reactor Run", sub: "Jetpack on! Fly through the supply tunnel. Something huge guards its end.", boss: "dreadnought", music: "fly" },
     { world: 4, far: 8, name: "Core Access", sub: "All the way up: fans, lifts and gates." },
     { world: 4, far: 9, name: "The Overmind", sub: "End it.", boss: "overmind", music: "brain" },
   ];

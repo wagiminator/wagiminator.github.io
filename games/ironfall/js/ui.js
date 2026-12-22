@@ -251,6 +251,7 @@
       if (this.paused) { if (I.hit("pause")) { this.paused = false; return; } menuInput(this.pauseMenu); return; }
       if (I.hit("map") || (G.showMap && (I.hit("pause") || I.hit("back")))) { G.showMap = !G.showMap; if (G.showMap) mapImage(true); A.sfx("menuMove"); return; }
       if (I.hit("pause")) { this.pause(); return; }
+      if (G.cheat && I.hit("boss") && !(G.gameOverT > 0)) { A.sfx(G.toBoss() ? "portal" : "deny"); return; }
       if (G.cheat && I.hit("skip") && !(G.gameOverT > 0)) { A.sfx("portal"); this.finishStage(); return; }
       if (G.phase === "clear" && G.phaseT > 3 && (I.hit("confirm") || I.hit("fire") || I.hit("jump") || I.mouse.clicked)) this.finishStage();
     },
@@ -331,7 +332,7 @@
     icon(ctx, "it_w_" + run.weapon, 38, H - 35, 1.25); txt(ctx, G.WEAPONS[run.weapon].toUpperCase(), 64, H - 34, 16, WCOL[run.weapon], "left"); segs(ctx, 256, H - 44, 4, run.power / 4, 16, 18, "#ffb040");
     if (p.gyro > 0) { txt(ctx, "GYRO", 360, H - 26, 16, "#c0e0ff", "left"); segs(ctx, 432, H - 34, 16, p.gyro / 8, 6, 14, "#90d0ff"); }
     if (p.shield > 0) { txt(ctx, "SHIELD", 360, H - 50, 16, "#a0b8ff", "left"); segs(ctx, 464, H - 58, 14, p.shield / 12, 6, 14, "#80a0ff"); }
-    if (G.lv.jet) segs(ctx, W - 322, 64, 31, G.progress(), 8, 6, "#ff9a30");
+    if (G.lv.jet && !G.arena) segs(ctx, W - 322, 64, 31, G.progress(), 8, 6, "#ff9a30");
     else if (!G.arena) txt(ctx, (I.lastDevice === "pad" ? "BACK" : "TAB") + ": MAP", W - 16, H - 22, 8, "#a8b0c0", "right");
     const b = G.boss;
     if (b && b.entered && !b.dead) {

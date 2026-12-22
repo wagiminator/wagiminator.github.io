@@ -195,7 +195,7 @@
     if (A.ctx) { if (A.ctx.state === "suspended") A.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    const ctx = (A.ctx = new AC());
+    const ctx = (A.ctx = new AC({ latencyHint: "interactive" }));
     A.comp = ctx.createDynamicsCompressor();
     A.comp.threshold.value = -12; A.comp.ratio.value = 4; A.comp.attack.value = 0.004; A.comp.release.value = 0.2;
     A.comp.connect(ctx.destination);
@@ -654,6 +654,12 @@
     bubble: ["bubble", 1, 0.5], shock: ["shock", 1, 0.5], torpedo: ["torpedo", 1, 0.55], growl: ["growl", 1, 0.55], line2: ["missile", 1.5, 0.4],
     diamond: ["diamond", 1, 0.26], blockOpen: ["blockOpen", 1, 0.5], checkpoint: ["checkpoint", 1, 0.6],
   };
+  // MP3 puts silence (about 50 ms) in front of and behind every sample: finds the first and the last sound
+  function edges(b) {
+    const d = b.getChannelData(0), n = d.length; let pk = 0; for (let i = 0; i < n; i += 4) pk = Math.max(pk, Math.abs(d[i]));
+    let a = 0, z = n - 1; while (a < n && Math.abs(d[a]) < pk * 0.012) a++; while (z > a && Math.abs(d[z]) < pk * 0.004) z--;
+    b.from = Math.max(0, a / b.sampleRate - 0.001); b.to = (z + 1) / b.sampleRate;
+  }
   function decodeAll() {
     const D = XA.SFXDATA;
     if (!D || !A.ctx) return;
@@ -661,7 +667,7 @@
       try {
         const bin = atob(D[k]), u = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-        const p = A.ctx.decodeAudioData(u.buffer, (b) => { A.buf[k] = b; }, () => {});
+        const p = A.ctx.decodeAudioData(u.buffer, (b) => { edges(b); A.buf[k] = b; }, () => {});
         if (p && p.catch) p.catch(() => {});
       } catch (e) { /* skip this sample */ }
     }
@@ -673,7 +679,8 @@
     s.buffer = b; s.loop = !!loop; s.playbackRate.value = rate * (loop ? 1 : 1 + (Math.random() - 0.5) * 0.06);
     g.gain.value = gain;
     s.connect(g); g.connect(A.sfxBus);
-    s.start(); s._g = g;
+    if (loop) { s.loopStart = b.from; s.loopEnd = b.to; }
+    s.start(0, b.from || 0); s._g = g;
     return s;
   }
   function playSample(name) {

@@ -1,4 +1,4 @@
-/* Ironfall: the five bosses – Iron Fist, Crystal Widow, Hive Mind, Titan Walker and the Overmind */
+/* Ironfall: the six bosses – Iron Fist, Crystal Widow, Hive Mind, Titan Walker, Dreadnought and the Overmind */
 "use strict";
 
 (function (XA) {
@@ -452,6 +452,89 @@
     };
     b.vulnText = () => (b.phase === 1 ? "DESTROY THE HANDS" : "");
     return b;
+  };
+
+  /* ======================= DREADNOUGHT: the end of the flight ======================= */
+  // The core lies behind an iris that opens for the big attacks; two ball turrets can be shot off.
+  B.dreadnought = function (a) {
+    const cy = a.floor - 398, home = a.x1 - 285;
+    const b = base({ name: "DREADNOUGHT", hp: 660, score: 32000, bx: a.x1 + 460, by: cy, op: 0, open: false, ray: null, ram: 0, plan: [], last: "", fly: 0 }, a);
+    const core = { x: 0, y: 0, r: 46, weak: true, closed: true }, gunT = { x: 0, y: 0, r: 34, weak: true, hp: 90, gun: 1, a: Math.PI, dy: -104 }, gunB = { x: 0, y: 0, r: 34, weak: true, hp: 90, gun: 2, a: Math.PI, dy: 128 };
+    const eye = { x: 0, y: 0, r: 40, weak: true, closed: true }, bow = { x: 0, y: 0, r: 66 }, barrel = { x: 0, y: 0, r: 30 }, guns = [gunT, gunB];
+    b.parts = [core, gunT, gunB, eye, bow, barrel];
+    b.onPartDestroyed = function (p) {
+      p.closed = true; p.gone = true; Fx.explode(p.x, p.y, 44, { sc: 2 }); Fx.chain(p.x, p.y, 70, 60, 5, 0.5, 24); Fx.shake = Math.max(Fx.shake, 8); A.sfx("boomBig");
+      G.addScore(3000, p.x, p.y - 40); b.hp = Math.max(1, b.hp - 70);
+    };
+    const place = () => {
+      b.x = b.bx; b.y = b.by; core.x = b.bx; core.y = b.by; eye.x = b.bx - 278; eye.y = b.by - 24; for (const q of guns) { q.x = b.bx - 49; q.y = b.by + q.dy; }
+      // with the iris open shots pass over the bow and reach the core
+      bow.x = b.open ? -9999 : b.bx - 262; bow.y = b.by - 26; barrel.x = b.open ? -9999 : b.bx - 300; barrel.y = b.by + 83;
+    };
+    const next = () => {
+      const alive = guns.some((q) => !q.gone), hard = b.hp < b.maxHp * 0.5, L = ["cannon", "missiles", alive ? "guns" : "storm", "swarm"]; if (hard) L.push("ram", "storm");
+      let n; do n = U.pick(L); while (n === b.last); b.last = n; b.state = n; b.st = 0; b.k = 0;
+      if (n === "cannon") { b.ray = { t: 0, warn: 1.15, dur: hard ? 1.9 : 1.2, sweep: hard ? 1 : 0.35 }; A.sfx("charge"); }
+      if (n === "ram") { b.ty = U.clamp(player().y - 60, a.floor - 560, a.floor - 230); A.sfx("roar"); }
+    };
+    const every = (dt, s, from = 0) => b.st > from && Math.floor((b.st - from) / s) !== Math.floor((b.st - dt - from) / s);
+    b.update = function (dt) {
+      if (b.baseUpdate(dt)) { if (!b.dead) { b.by += 26 * dt; b.bx += 10 * dt; b.open = true; b.ray = null; place(); } return; }
+      const p = player(), hard = b.hp < b.maxHp * 0.5; b.fly += dt;
+      for (const q of guns) if (!q.gone) q.a += U.clamp(U.angDiff(aimA(q.x, q.y), q.a), -2.4 * dt, 2.4 * dt);
+      const drift = cy + Math.sin(b.fly * 0.75) * 118; let gx = home, vy = 2.2;
+      if (b.state === "enter") { b.bx += (home - b.bx) * Math.min(1, dt * 1.5); if (Math.abs(b.bx - home) < 14) { b.entered = true; b.state = "idle"; b.st = 0; A.sfx("roar"); } }
+      else if (b.state === "idle") { b.open = false; if (b.st > (hard ? 0.55 : 0.9)) next(); }
+      else if (b.state === "guns") {
+        b.open = false; for (const q of guns) if (!q.gone && every(dt, hard ? 0.42 : 0.6, q.gun === 1 ? 0.1 : 0.35)) { const c = Math.cos(q.a), s = Math.sin(q.a); for (const o of [-9, 9]) shoot(q.x + c * 44 - s * o, q.y + s * 44 + c * o, q.a, 430, { kind: "bolt", rgb: "255,90,70", r: 7 }); A.sfx("eshot"); }
+        if (b.st > 3) { b.state = "idle"; b.st = 0; }
+      } else if (b.state === "missiles") {
+        b.open = true; if (b.st < 1.9 && every(dt, hard ? 0.3 : 0.42, 0.4)) { G.eshoot(b.bx + 40, b.by - 122, -260 - U.rand(0, 120), U.rand(-300, 120), { kind: "missile", homing: 2.2, r: 8, dmg: 15, life: 5 }); A.sfx("missile"); }
+        if (b.st > 3.6) { b.state = "idle"; b.st = 0; }
+      } else if (b.state === "swarm") {
+        b.open = b.st > 1.2; if (b.k < (hard ? 5 : 3) && every(dt, 0.28, 0.3)) { G.spawnEnemy("swarm", b.bx - 20, b.by + 60, { dir: -1, idx: b.k }); b.k++; A.sfx("portal"); }
+        if (b.st > 3) { b.state = "idle"; b.st = 0; }
+      } else if (b.state === "storm") {
+        b.open = true; if (b.st < 2.8 && every(dt, hard ? 0.55 : 0.75, 0.5)) { ring(core.x, core.y, hard ? 16 : 13, 250, { kind: "orb", r: 7, life: 5 }, b.k++ * 0.21); A.sfx("eshot2"); }
+        if (b.st > 4) { b.state = "idle"; b.st = 0; }
+      } else if (b.state === "cannon") {
+        b.open = true; const r = b.ray; vy = 0; if (r) {
+          r.t += dt; const mx = b.bx - 336, my = b.by + 83;
+          if (r.t < r.warn) { vy = 1.5; if (Math.random() < dt * 40) { const q = U.rand(U.TAU); Fx.add({ k: "spark", x: mx + Math.cos(q) * 70, y: my + Math.sin(q) * 70, vx: -Math.cos(q) * 200, vy: -Math.sin(q) * 200, life: 0.3, rgb: "255,120,80" }); } }
+          else { if (!r.on) { r.on = true; A.sfx("zap"); A.sfx("boomBig"); Fx.shake = Math.max(Fx.shake, 10); } b.by += U.clamp(p.y - 38 - my, -1, 1) * 120 * r.sweep * dt; Fx.shake = Math.max(Fx.shake, 3); const pb = G.playerBox(); if (p.dead <= 0 && pb.x0 < mx && pb.y1 > my - 19 && pb.y0 < my + 19) G.hurtPlayer(24, mx); }
+          if (r.t > r.warn + r.dur) b.ray = null;
+        }
+        if (!b.ray && b.st > 1.15 + 1.2 + 0.8) { b.state = "idle"; b.st = 0; }
+      } else if (b.state === "ram") {
+        b.open = b.st > 1.75; vy = 5; if (b.st < 0.9) gx = home + 90; else if (b.st < 1.75) { b.bx -= 760 * dt; b.bx = Math.max(a.x0 + 430, b.bx); gx = null; if (!b.k) { b.k = 1; A.sfx("torpedo"); Fx.shake = Math.max(Fx.shake, 8); } }
+        if (b.st > 3.6) { b.state = "idle"; b.st = 0; }
+      }
+      if (b.state !== "enter") {
+        if (gx !== null) b.bx += (gx - b.bx) * Math.min(1, dt * (b.state === "ram" ? 2.4 : 3)); const ty = b.state === "ram" ? b.ty : drift; if (vy) b.by += (ty - b.by) * Math.min(1, dt * vy); b.by = U.clamp(b.by, a.floor - 580, a.floor - 175);
+      }
+      b.op += ((b.open ? 1 : 0) - b.op) * Math.min(1, dt * 9); core.closed = eye.closed = b.op < 0.6; place();
+      if (hard && Math.random() < dt * 16) Fx.add({ k: "smoke", x: b.bx + U.rand(-120, 220), y: b.by + U.rand(-90, 60), vx: 60, vy: -70, size: 6, size2: 26, life: 0.9, drag: 1 });
+      if (b.entered && p.dead <= 0) for (const [dx, dy, r] of [[-262, -20, 62], [-160, 10, 96], [-20, 10, 104], [120, 10, 104], [230, 10, 80], [-300, 83, 20]]) if (U.dist2(p.x, p.y - 38, b.bx + dx, b.by + dy) < (r + 20) ** 2) { G.hurtPlayer(25, b.bx + 300); p.x = Math.max(G.jetX + 60, p.x - 200 * dt); break; }
+    };
+    b.draw = function (ctx) {
+      if (b.dead) return; const x = b.bx, y = b.by, r = b.ray, boost = b.state === "ram" && b.st > 0.9 && b.st < 1.75 ? 1.7 : b.state === "ram" && b.st < 0.9 ? 0.5 : 1;
+      if (r) { // the big cannon
+        const mx = x - 336, my = y + 83;
+        if (!r.on) { const f = r.t / r.warn; ctx.fillStyle = `rgba(255,70,40,${0.25 + 0.35 * Math.abs(Math.sin(r.t * 26))})`; ctx.fillRect(a.x0, my - 1.6, mx - a.x0, 3.2); Gfx.glowAt(ctx, "255,110,70", mx, my, 20 + 50 * f, 0.9, true); }
+        else { const f = Math.min(1, (r.warn + r.dur - r.t) / 0.25, (r.t - r.warn) / 0.08), h = (30 + 4 * Math.sin(G.t * 60)) * f; for (const [c, k] of [["rgba(255,60,30,0.45)", 1.5], ["#ff7a3a", 1], ["#ffd890", 0.62], ["#ffffff", 0.3]]) { ctx.fillStyle = c; ctx.fillRect(a.x0, my - (h * k) / 2, mx - a.x0, h * k); } Gfx.glowAt(ctx, "255,160,100", mx, my, 90, 1, true); }
+      }
+      for (const [ey, s] of [[-49, 0.9], [6, 1], [62, 0.9]]) Gfx.spr(ctx, "dreadFlame", x + 250, y + ey, { scale: s * boost * (0.86 + 0.14 * Math.sin(G.t * 47 + ey)) });
+      Gfx.glowAt(ctx, "90,170,255", x + 275, y + 6, 120 * boost, 0.5, true);
+      spr(ctx, b, "dread", x, y);
+      spr(ctx, b, "dreadCore", x, y, { scale: 0.94 + 0.05 * Math.sin(G.t * 9) });
+      if (b.op < 0.97) { ctx.save(); ctx.beginPath(); ctx.arc(x, y, 60, 0, TAU); ctx.arc(x, y, Math.max(0.1, 43 * b.op), 0, TAU, true); ctx.clip(); spr(ctx, b, "dreadIris", x, y, { rot: b.op * 1.3 }); ctx.restore(); }
+      if (b.op > 0.3) Gfx.glowAt(ctx, "120,240,255", x, y, 84 * b.op, 0.55 + 0.2 * Math.sin(G.t * 9), true);
+      Gfx.glowAt(ctx, "255,150,50", x - 274, y - 24, 30 + 34 * b.op, 0.7 + 0.3 * Math.sin(G.t * 5), true);
+      for (const q of guns) { if (q.gone) { Gfx.spr(ctx, "dreadStump", q.x, q.y); if (Math.random() < 0.2) Fx.add({ k: "smoke", x: q.x, y: q.y, vx: 40, vy: -60, size: 4, size2: 16, life: 0.7, drag: 1 }); } else spr(ctx, b, "dreadGun", q.x, q.y, { rot: q.a - Math.PI, part: q }); }
+      drawHazards(ctx, b);
+    };
+    b.vulnText = () => (b.open || b.dying ? "" : guns.some((q) => !q.gone) ? "SHOOT OFF THE TURRETS" : "WAIT UNTIL THE CORE OPENS");
+    place(); return b;
   };
 
   B.create = function (type, arena) {

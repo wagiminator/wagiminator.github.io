@@ -63,6 +63,7 @@ window.XA = window.XA || {};
     cycle: ["KeyQ"],
     map: ["Tab"],
     skip: ["KeyE"],
+    boss: ["KeyR"],
     confirm: ["Enter", "NumpadEnter", "Space"],
     back: ["Escape", "Backspace"],
     pause: ["Escape", "KeyP"],
