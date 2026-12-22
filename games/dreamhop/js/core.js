@@ -331,7 +331,8 @@ window.XA = window.XA || {};
     const p = s.p;
     for (const z of lv.zones) if (z.k === "wind" && p.x > z.x0 && p.x < z.x1 && p.y > z.y0 && p.y - p.h < z.y1 && p.y < lv.h * TS + 6) {
       const on = !z.per || (s.t + (z.ph || 0)) % z.per < z.per * (z.duty || 0.5); if (!on) continue;
-      if (z.fy) { p.vy += z.fy * dt; if (p.vy < (z.max || -520)) p.vy = z.max || -520; if (!p.swim) { p.ground = false; p.coy = 0; } }
+      // (an updraught stronger than gravity carries Lulu whether the jump button is held or not)
+      if (z.fy) { p.vy += z.fy * dt; if (p.vy < (z.max || -520)) p.vy = z.max || -520; if (!p.swim) { p.ground = false; p.coy = 0; if (z.fy < -K.GRAV) p.up = true; } }
       if (z.fx) { if (p.swim) p.vx += z.fx * dt; else moveX(p, z.fx * dt); }
     }
   }

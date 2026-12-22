@@ -109,9 +109,9 @@
         o.g(12).tip(4, "Windmill sails carry you round - jump off at the right moment.").gap(9); mill(4, 1, 190, 9); o.arc(2, 6, 5, 1).g(8).E("bug", 5, 1).T(3, 4, "?P?");
         o.gap(16); mill(4, 2, 210, 8); mill(11, 4, 210, -9); o.T(7, 8, "g*g").by(3).g(8).E("hedge", 5, 1).T(2, 1, "o");
         // updraughts
-        o.tip(4, "The wind blows upwards here. Just let yourself be carried!").gap(5).zone("wind", 0, 5, -6, 7, { fy: -5200, max: -560 }).arc(1, 5, 3, 0).by(6).g(5).E("bee", 2, 4, { span: 150 }).T(1, 4, "??").gap(6).zone("wind", 1, 4, -12, 3, { fy: -4600, max: -480 }).g(4).to(21).gap(3).g(9).E("frog", 5, 1).E("snail", 7, 1);
+        o.tip(4, "The wind blows upwards here. Just let yourself be carried!").gap(5).zone("wind", 0, 5, -6, 9, { fy: -9000, max: -600 }).arc(1, 5, 3, 0).by(6).g(5).E("bee", 2, 4, { span: 150 }).T(1, 4, "??").gap(6).zone("wind", 0, 6, -12, 6, { fy: -9000, max: -520 }).g(4).to(21).gap(3).g(9).E("frog", 5, 1).E("snail", 7, 1);
         // gusts that come and go
-        o.gap(4).g(3).gap(4).g(3).T(1, 4, "!").gap(4); o.sec(); zoneGust(o, -18, 18); o.g(10).T(2, 1, "o").E("bee", [6, 9], 3);
+        o.gap(3).g(4).gap(3).g(4).T(1, 4, "!").gap(3); o.sec(); zoneGust(o, -17, 17); o.g(10).T(2, 1, "o").E("bee", [6, 9], 3);
         o.gap(12); mill(5.5, 3, 260, 10, 6); o.arc(3, 9, 6, 1).T(5, 12, "*").by(2).g(6).E("bug", [2, 4], 1).dn(2).g(5).T(1, 4, "B?B").E("hedge", 3, 1);
         // three little mills in a row over the abyss
         o.gap(24); mill(3.5, 0, 170, 6, 3); mill(11, 2, 170, -6, 3); mill(18.5, 0, 170, 6, 3); o.arc(9, 7, 5, 0).T(11, 9, "*").g(6);
@@ -346,7 +346,7 @@
       },
     },
   ]);
-  function zoneGust(o, dx, n) { o.zones.push({ k: "wind", x0: (o.x + dx) * TS, x1: (o.x + dx + n) * TS, y0: (o.gr - 9) * TS, y1: (o.gr + 1) * TS, fx: -190, per: 3.6, duty: 0.45 }); }
+  function zoneGust(o, dx, n) { o.zones.push({ k: "wind", x0: (o.x + dx) * TS, x1: (o.x + dx + n) * TS, y0: (o.gr - 9) * TS, y1: (o.gr + 1) * TS, fx: -110, per: 3.6, duty: 0.45 }); }
 
   L.build = function (n) {
     const def = DEFS[n], lv = def.build(def); lv.n = n; lv.start = [2.5 * TS, 0];

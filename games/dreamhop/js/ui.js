@@ -48,6 +48,8 @@
   });
   const label = (n) => `${Math.floor(n / 3) + 1}-${(n % 3) + 1}`;
   const reached = () => clamp(Store.get("reached", 0), 0, N - 1), reach = (n) => { if (!G.run.cheated && n > reached()) Store.set("reached", Math.min(n, N - 1)); };
+  // the cape and the wand are kept with the progress, so that CONTINUE does not take them away (cheated runs keep nothing)
+  const gear = () => clamp(Store.get("power", 0), 0, 2), keepGear = () => { if (!G.run.cheated && G.run.power !== gear()) Store.set("power", G.run.power); };
   const starsOf = (n) => (Store.get("stars", {}) || {})[n] || 0, bits = (m) => (m & 1) + ((m >> 1) & 1) + ((m >> 2) & 1);
   function keepStars(n, m) { const s = Store.get("stars", {}) || {}; s[n] = (s[n] || 0) | m; Store.set("stars", s); }
 
@@ -65,7 +67,7 @@
   States.title = {
     t: 0, idle: 0,
     menu: makeMenu([
-      { label: "CONTINUE", when: () => reached() > 0, action: () => { G.newGame(reached()); change("map"); } }, { label: "NEW DREAM", action: () => { G.newGame(0); change("story", { k: "in", next: () => change("map") }); } },
+      { label: "CONTINUE", when: () => reached() > 0, action: () => { G.newGame(reached()); G.run.power = gear(); change("map"); } }, { label: "NEW DREAM", action: () => { G.newGame(0); change("story", { k: "in", next: () => change("map") }); } },
       { label: "HIGHSCORES", action: () => go("highscores") }, { label: "OPTIONS", action: () => go("options", "title") }, { label: "CONTROLS", action: () => go("controls") },
     ], W - 262, 322, 380, 56, 10),
     enter() { this.t = 0; this.idle = 0; this.menu.sel = 0; A.setDuck(false); A.ambient(null, 0); A.playSong("title"); XA.Main.setCursor(true); for (const n of ["map", "st1", "st2", "st3", "st4"]) As.load(n); As.group(1); },
@@ -181,6 +183,7 @@
       XA.Main.setCursor(this.paused || G.mouseMode); if (this.paused) return; this.t += dt; const s = C.s; G.update(dt); if (G.bot === null) { const i = C.inp; if (i) { i.jumpHit = i.fire = i.dHit = false; } }
       if (s.p.dead > 2.1 && !this.done) { this.done = true; const r = G.run; r.lives--; r.power = 0; r.hearts = 3; if (r.lives > 0) { const at = C.s.check; change("play", { at }, W / 2, H / 2); } else change("gameover"); }
       if (s.phase === "clear" && s.phaseT > 1.6) { if (!this.cnt) this.cnt = { time: Math.floor(s.time), t: 0 }; this.cnt.t += dt; if (this.cnt.t > 0.6 && s.time > 0) { const d = Math.min(s.time, dt * 130); s.time -= d; C.score(Math.round(d * 50)); if (Math.floor(this.cnt.t * 18) !== Math.floor((this.cnt.t - dt) * 18)) A.sfx("tick"); } if (s.time <= 0) { this.ct += dt; if (this.ct > 1.5 && !this.done) { this.done = true; const n = G.run.level; if (!G.run.cheated) keepStars(n, s.got); if (bits(s.got) === 3) C.score(10000); G.run.hearts = 3; this.forward(); } } }
+      keepGear();
     },
     draw(g) {
       if (!this.paused) G.al = XA.Main.alpha; G.render(g, G.al); const s = C.s; hud(g, s, this.t);
