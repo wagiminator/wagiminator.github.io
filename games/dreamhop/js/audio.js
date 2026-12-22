@@ -43,7 +43,7 @@
     if (pan && A.ctx.createStereoPanner) { const p = A.ctx.createStereoPanner(); p.pan.value = Math.max(-0.8, Math.min(0.8, pan)); g.connect(p); p.connect(A.sfxBus); } else g.connect(A.sfxBus);
     s.start(); return s;
   };
-  // the story teller; the music steps back while he speaks
+  // the story teller; the music steps back while she speaks
   let voice = null;
   const back = (v, t, k) => { const g = A.back.gain; g.cancelScheduledValues(t); g.setTargetAtTime(v, t, k); };
   A.speak = (name) => {
