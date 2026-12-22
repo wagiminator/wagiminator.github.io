@@ -1,421 +1,222 @@
-/* DREAMHOP: screens – title, world intro, HUD, pause, game over, ending, highscores, name entry */
+/* DREAMHOP: screens - loading, title, story, world map, play with HUD and pause, results, ending, highscores, name entry */
 "use strict";
 
 (function (XA) {
-  const { U, Gfx, G, Store } = XA;
-  const A = XA.Audio, I = XA.Input;
-  const W = U.W, H = U.H, TAU = U.TAU, LW = Gfx.LW, LH = Gfx.LH;
-  const States = (XA.States = {});
-  let setState = null;
-  XA.UI = { bind(fn) { setState = fn; } };
-
-  const buf = document.createElement("canvas"); buf.width = LW; buf.height = LH;
-  const bg = buf.getContext("2d");
-  function blit(ctx) { ctx.imageSmoothingEnabled = false; ctx.drawImage(buf, 0, 0, W, H); ctx.imageSmoothingEnabled = true; }
-
-  const FONT = "'Press Start 2P', 'Courier New', monospace";
-  const BODY = "Rajdhani, 'Segoe UI', Arial, sans-serif";
-  function txt(ctx, s, x, y, size, color = "#fff", align = "center", font = FONT, shadow = true) {
-    ctx.font = `${size}px ${font}`; ctx.textAlign = align; ctx.textBaseline = "middle";
-    if (shadow) { ctx.fillStyle = "rgba(40,10,60,0.85)"; ctx.fillText(s, x + Math.max(2, size / 8), y + Math.max(2, size / 8)); }
-    ctx.fillStyle = color; ctx.fillText(s, x, y);
-  }
-  function panel(ctx, x, y, w, h, alpha = 0.75) {
-    ctx.fillStyle = `rgba(40,20,80,${alpha})`; ctx.beginPath(); ctx.roundRect(x, y, w, h, 12); ctx.fill();
-    ctx.strokeStyle = "rgba(255,200,240,0.7)"; ctx.lineWidth = 3; ctx.stroke();
-  }
+  const { U, Gfx, G, Store } = XA, A = XA.Audio, I = XA.Input, As = XA.Assets, C = XA.Core, L = XA.Levels, W = U.W, H = U.H, TAU = U.TAU;
+  const States = (XA.States = {}); let go = null; XA.UI = { bind(fn) { go = fn; } };
+  const N = L.DEFS.length, big = Gfx.text, clamp = U.clamp;
+  const BODY = 'Fredoka, "Trebuchet MS", Arial, sans-serif';
+  function txt(g, s, x, y, size, col = "#ffffff", align = "center", shadow = true) { g.font = `600 ${size}px ${BODY}`; g.textAlign = align; g.textBaseline = "middle"; if (shadow) { g.lineJoin = "round"; g.strokeStyle = "rgba(50,16,80,0.85)"; g.lineWidth = Math.max(3, size * 0.17); g.strokeText(s, x, y); } g.fillStyle = col; g.fillText(s, x, y); }
+  function panel(g, x, y, w, h, a = 0.82) { g.fillStyle = `rgba(46,20,92,${a})`; g.beginPath(); g.roundRect(x, y, w, h, 26); g.fill(); g.strokeStyle = "#ffcdf0"; g.lineWidth = 4; g.stroke(); g.save(); g.setLineDash([12, 9]); g.strokeStyle = "rgba(255,205,240,0.45)"; g.lineWidth = 2.5; g.beginPath(); g.roundRect(x + 9, y + 9, w - 18, h - 18, 19); g.stroke(); g.restore(); }
+  function wrap(g, s, x, y, w, lh, size, col, align = "center", n = 1e9) { g.font = `600 ${size}px ${BODY}`; let line = "", yy = y; for (const q of s.split(" ")) { const t = line ? line + " " + q : q; if (g.measureText(t).width > w && line) { txt(g, line.slice(0, Math.max(0, n)), x, yy, size, col, align); n -= line.length + 1; line = q; yy += lh; } else line = t; } txt(g, line.slice(0, Math.max(0, n)), x, yy, size, col, align); return yy + lh; }
   const inRect = (m, x, y, w, h) => m.x >= x && m.x <= x + w && m.y >= y && m.y <= y + h;
+  const dim = (g, a) => { g.fillStyle = `rgba(28,8,56,${a})`; g.fillRect(0, 0, W, H); };
+  const picture = (g, n, z = 1, ox = 0, oy = 0) => { const im = As.img[n]; if (!im) { g.fillStyle = "#2a1450"; g.fillRect(0, 0, W, H); return false; } g.drawImage(im, (W - W * z) / 2 + ox, (H - H * z) / 2 + oy, W * z, H * z); return true; };
+  const click = () => I.hit("confirm") || I.hit("jump") || I.mouse.clicked;
 
-  /* ---------- Dreamy backdrop: Lulu bounces along a meadow ---------- */
-  const back = {
-    t: 0,
-    draw(ctx, world = 0) {
-      this.t += 1 / 60;
-      const g = bg, t = this.t, T = Gfx.tiles[world];
-      Gfx.drawBackground(g, world, t * 30, 0, t);
-      for (let c = -1; c < 22; c++) { const x = c * 16 - ((t * 30) % 16); g.drawImage(T.top, x, LH - 32); g.drawImage(T.ground, x, LH - 16); }
-      for (let i = 0; i < 5; i++) { const x = ((i * 97 - t * 30) % 360 + 360) % 360 - 20, img = T.deco[i % 4]; g.drawImage(img, x, LH - 32 - img.height); }
-      const H = Gfx.hero[Math.floor(t / 6) % 2], ph = (t * 1.6) % 1;
-      const y = LH - 32 - Math.sin(ph * Math.PI) * 20;
-      g.drawImage(ph < 0.85 ? H.jump : H.walk[Math.floor(t * 8) % 4], 60, Math.round(y - 25));
-      const E = Gfx.enemies[world];
-      g.drawImage(E.walker[Math.floor(t * 5) % 2], 250 - ((t * 10) % 40), LH - 48);
-      blit(ctx);
-    },
-  };
+  /* ---------- Transition: an iris that closes and opens ---------- */
+  const iris = (XA.UI.iris = { t: 1, dir: 1, x: W / 2, y: H / 2, cb: null });
+  const change = (state, arg, x = W / 2, y = H / 2) => { if (iris.cb) return; iris.dir = -1; iris.x = x; iris.y = y; iris.cb = () => go(state, arg); };
+  XA.UI.iris.update = (dt) => { iris.t = clamp(iris.t + iris.dir * dt * 2.6, 0, 1); if (iris.t <= 0 && iris.cb) { const f = iris.cb; iris.cb = null; f(); iris.dir = iris.hold ? 0 : 1; if (!iris.hold) { iris.x = W / 2; iris.y = H / 2; } } };
+  XA.UI.iris.draw = (g) => { if (iris.t >= 1) return; const r = Math.pow(iris.t, 1.4) * 800; g.fillStyle = "#1c0838"; g.beginPath(); g.rect(-60, -60, W + 120, H + 120); if (r > 1) { for (let i = 0; i <= 40; i++) { const a = -(i / 40) * TAU, q = r * (1 + 0.07 * Math.cos(a * 5 + iris.t * 4)); g[i ? "lineTo" : "moveTo"](iris.x + Math.cos(a) * q, iris.y + Math.sin(a) * q); } } g.fill("evenodd"); };
 
   /* ---------- Menus ---------- */
-  function makeMenu(items, x, y, w = 520, h = 50, gap = 10) { return { items, sel: 0, x, y, w, h, gap }; }
-  const menuIndexAt = (m) => { for (let i = 0; i < m.items.length; i++) if (inRect(I.mouse, m.x - m.w / 2, m.y + i * (m.h + m.gap), m.w, m.h)) return i; return -1; };
+  const makeMenu = (items, x, y, w = 420, h = 58, gap = 10) => ({ items, sel: 0, x, y, w, h, gap });
+  const shown = (m) => m.items.filter((i) => !i.when || i.when());
+  const at = (m) => { const L0 = shown(m); for (let i = 0; i < L0.length; i++) if (inRect(I.mouse, m.x - m.w / 2, m.y + i * (m.h + m.gap), m.w, m.h)) return i; return -1; };
   function menuInput(m) {
-    const n = m.items.length;
-    if (I.hit("up")) { m.sel = (m.sel + n - 1) % n; A.sfx("menuMove"); }
-    if (I.hit("down")) { m.sel = (m.sel + 1) % n; A.sfx("menuMove"); }
-    const hi = menuIndexAt(m);
-    if (I.mouse.moved && hi >= 0 && hi !== m.sel) { m.sel = hi; A.sfx("menuMove"); }
-    const it = m.items[m.sel];
-    if (it.adjust) { if (I.hit("left")) it.adjust(-1); if (I.hit("right")) it.adjust(1); }
-    if (I.hit("confirm") || (I.mouse.clicked && hi === m.sel && hi >= 0)) { if (it.action) { A.sfx("menuOk"); it.action(); } else if (it.adjust) it.adjust(1, true); }
+    const L0 = shown(m), n = L0.length; m.sel = Math.min(m.sel, n - 1);
+    if (I.hit("up")) { m.sel = (m.sel + n - 1) % n; A.sfx("move"); } if (I.hit("down")) { m.sel = (m.sel + 1) % n; A.sfx("move"); }
+    const hi = at(m); if (I.mouse.moved && hi >= 0 && hi !== m.sel) { m.sel = hi; A.sfx("move"); }
+    const it = L0[m.sel]; if (it.adjust) { if (I.hit("left")) it.adjust(-1); if (I.hit("right")) it.adjust(1); }
+    if (I.hit("confirm") || (I.mouse.clicked && hi === m.sel && hi >= 0)) { if (it.action) { A.sfx("ok"); it.action(); } else if (it.adjust) it.adjust(1, true); }
   }
-  function menuDraw(ctx, m, t) {
-    m.items.forEach((it, i) => {
-      const y = m.y + i * (m.h + m.gap), sel = i === m.sel;
-      if (sel) { ctx.fillStyle = `rgba(255,120,200,${0.4 + 0.12 * Math.sin(t * 6)})`; ctx.beginPath(); ctx.roundRect(m.x - m.w / 2, y, m.w, m.h, 10); ctx.fill(); }
-      const label = typeof it.label === "function" ? it.label() : it.label;
-      txt(ctx, (sel ? "★ " : "") + label + (sel ? " ★" : ""), m.x, y + m.h / 2 + 2, sel ? 20 : 18, sel ? "#ffffff" : "#ffe0f4");
+  function menuDraw(g, m, t) {
+    shown(m).forEach((it, i) => {
+      const sel = i === m.sel, s = sel ? 1.05 + 0.02 * Math.sin(t * 6) : 1, y = m.y + i * (m.h + m.gap), w = m.w * s, h = m.h * s, x = m.x - w / 2, yy = y - (h - m.h) / 2;
+      const l = g.createLinearGradient(0, yy, 0, yy + h); l.addColorStop(0, sel ? "#ff9ad8" : "rgba(130,90,220,0.88)"); l.addColorStop(1, sel ? "#f0489c" : "rgba(76,40,160,0.88)"); g.fillStyle = l; g.strokeStyle = sel ? "#ffffff" : "#d8b8ff"; g.lineWidth = sel ? 5 : 3; g.beginPath(); g.roundRect(x, yy, w, h, h / 2.2); g.fill(); g.stroke();
+      big(g, typeof it.label === "function" ? it.label() : it.label, m.x, y + m.h / 2 + 1, sel ? 31 : 27, sel ? "#fff8c8" : "#ffffff"); if (sel) { Gfx.spr(g, "q_star", x + 2, y + m.h / 2, { s: 0.95, rot: Math.sin(t * 4) * 0.3 }); Gfx.spr(g, "q_star", x + w - 2, y + m.h / 2, { s: 0.95, rot: -Math.sin(t * 4) * 0.3 }); }
     });
-  }
-
-  function drawLogo(ctx, t, y) {
-    ctx.save();
-    ctx.font = `72px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    const letters = "DREAMHOP".split(""), cols = ["#ff6ab0", "#ffb040", "#ffe040", "#60e080", "#40c8ff", "#8a6aff", "#ff6ab0", "#ffb040"];
-    let x = W / 2 - 252;
-    letters.forEach((ch, i) => {
-      const yy = y + Math.sin(t * 3 + i * 0.6) * 8;
-      ctx.fillStyle = "#3a1050"; ctx.fillText(ch, x + 6, yy + 6);
-      ctx.fillStyle = cols[i]; ctx.fillText(ch, x, yy);
-      x += 72;
-    });
-    ctx.restore();
-    txt(ctx, "A JOURNEY THROUGH LULU'S DREAMS", W / 2, y + 74, 16, "#ffffff");
   }
 
   /* ---------- Highscores ---------- */
-  const DEFAULT_HS = [["SNOOZY", 90000], ["PILLOW", 75000], ["DOZE", 60000], ["NAPPER", 48000], ["DREAMY", 36000], ["YAWN", 26000], ["SLUMBER", 18000], ["SNORE", 11000], ["SIESTA", 6000], ["NIGHTY", 2500]]
-    .map(([name, score], i) => ({ name, score, stage: i < 2 ? "4-3" : i < 5 ? "3-1" : i < 8 ? "2-1" : "1-2", date: "" }));
+  const DEFAULT_HS = [["SNOOZY", 400000], ["PILLOW", 320000], ["DOZE", 250000], ["NAPPER", 190000], ["DREAMY", 140000], ["YAWN", 100000], ["SLUMBER", 70000], ["SNORE", 45000], ["SIESTA", 25000], ["NIGHTY", 10000]].map(([name, score], i) => ({ name, score, stage: ["5-3", "5-3", "5-1", "4-2", "3-3", "3-1", "2-3", "2-1", "1-3", "1-2"][i] }));
   const HS = (XA.HS = {
-    list() { const l = Store.get("scores", null); return Array.isArray(l) && l.length ? l : DEFAULT_HS.slice(); },
+    list() { const l = Store.get("scores2", null); return Array.isArray(l) && l.length ? l : DEFAULT_HS.slice(); },
     rank(score) { if (score <= 0) return -1; const l = HS.list(); let i = 0; while (i < l.length && l[i].score >= score) i++; return i < 10 ? i : -1; },
-    add(name, score, stage) { const l = HS.list(), e = { name, score, stage, date: new Date().toISOString().slice(0, 10) }; l.push(e); l.sort((a, b) => b.score - a.score); const out = l.slice(0, 10); Store.set("scores", out); return out.indexOf(e); },
+    add(name, score, stage) { const l = HS.list(), e = { name, score, stage }; l.push(e); l.sort((a, b) => b.score - a.score); const o = l.slice(0, 10); Store.set("scores2", o); return o.indexOf(e); },
   });
+  const label = (n) => `${Math.floor(n / 3) + 1}-${(n % 3) + 1}`;
+  const reached = () => clamp(Store.get("reached", 0), 0, N - 1), reach = (n) => { if (!G.run.cheated && n > reached()) Store.set("reached", Math.min(n, N - 1)); };
+  const starsOf = (n) => (Store.get("stars", {}) || {})[n] || 0, bits = (m) => (m & 1) + ((m >> 1) & 1) + ((m >> 2) & 1);
+  function keepStars(n, m) { const s = Store.get("stars", {}) || {}; s[n] = (s[n] || 0) | m; Store.set("stars", s); }
 
-  /* ---------- Boot / title / options / controls / highscores ---------- */
+  /* ---------- Loading and title ---------- */
+  function floaters(g, t) { for (let i = 0; i < 26; i++) { const x = ((U.hash(i, 2) * W + t * (12 + 20 * U.hash(i, 5))) % (W + 60)) - 30, y = U.hash(i, 3) * H + Math.sin(t + i) * 18; Gfx.glow(g, x, y, 9 + 8 * Math.sin(t * 2 + i * 1.7), "rgba(255,240,170,1)", 0.6); } }
+  function logo(g, x, y, w, t) { const im = As.img.logo; if (!im) return; const h = (w * im.height) / im.width, b = Math.sin(t * 2) * 0.012; g.save(); g.translate(x, y + Math.sin(t * 1.6) * 6); g.rotate(Math.sin(t * 1.1) * 0.012); g.scale(1 + b, 1 - b); Gfx.glow(g, 0, 0, w * 0.52, "rgba(255,190,240,1)", 0.35); g.drawImage(im, -w / 2, -h / 2, w, h); g.restore(); }
+  function titleBack(g, t) { picture(g, "title", 1.035, Math.sin(t * 0.25) * 16, Math.cos(t * 0.31) * 9); floaters(g, t); }
   States.boot = {
-    t: 0,
-    enter() { this.t = 0; },
-    input() { if (this.t > 0.2 && (I.pressed.size || I.mouse.clicked || I.pad.pressed.size)) { A.init(); setState("title"); } },
-    update(dt) { this.t += dt; },
-    draw(ctx) {
-      back.draw(ctx);
-      drawLogo(ctx, this.t, 220);
-      if (Math.floor(this.t * 2) % 2 === 0) txt(ctx, "PRESS ANY KEY OR CLICK", W / 2, 440, 20, "#ffffff");
-      txt(ctx, "Keyboard · Mouse · Gamepad", W / 2, 490, 24, "#ffffff", "center", BODY);
+    t: 0, enter() { this.t = 0; As.start(); }, input() { if (As.ready && this.t > 0.3 && (I.pressed.size || I.mouse.clicked || I.pad.pressed.size)) { A.init(); go("title"); } }, update(dt) { this.t += dt; },
+    draw(g) {
+      if (As.img.title) titleBack(g, this.t); else { g.fillStyle = "#2a1450"; g.fillRect(0, 0, W, H); }
+      if (As.ready) { logo(g, W / 2, 158, 620, this.t); if (Math.floor(this.t * 1.8) % 2 === 0) big(g, "PRESS ANY KEY", W / 2, H - 74, 40, "#fff6b0"); } else { const f = As.total ? As.done / As.total : 0; big(g, "FLUFFING UP THE PILLOWS...", W / 2, H - 116, 30); g.fillStyle = "rgba(46,20,92,0.85)"; g.beginPath(); g.roundRect(W / 2 - 220, H - 84, 440, 30, 15); g.fill(); g.fillStyle = "#ff7ac0"; g.beginPath(); g.roundRect(W / 2 - 214, H - 78, Math.max(18, 428 * f), 18, 9); g.fill(); }
     },
   };
-
   States.title = {
     t: 0, idle: 0,
     menu: makeMenu([
-      { label: "START", action: () => { G.newGame(); setState("intro"); } },
-      { label: "HIGHSCORES", action: () => setState("highscores") },
-      { label: "OPTIONS", action: () => setState("options", "title") },
-      { label: "CONTROLS", action: () => setState("controls") },
-    ], W / 2, 340),
-    enter() { this.t = 0; this.idle = 0; A.tempo = 1; A.playSong("title"); XA.Main.setCursor(true); },
-    input() { if (I.pressed.size || I.mouse.moved || I.pad.pressed.size || I.pad.dir.size) this.idle = 0; menuInput(this.menu); },
-    update(dt) { this.t += dt; this.idle += dt; if (this.idle > 30) setState("highscores", { attract: true }); },
-    draw(ctx) {
-      back.draw(ctx);
-      drawLogo(ctx, this.t, 150);
-      menuDraw(ctx, this.menu, this.t);
-      txt(ctx, "An homage to the 1987 home computer classic The Great Giana Sisters. All graphics, music and code are original.", W / 2, H - 30, 18, "#ffffff", "center", BODY);
-      txt(ctx, "CC-BY-SA 3.0 wagiminator.github.io", W - 14, H - 10, 13, "#ffffff", "right", BODY);
-    },
+      { label: "CONTINUE", when: () => reached() > 0, action: () => { G.newGame(reached()); change("map"); } }, { label: "NEW DREAM", action: () => { G.newGame(0); change("story", { k: "in", next: () => change("map") }); } },
+      { label: "HIGHSCORES", action: () => go("highscores") }, { label: "OPTIONS", action: () => go("options", "title") }, { label: "CONTROLS", action: () => go("controls") },
+    ], W - 262, 322, 380, 56, 10),
+    enter() { this.t = 0; this.idle = 0; this.menu.sel = 0; A.setDuck(false); A.ambient(null, 0); A.playSong("title"); XA.Main.setCursor(true); for (const n of ["map", "st1"]) As.load(n); As.group(1); },
+    input() { if (I.pressed.size || I.mouse.moved || I.pad.pressed.size || I.pad.dir.size) this.idle = 0; menuInput(this.menu); }, update(dt) { this.t += dt; this.idle += dt; if (this.idle > 32) go("highscores", { attract: true }); },
+    draw(g) { titleBack(g, this.t); logo(g, W / 2, 158, 620, this.t); menuDraw(g, this.menu, this.t); txt(g, "An homage to the great jump-and-runs of the 8- and 16-bit years", 20, H - 44, 17, "#ffffff", "left"); txt(g, "CC BY-SA 3.0 wagiminator.github.io", 20, H - 20, 14, "#ffe8fa", "left"); },
   };
 
-  const pct = (v) => "■".repeat(Math.round(v * 10)) + "□".repeat(10 - Math.round(v * 10));
+  /* ---------- Options and controls ---------- */
+  const pct = (v) => "●".repeat(Math.round(v * 10)) + "○".repeat(10 - Math.round(v * 10));
+  function backdrop(g, from, t) { if (from === "play") { G.render(g); dim(g, 0.62); } else { titleBack(g, t); dim(g, 0.45); } }
   States.options = {
-    t: 0, back: "title",
+    t: 0, from: "title",
     menu: makeMenu([
-      { label: () => "MUSIC " + pct(A.musicVol), adjust: (d, wrap) => { let v = Math.round((A.musicVol + d * 0.1) * 10) / 10; if (wrap && v > 1) v = 0; A.setMusicVol(U.clamp(v, 0, 1)); A.sfx("menuMove"); } },
-      { label: () => "SOUND " + pct(A.sfxVol), adjust: (d, wrap) => { let v = Math.round((A.sfxVol + d * 0.1) * 10) / 10; if (wrap && v > 1) v = 0; A.setSfxVol(U.clamp(v, 0, 1)); A.sfx("gem"); } },
-      { label: () => "FULLSCREEN " + (document.fullscreenElement ? "ON" : "OFF"), action: () => XA.Main.toggleFullscreen() },
+      { label: () => "MUSIC  " + pct(A.musicVol), adjust: (d, w) => { let v = Math.round((A.musicVol + d * 0.1) * 10) / 10; if (w && v > 1) v = 0; A.setMusicVol(clamp(v, 0, 1)); A.sfx("move"); } },
+      { label: () => "SOUND  " + pct(A.sfxVol), adjust: (d, w) => { let v = Math.round((A.sfxVol + d * 0.1) * 10) / 10; if (w && v > 1) v = 0; A.setSfxVol(clamp(v, 0, 1)); A.sfx("gem"); } },
+      { label: () => "SCANLINES  " + (XA.Main.scanlines ? "ON" : "OFF"), adjust: () => { XA.Main.scanlines = !XA.Main.scanlines; Store.set("scanlines", XA.Main.scanlines); A.sfx("ok"); } },
+      { label: () => "FULLSCREEN  " + (document.fullscreenElement ? "ON" : "OFF"), action: () => XA.Main.toggleFullscreen() },
       { label: "BACK", action: () => States.options.leave() },
-    ], W / 2, 260, 620),
-    enter(b) { this.t = 0; this.back = b || "title"; this.menu.sel = 0; },
-    leave() { if (this.back === "play") setState("play", { resume: true }); else setState(this.back); },
-    input() { if (I.hit("back")) { A.sfx("menuBack"); this.leave(); return; } menuInput(this.menu); },
-    update(dt) { this.t += dt; },
-    draw(ctx) {
-      if (this.back === "play") { States.play.drawWorld(ctx); ctx.fillStyle = "rgba(30,10,50,0.75)"; ctx.fillRect(0, 0, W, H); } else back.draw(ctx);
-      txt(ctx, "OPTIONS", W / 2, 170, 36, "#ffe060");
-      menuDraw(ctx, this.menu, this.t);
-      txt(ctx, "◄ ► to change · F fullscreen · M mute", W / 2, H - 50, 24, "#ffffff", "center", BODY);
-    },
+    ], W / 2, 210, 640, 64, 14),
+    enter(b) { this.t = 0; this.from = b || "title"; this.menu.sel = 0; XA.Main.setCursor(true); }, leave() { if (this.from === "play") go("play", { resume: true }); else go(this.from); },
+    input() { if (I.hit("back")) { A.sfx("back"); this.leave(); return; } menuInput(this.menu); }, update(dt) { this.t += dt; },
+    draw(g) { backdrop(g, this.from, this.t); big(g, "OPTIONS", W / 2, 116, 66, "#fff06a"); menuDraw(g, this.menu, this.t); txt(g, "◄ ► to change · F fullscreen · M mute", W / 2, H - 46, 22); },
   };
-
   States.controls = {
-    t: 0,
-    enter() { this.t = 0; },
-    input() { if (I.hit("back") || I.hit("confirm") || I.mouse.clicked) { A.sfx("menuBack"); setState("title"); } },
-    update(dt) { this.t += dt; },
-    draw(ctx) {
-      back.draw(ctx);
-      ctx.fillStyle = "rgba(30,10,50,0.45)"; ctx.fillRect(0, 0, W, H);
-      txt(ctx, "CONTROLS", W / 2, 60, 32, "#ffe060");
-      const cols = [
-        ["KEYBOARD", [["Walk", "← → / A D"], ["Jump (hold = higher)", "↑ / W / Space / Y"], ["Shoot stars", "X / K / C / Shift"], ["Pause", "P / Esc"], ["Fullscreen · Mute", "F · M"]]],
-        ["MOUSE", [["Walk", "Point left or right of Lulu"], ["Jump", "Left button (hold = higher)"], ["Shoot stars", "Right button"]]],
-        ["GAMEPAD", [["Walk", "Stick / D-pad"], ["Jump", "A / Y / stick up"], ["Shoot stars", "B / X / RB / RT"], ["Pause", "Start"]]],
-      ];
-      cols.forEach(([head, rows], c) => {
-        const x = 60 + c * 400;
-        panel(ctx, x, 100, 380, 320);
-        txt(ctx, head, x + 190, 130, 16, "#80f0ff");
-        rows.forEach(([a, b], i) => { txt(ctx, a, x + 22, 174 + i * 48, 20, "#ffd0f0", "left", BODY, false); txt(ctx, b, x + 22, 198 + i * 48, 22, "#ffffff", "left", BODY, false); });
-      });
-      panel(ctx, 60, 440, W - 120, 200);
-      const tips = [
-        "Bump the star blocks from below. Collect 100 gems for an extra life.",
-        "Dream orb: wild hair that smashes bricks. Star wand: shoot bouncing stars.",
-        "Clock freezes enemies, lightning clears the screen, the bubble makes Lulu invincible.",
-        "Jump on enemies – but not on the spiky ones! Pillows are checkpoints.",
-        "Every world ends with a boss: stomp on it or shoot it with stars.",
-      ];
-      tips.forEach((s, i) => txt(ctx, s, W / 2, 472 + i * 34, 22, "#ffffff", "center", BODY, false));
-      if (Math.floor(this.t * 2) % 2 === 0) txt(ctx, "PRESS ANY BUTTON", W / 2, H - 36, 16, "#ffe0f4");
+    t: 0, enter() { this.t = 0; }, input() { if (I.hit("back") || click()) { A.sfx("back"); go("title"); } }, update(dt) { this.t += dt; },
+    draw(g) {
+      titleBack(g, this.t); dim(g, 0.5); big(g, "CONTROLS", W / 2, 50, 50, "#fff06a");
+      const cols = [["KEYBOARD", [["Walk / swim / climb", "Arrow keys / WASD"], ["Jump (hold = higher)", "Space / ↑ / W / Y"], ["Pillow bomb (in the air)", "↓ / S"], ["Shoot stars", "X / K / C / Shift"], ["Burrow · door", "↓ · ↑"], ["Pause · fullscreen · mute", "P / Esc · F · M"]]], ["GAMEPAD", [["Walk / swim / climb", "Stick / D-pad"], ["Jump (hold = higher)", "A / Y"], ["Pillow bomb (in the air)", "down"], ["Shoot stars", "B / X / RB / RT"], ["Burrow · door", "down · up"], ["Pause", "START"]]], ["MOUSE", [["Walk", "point left or right of Lulu"], ["Jump (hold = higher)", "left button"], ["Shoot stars", "right button"], ["Swim / fly", "follows the pointer"]]]];
+      cols.forEach(([h, rows], c) => { const x = 30 + c * 410; panel(g, x, 88, 400, 384); big(g, h, x + 200, 124, 27, "#9af0ff"); rows.forEach(([a, b], i) => { txt(g, a, x + 26, 164 + i * 51, 17, "#ffc8ee", "left", false); txt(g, b, x + 26, 186 + i * 51, 20, "#ffffff", "left", false); }); });
+      panel(g, 30, 486, 1220, 184); const T0 = [["b_gem", "Bump blocks from below."], ["gem0", "100 gems = extra life."], ["star0", "Three sleeping stars hide in every level."], ["i_cape", "Blanket cape: glide with JUMP, break bricks."], ["i_wand", "Star wand: shoot bouncing stars."], ["check1", "Pillows are checkpoints and heal a heart."]];
+      T0.forEach(([n, s], i) => { const x = 74 + (i % 2) * 600, y = 526 + Math.floor(i / 2) * 50; Gfx.spr(g, n, x + 10, n === "check1" ? y + 22 : y, { s: n[0] === "b" ? 0.62 : n === "check1" ? 0.46 : n === "star0" ? 0.7 : 0.85 }); txt(g, s, x + 48, y, 20, "#ffffff", "left", false); });
+      if (Math.floor(this.t * 2) % 2 === 0) txt(g, "PRESS ANY BUTTON", W / 2, H - 24, 20, "#fff6b0");
     },
   };
 
-  States.highscores = {
-    t: 0, mark: -1, attract: false,
-    enter(o) { this.t = 0; this.mark = o && o.mark !== undefined ? o.mark : -1; this.attract = !!(o && o.attract); if (!this.attract) { A.tempo = 1; A.playSong("title"); } XA.Main.setCursor(true); },
-    input() { if (this.t > 0.4 && (I.hit("back") || I.hit("confirm") || I.mouse.clicked || (this.attract && (I.pressed.size || I.pad.pressed.size)))) { A.sfx("menuBack"); setState("title"); } },
-    update(dt) { this.t += dt; if (this.attract && this.t > 12) setState("title"); },
-    draw(ctx) {
-      back.draw(ctx, 3);
-      txt(ctx, "SWEETEST DREAMERS", W / 2, 64, 30, "#ffe060");
-      panel(ctx, W / 2 - 400, 104, 800, 550, 0.8);
-      txt(ctx, "RANK", W / 2 - 340, 136, 14, "#80f0ff", "left"); txt(ctx, "NAME", W / 2 - 220, 136, 14, "#80f0ff", "left");
-      txt(ctx, "WORLD", W / 2 + 110, 136, 14, "#80f0ff"); txt(ctx, "SCORE", W / 2 + 360, 136, 14, "#80f0ff", "right");
-      HS.list().forEach((e, i) => {
-        const y = 184 + i * 46, hl = i === this.mark;
-        if (hl) { ctx.fillStyle = `rgba(255,120,200,${0.35 + 0.15 * Math.sin(this.t * 6)})`; ctx.fillRect(W / 2 - 380, y - 20, 760, 40); }
-        const col = hl ? "#fff7b0" : i < 3 ? "#ffd27a" : "#ffffff";
-        txt(ctx, `${i + 1}.`, W / 2 - 340, y, 16, col, "left"); txt(ctx, e.name, W / 2 - 220, y, 16, col, "left");
-        txt(ctx, String(e.stage), W / 2 + 110, y, 16, col); txt(ctx, U.fmt(e.score), W / 2 + 360, y, 16, col, "right");
-      });
-      txt(ctx, "Scores are saved in this browser.", W / 2, H - 30, 22, "#ffffff", "center", BODY);
+  /* ---------- Story pictures with a story teller ---------- */
+  const STORY = {
+    in: [["st1", "in1", "Lulu was just falling asleep, when suddenly..."], ["st2", "in2", "...a grumpy Nightmare climbed through her window and stole the morning clock!"], ["st3", "in3", "It broke into five golden pieces, scattered over the land of dreams. And without the clock, morning will never come."], ["st4", "in4", "\"Not in MY dream!\" said Lulu. And off she hopped."]],
+    end: [["en1", "en1", "When the storm was over, there was only a tiny little cloud. It could never fall asleep, because it was afraid of the dark."], ["en2", "en2", "So Lulu gave it the best thing against bad dreams: a hug."], ["en3", "en3", "The clock was whole again, the sun came up, and everybody danced."], ["en4", "en4", "Good morning, Lulu! And psst... don't wake the little cloud."]],
+  };
+  States.story = {
+    t: 0, i: 0, enter(o) { this.o = o; this.i = 0; this.t = 0; this.said = false; for (const p of STORY[o.k]) As.load(p[0]); A.playSong(o.k === "in" ? "story" : "ending"); A.setDuck(true); XA.Main.setCursor(true); },
+    leave() { A.hush(); A.setDuck(false); this.o.next(); },
+    next() { if (iris.cb) return; if (this.i >= STORY[this.o.k].length - 1) this.leave(); else { this.i++; this.t = 0; this.said = false; A.hush(); } },
+    input() { if (I.hit("back") || I.hit("pause")) { this.leave(); return; } if (this.t > 0.5 && click()) { A.sfx("ok"); this.next(); } },
+    update(dt) { const p = STORY[this.o.k][this.i]; if (!As.img[p[0]]) return; this.t += dt; if (!this.said && this.t > 0.5) { this.said = true; A.speak("v_" + p[1]); if (p[1] === "in2") A.sfx("mare", 0.6); if (p[1] === "en1") A.sfx("sob", 0.5); if (p[1] === "en3") A.sfx("cheer", 0.7); if (p[1] === "en4") A.sfx("ring", 0.35); } if (this.t > Math.max(5, p[2].length * 0.075 + 2.6)) this.next(); },
+    draw(g) {
+      const L0 = STORY[this.o.k], p = L0[this.i], t = this.t, z = 1.02 + t * 0.008; picture(g, p[0], z, (this.i % 2 ? 1 : -1) * t * 2.2, 0); if (this.t < 0.6) { g.globalAlpha = 1 - this.t / 0.6; if (this.i) picture(g, L0[this.i - 1][0], 1.06); else { g.fillStyle = "#1c0838"; g.fillRect(0, 0, W, H); } g.globalAlpha = 1; }
+      floaters(g, performance.now() / 1000); const l = g.createLinearGradient(0, H - 230, 0, H); l.addColorStop(0, "rgba(28,8,56,0)"); l.addColorStop(0.5, "rgba(28,8,56,0.72)"); l.addColorStop(1, "rgba(28,8,56,0.92)"); g.fillStyle = l; g.fillRect(0, H - 230, W, 230);
+      const n = Math.floor(Math.max(0, t - 0.4) * 34); wrap(g, p[2], W / 2, H - 108, 1050, 40, 31, "#fff8e0", "center", n); txt(g, "JUMP: next · ESC: skip", W - 20, H - 18, 15, "#ffd0f0", "right"); for (let i = 0; i < L0.length; i++) Gfx.spr(g, "q_star", W / 2 - 60 + i * 40, H - 24, { s: i === this.i ? 0.7 : 0.42, a: i <= this.i ? 1 : 0.4 });
     },
   };
 
-  /* ---------- World intro card ---------- */
-  States.intro = {
-    t: 0,
-    enter(o) { this.t = 0; this.check = o && o.check; A.stopMusic(); A.jingle("start"); XA.Main.setCursor(true); },
-    input() { if (this.t > 0.6 && (I.hit("confirm") || I.hit("jump") || I.mouse.clicked)) this.go(); },
-    go() { G.startLevel(G.run.world, G.run.level, this.check); setState("play", {}); },
-    update(dt) { this.t += dt; if (this.t > 2.6) this.go(); },
-    draw(ctx) {
-      const w = G.run.world, wd = Gfx.WORLDS[w];
-      back.draw(ctx, w);
-      ctx.fillStyle = "rgba(30,10,50,0.55)"; ctx.fillRect(0, 0, W, H);
-      txt(ctx, `WORLD ${w + 1}-${G.run.level + 1}`, W / 2, 230, 44, "#ffe060");
-      txt(ctx, wd.name.toUpperCase(), W / 2, 300, 22, "#ffffff");
-      if (G.run.level === 2) txt(ctx, "A BOSS IS WAITING AT THE END!", W / 2, 350, 14, "#ff8ac8");
-      const hx = W / 2 - 50, hy = 440;
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(Gfx.hero[G.run.power > 0 ? 1 : 0].idle, hx, hy, 88, 104);
-      ctx.imageSmoothingEnabled = true;
-      txt(ctx, `× ${G.run.lives}`, W / 2 + 70, hy + 60, 24, "#ffffff", "left");
+  /* ---------- The world map: a patchwork quilt ---------- */
+  const NODE = [[130, 490], [185, 580], [330, 578], [450, 607], [655, 576], [762, 540], [900, 490], [1036, 447], [890, 425], [760, 368], [597, 310], [728, 224], [850, 195], [946, 222], [1040, 180]];
+  const WAY = { 0: [[165, 530]], 2: [[400, 585]], 3: [[520, 630], [600, 615]], 5: [[800, 502]], 6: [[1010, 494], [1052, 472]], 7: [[975, 442]], 8: [[850, 398], [820, 368]], 9: [[690, 368], [640, 332]], 10: [[660, 262]], 11: [[790, 202]] };
+  States.map = {
+    t: 0, sel: 0, x: 0, y: 0, enter(o) { this.t = 0; this.new = o && o.fresh; this.sel = clamp(G.run.level, 0, Math.max(reached(), G.run.level)); const q = NODE[this.new && this.sel > 0 ? this.sel - 1 : this.sel]; this.x = q[0]; this.y = q[1]; this.path = this.new && this.sel > 0 ? [...(WAY[this.sel - 1] || []), NODE[this.sel]] : []; A.setDuck(false); A.playSong("story"); A.ambient(null, 0); XA.Main.setCursor(true); this.load(); },
+    load() { G.need(this.sel); }, max() { return Math.max(reached(), G.run.level, G.cheat ? N - 1 : 0); },
+    move(d) { const n = this.sel + d; if (n < 0 || n > this.max() || this.path.length) { A.sfx("bump", 0.5); return; } const w = d > 0 ? WAY[this.sel] || [] : [...(WAY[n] || [])].reverse(); this.sel = n; this.path = [...w, NODE[n]]; A.sfx("move"); this.load(); },
+    play() { if (iris.cb || this.path.length) return; G.run.level = this.sel; A.sfx("ok"); A.stopMusic(0.5); const n = this.sel; change("card", {}, NODE[n][0], NODE[n][1] - 30); },
+    input() { if (I.hit("back")) { A.sfx("back"); change("title"); return; } if (I.hit("right") || I.hit("up")) this.move(1); else if (I.hit("left") || I.hit("down")) this.move(-1); if (I.mouse.clicked) { let b = -1; NODE.forEach((q, i) => { if (Math.hypot(I.mouse.x - q[0], I.mouse.y - q[1]) < 34 && i <= this.max()) b = i; }); if (b === this.sel) this.play(); else if (b >= 0) { this.sel = b; this.path = [NODE[b]]; A.sfx("move"); this.load(); } } if (I.hit("confirm") || I.pressed.has("Space") || I.pad.pressed.has(0)) this.play(); },
+    update(dt) { this.t += dt; if (this.path.length && (!this.new || this.t > 0.9)) { const q = this.path[0], d = Math.hypot(q[0] - this.x, q[1] - this.y), v = 330 * dt; this.f = q[0] < this.x ? -1 : 1; if (d <= v) { this.x = q[0]; this.y = q[1]; this.path.shift(); if (!this.path.length) A.sfx("check", 0.5); } else { this.x += ((q[0] - this.x) / d) * v; this.y += ((q[1] - this.y) / d) * v; } } },
+    draw(g) {
+      picture(g, "map"); const t = this.t + 1, m = this.max(); g.fillStyle = "rgba(28,8,56,0.12)"; g.fillRect(0, 0, W, H); floaters(g, t);
+      NODE.forEach((q, i) => { const on = i <= m, done = i < Math.max(reached(), 0) || starsOf(i) > 0, boss = i % 3 === 2, r = (boss ? 25 : 20) + (i === this.sel ? 2 + Math.sin(t * 5) * 2 : 0); if (i === this.sel) Gfx.glow(g, q[0], q[1], 76, "rgba(255,240,150,1)", 0.8); g.fillStyle = "#3a1450"; g.beginPath(); g.ellipse(q[0], q[1] + 4, r + 4, r * 0.8 + 4, 0, 0, TAU); g.fill(); g.fillStyle = !on ? "#7a7090" : done ? "#ffd84a" : "#ff6ab0"; g.beginPath(); g.ellipse(q[0], q[1], r, r * 0.8, 0, 0, TAU); g.fill(); g.fillStyle = "rgba(255,255,255,0.45)"; g.beginPath(); g.ellipse(q[0] - r * 0.2, q[1] - r * 0.35, r * 0.5, r * 0.2, -0.2, 0, TAU); g.fill(); if (boss) big(g, "!", q[0], q[1], 26, "#ffffff"); const b = starsOf(i); if (on) for (let k = 0; k < 3; k++) Gfx.spr(g, "q_star", q[0] - 16 + k * 16, q[1] + r * 0.8 + 12, { s: 0.4, a: (b >> k) & 1 ? 1 : 0.28 }); });
+      const mv = this.path.length > 0; Gfx.spr(g, mv ? Gfx.fr("l_run", t, 16) : Gfx.fr("l_idle", t, 10), this.x, this.y + 4, { s: 0.78, sx: this.f || 1 });
+      const d = L.DEFS[this.sel], w = L.WORLDS[d.world]; panel(g, 24, 22, 560, 118, 0.88); big(g, `WORLD ${label(this.sel)}`, 48, 56, 32, "#fff06a", "left"); txt(g, w.name.toUpperCase(), 236, 58, 18, "#9af0ff", "left"); big(g, d.name, 48, 100, 33, "#ffffff", "left"); const b = starsOf(this.sel); for (let k = 0; k < 3; k++) Gfx.spr(g, "star0", 462 + k * 42, 57, { s: 0.62, a: (b >> k) & 1 ? 1 : 0.22 });
+      let sum = 0; for (let i = 0; i < N; i++) sum += bits(starsOf(i)); panel(g, W - 316, H - 82, 292, 60, 0.88); Gfx.spr(g, "star0", W - 280, H - 52, { s: 0.68 }); big(g, `${sum} / ${N * 3}`, W - 250, H - 51, 30, "#fff06a", "left"); Gfx.spr(g, "i_heart", W - 82, H - 52, { s: 0.62 }); big(g, "×" + G.run.lives, W - 42, H - 51, 26);
+      txt(g, "◄ ► choose · JUMP play · ESC title", 30, H - 22, 18, "#ffffff", "left");
     },
+  };
+
+  /* ---------- Level card ---------- */
+  States.card = {
+    t: 0, ok: false, enter(o) { this.t = 0; this.o = o || {}; this.ok = false; const n = G.run.level; A.prepare(L.DEFS[n].music); G.need(n).then(() => { this.ok = true; }); XA.Main.setCursor(false); },
+    input() { if (this.ok && this.t > 0.7 && click()) this.start(); }, start() { if (iris.cb) return; change("play", this.o); }, update(dt) { this.t += dt; if (this.ok && this.t > 2.4) this.start(); },
+    draw(g) { const n = G.run.level, d = L.DEFS[n], t = this.t, k = 1 - Math.pow(1 - clamp(t * 2.2, 0, 1), 3); const im = As.img["sky" + d.sky]; if (im) { const h = d.tower ? (W * im.height) / im.width : H, w = d.tower ? W : (h * im.width) / im.height; g.drawImage(im, d.tower ? 0 : -(w - W) * (0.3 + t * 0.02), d.tower ? -(h - H) * 0.8 : 0, w, h); } else { g.fillStyle = "#2a1450"; g.fillRect(0, 0, W, H); } dim(g, 0.38); floaters(g, t); g.save(); g.translate((1 - k) * -700, 0); big(g, `WORLD ${label(n)}`, W / 2, 190, 44, "#9af0ff"); g.restore(); g.save(); g.translate((1 - k) * 900, 0); big(g, d.name, W / 2, 268, 76, "#fff06a"); g.restore(); g.globalAlpha = clamp(t * 2 - 1, 0, 1); txt(g, d.sub, W / 2, 344, 30, "#ffffff"); g.globalAlpha = 1; Gfx.spr(g, Gfx.fr("l_run", t, 16), W / 2 - 70, 560, { s: 1.5 }); big(g, "× " + G.run.lives, W / 2 + 70, 510, 48, "#ffffff", "left"); if (!this.ok) txt(g, "dreaming up...", W / 2, H - 40, 20, "#ffd0f0"); },
   };
 
   /* ---------- Play ---------- */
   States.play = {
-    paused: false,
+    paused: false, t: 0,
     pauseMenu: makeMenu([
-      { label: "RESUME", action: () => { States.play.paused = false; } },
-      { label: "OPTIONS", action: () => setState("options", "play") },
-      { label: "QUIT TO TITLE", action: () => { States.play.paused = false; setState("title"); } },
-    ], W / 2, 320, 520),
-    enter(o) {
-      if (o && o.resume) { this.paused = true; return; }
-      this.paused = false; this.done = false;
-      G.onDeath = () => this.death();
-    },
-    pause() { if (!this.paused && !G.p.dead && G.phase === "play") { this.paused = true; this.pauseMenu.sel = 0; A.sfx("menuBack"); } },
-    death() {
-      if (this.done) return;
-      this.done = true;
-      const r = G.run;
-      r.power = 0;
-      if (r.lives > 1) { r.lives--; setState("intro", { check: G.checkX !== null ? G.checkX : undefined }); }
-      else { r.lives = 0; setState("gameover"); }
-    },
+      { label: "RESUME", action: () => { States.play.paused = false; A.setDuck(false); } }, { label: "OPTIONS", action: () => go("options", "play") }, { label: "WORLD MAP", action: () => { States.play.paused = false; A.setDuck(false); A.stopMusic(); change("map"); } }, { label: "QUIT TO TITLE", action: () => { States.play.paused = false; A.setDuck(false); A.stopMusic(); change("title"); } },
+    ], W / 2, 270, 460, 62, 14),
+    enter(o) { if (o && o.resume) { this.paused = true; return; } this.paused = false; this.done = false; this.t = 0; this.ct = 0; this.cnt = null; G.start(G.run.level, o && o.at); XA.Main.setCursor(false); },
+    pause() { if (!this.paused && C.s && !C.s.p.dead && C.s.phase === "play" && !iris.cb) { this.paused = true; this.pauseMenu.sel = 0; A.sfx("back"); A.setDuck(true); A.ambient(null, 0); } },
+    skip() { if (this.done || iris.cb) return; this.done = true; G.run.cheated = true; A.stopMusic(); this.forward(); },
+    forward() { const n = G.run.level; if (n >= N - 1) { change("story", { k: "end", next: () => change("ending") }); return; } reach(n + 1); G.run.level = n + 1; change("map", { fresh: true }); },
     input() {
-      if (this.paused) { if (I.hit("pause") || I.hit("back")) { this.paused = false; return; } menuInput(this.pauseMenu); return; }
-      if (I.hit("pause")) this.pause();
+      if (this.paused) { if (I.hit("pause") || I.hit("back")) { this.paused = false; A.setDuck(false); A.sfx("ok"); return; } menuInput(this.pauseMenu); return; }
+      if (I.hit("pause")) { this.pause(); return; } if (G.cheat && I.pressed.has("KeyQ")) { this.skip(); return; } G.input();
     },
     update(dt) {
-      XA.Main.setCursor(this.paused);
-      if (this.paused) return;
-      G.update(dt);
-      if (G.phase === "clear") {
-        // count the remaining time into points
-        if (G.phaseT > 1 && G.time > 0) { const d = Math.min(G.time, dt * 60); G.time -= d; G.addScore(Math.round(d * 50)); A.sfx("tick"); }
-        if (G.phaseT > 1 && G.time <= 0 && !this.done) {
-          this.clearT = (this.clearT || 0) + dt;
-          if (this.clearT > 1.5) {
-            this.done = true; this.clearT = 0;
-            const r = G.run;
-            G.addScore(1000);
-            if (r.level < 2) r.level++;
-            else if (r.world < 3) { r.world++; r.level = 0; }
-            else { setState("ending"); return; }
-            setState("intro");
-          }
-        }
-      }
+      XA.Main.setCursor(this.paused || G.mouseMode); if (this.paused) return; this.t += dt; const s = C.s; G.update(dt); if (G.bot === null) { const i = C.inp; if (i) { i.jumpHit = i.fire = i.dHit = false; } }
+      if (s.p.dead > 2.1 && !this.done) { this.done = true; const r = G.run; r.lives--; r.power = 0; r.hearts = 3; if (r.lives > 0) { const at = C.s.check; change("play", { at }, W / 2, H / 2); } else change("gameover"); }
+      if (s.phase === "clear" && s.phaseT > 1.6) { if (!this.cnt) this.cnt = { time: Math.floor(s.time), t: 0 }; this.cnt.t += dt; if (this.cnt.t > 0.6 && s.time > 0) { const d = Math.min(s.time, dt * 130); s.time -= d; C.score(Math.round(d * 50)); if (Math.floor(this.cnt.t * 18) !== Math.floor((this.cnt.t - dt) * 18)) A.sfx("tick"); } if (s.time <= 0) { this.ct += dt; if (this.ct > 1.5 && !this.done) { this.done = true; const n = G.run.level; if (!G.run.cheated) keepStars(n, s.got); if (bits(s.got) === 3) C.score(10000); G.run.hearts = 3; this.forward(); } } }
     },
-    drawWorld(ctx) { G.render(bg); blit(ctx); hud(ctx); },
-    draw(ctx) {
-      this.drawWorld(ctx);
-      if (G.phase === "clear") txt(ctx, "SWEET DREAMS!", W / 2, 200, 40, "#ffe060");
-      if (this.paused) {
-        ctx.fillStyle = "rgba(30,10,50,0.72)"; ctx.fillRect(0, 0, W, H);
-        txt(ctx, "PAUSE", W / 2, 230, 44, "#ffe060");
-        menuDraw(ctx, this.pauseMenu, performance.now() / 1000);
-      }
+    draw(g) {
+      G.render(g); const s = C.s; hud(g, s, this.t);
+      if (this.t < 2.4 && !this.paused) { const a = clamp(Math.min(this.t * 3, (2.4 - this.t) * 2), 0, 1); g.globalAlpha = a; big(g, G.lv.def.name, W / 2, 190, 52, "#fff06a"); g.globalAlpha = 1; }
+      if (s.phase === "clear" && s.phaseT > 1.2) { const k = clamp((s.phaseT - 1.2) * 3, 0, 1), y = -340 + 480 * (1 - Math.pow(1 - k, 3)); panel(g, W / 2 - 300, y, 600, 300, 0.9); big(g, s.boss ? "SWEET DREAMS!" : "SLEEP TIGHT!", W / 2, y + 52, 50, "#fff06a"); for (let i = 0; i < 3; i++) { const on = (s.got >> i) & 1; Gfx.spr(g, on ? Gfx.fr("star", s.t + i, 10) : "star0", W / 2 - 100 + i * 100, y + 134, { s: on ? 1.25 + 0.08 * Math.sin(s.t * 5 + i) : 1.1, a: on ? 1 : 0.2 }); } txt(g, "TIME BONUS", W / 2 - 200, y + 212, 24, "#9af0ff", "left"); big(g, U.fmt(Math.floor(s.time) * 50), W / 2 + 200, y + 212, 30, "#ffffff", "right"); txt(g, "SCORE", W / 2 - 200, y + 254, 24, "#9af0ff", "left"); big(g, U.fmt(G.run.score), W / 2 + 200, y + 254, 32, "#fff06a", "right"); }
+      if (this.paused) { dim(g, 0.55); big(g, "PAUSED", W / 2, 190, 76, "#fff06a"); menuDraw(g, this.pauseMenu, performance.now() / 1000); }
     },
   };
-
-  function hud(ctx) {
-    const r = G.run;
-    ctx.fillStyle = "rgba(40,10,60,0.45)"; ctx.fillRect(0, 0, W, 56);
-    txt(ctx, "SCORE", 24, 18, 12, "#ffd0f0", "left");
-    txt(ctx, String(r.score).padStart(7, "0"), 24, 40, 18, "#ffffff", "left");
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(Gfx.spr.gem[0], 300, 14, 30, 30);
-    txt(ctx, `× ${String(r.gems).padStart(2, "0")}`, 340, 31, 18, "#ffffff", "left");
-    ctx.drawImage(Gfx.hero[0].idle, 470, 4, 40, 48);
-    txt(ctx, `× ${r.lives}`, 516, 31, 18, "#ffffff", "left");
-    if (r.power >= 1) ctx.drawImage(Gfx.spr[r.power >= 2 ? "wand" : "orb"], 620, 12, 32, 32);
-    ctx.imageSmoothingEnabled = true;
-    txt(ctx, `WORLD ${r.world + 1}-${r.level + 1}`, 860, 31, 16, "#ffffff");
-    txt(ctx, "TIME", W - 24, 18, 12, "#ffd0f0", "right");
-    txt(ctx, String(Math.ceil(G.time)), W - 24, 40, 18, G.time < 30 && Math.floor(G.t * 4) % 2 ? "#ff6a6a" : "#ffffff", "right");
-    if (G.freeze > 0) txt(ctx, "❄ " + Math.ceil(G.freeze), W / 2 + 200, 80, 14, "#a0e0ff");
-    if (G.shield > 0) txt(ctx, "◯ " + Math.ceil(G.shield), W / 2 + 280, 80, 14, "#ffb0f0");
-    if (G.boss && !G.boss.dead) {
-      const b = G.boss;
-      txt(ctx, b.name, W / 2, 84, 14, "#ffb0d0");
-      ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(W / 2 - 200, 100, 400, 14);
-      ctx.fillStyle = "#ff4a8a"; ctx.fillRect(W / 2 - 198, 102, 396 * Math.max(0, b.hp / b.maxHp), 10);
-    }
+  function hud(g, s, t) {
+    const r = G.run, p = s.p; for (let i = 0; i < 3; i++) { const on = i < r.hearts, b = on && r.hearts === 1 ? 1 + 0.12 * Math.sin(t * 9) : 1; Gfx.spr(g, "i_heart", 38 + i * 46, 36, { s: 0.8 * b, a: on ? 1 : 0.25 }); }
+    Gfx.spr(g, "l_idle0", 40, 118, { s: 0.42 }); big(g, "×" + r.lives, 66, 98, 26, "#ffffff", "left"); if (r.power > 0) Gfx.spr(g, r.power > 1 ? "i_wand" : "i_cape", 142, 96, { s: 0.72 });
+    Gfx.spr(g, Gfx.fr("gem", t, 10), 212, 37); big(g, "×" + String(r.gems).padStart(2, "0"), 236, 38, 30, "#ffffff", "left"); for (let i = 0; i < 3; i++) Gfx.spr(g, "star0", 338 + i * 40, 36, { s: 0.55, a: (s.got >> i) & 1 ? 1 : 0.25 });
+    big(g, String(r.score).padStart(7, "0"), W - 24, 36, 34, "#ffffff", "right"); const low = s.time < 30; big(g, "⏱".slice(1) + String(Math.ceil(s.time)), W - 24, 78, 26, low && Math.floor(t * 4) % 2 ? "#ff6a6a" : "#fff06a", "right"); txt(g, "TIME", W - 84, 78, 16, "#ffd0f0", "right");
+    if (G.cheat) txt(g, "DAYDREAM · Q skips the level", W / 2, H - 14, 15, "#fff6b0");
+    let y = 92; for (const [n, v, m] of [["i_clock", s.freeze, 8], ["i_bubble", s.shield, 10], ["lamp1", s.light < 1000 && G.lv.def.dark ? s.light : 0, 9]]) if (v > 0) { Gfx.spr(g, n, W / 2 - 90, n === "lamp1" ? y + 22 : y, { s: 0.55 }); g.fillStyle = "rgba(46,20,92,0.8)"; g.beginPath(); g.roundRect(W / 2 - 62, y - 9, 170, 18, 9); g.fill(); g.fillStyle = "#8ae8ff"; g.beginPath(); g.roundRect(W / 2 - 59, y - 6, Math.max(12, 164 * clamp(v / m, 0, 1)), 12, 6); g.fill(); y += 40; }
+    const b = s.boss; if (b && !b.dead && b.st !== "in" && !b.sad) { const w = 460; big(g, C.Boss.DEF[b.n].name, W / 2, 32, 27, "#ffd0f0"); g.fillStyle = "rgba(46,20,92,0.9)"; g.strokeStyle = "#ffcdf0"; g.lineWidth = 3; g.beginPath(); g.roundRect(W / 2 - w / 2, 50, w, 22, 11); g.fill(); g.stroke(); const f = clamp(b.hp / b.max, 0, 1); const l = g.createLinearGradient(0, 50, 0, 72); l.addColorStop(0, "#ff9ac8"); l.addColorStop(1, "#e8306a"); g.fillStyle = l; g.beginPath(); g.roundRect(W / 2 - w / 2 + 4, 54, Math.max(14, (w - 8) * f), 14, 7); g.fill(); }
+    if (s.tip && s.t - s.tip[1] < 0.4) { g.font = `600 24px ${BODY}`; const w = Math.min(1100, g.measureText(s.tip[0]).width + 70); panel(g, W / 2 - w / 2, H - 116, w, 66, 0.86); txt(g, s.tip[0], W / 2, H - 82, 24, "#ffffff", "center", false); }
   }
 
-  /* ---------- Game over and ending ---------- */
-  function afterGame() {
-    const r = G.run, rank = r.cheated ? -1 : HS.rank(r.score);
-    if (rank >= 0) setState("nameentry"); else setState("highscores");
-  }
+  /* ---------- Game over, ending ---------- */
+  function afterGame() { const r = G.run, k = r.cheated ? -1 : HS.rank(r.score); change(k >= 0 ? "nameentry" : "highscores"); }
   States.gameover = {
-    t: 0,
-    enter() { this.t = 0; A.tempo = 1; A.jingle("gameover"); XA.Main.setCursor(true); },
-    input() { if (this.t > 1.5 && (I.hit("confirm") || I.mouse.clicked || I.hit("back"))) afterGame(); },
-    update(dt) { this.t += dt; if (this.t > 7) afterGame(); },
-    draw(ctx) {
-      const g = bg, t = this.t;
-      g.fillStyle = "#14103a"; g.fillRect(0, 0, LW, LH);
-      for (let i = 0; i < 40; i++) { g.fillStyle = "#ffffff"; g.fillRect((i * 73) % LW, (i * 37) % 120, 1, 1); }
-      // Lulu fell out of bed
-      g.fillStyle = "#8a5a2a"; g.fillRect(170, 120, 90, 30); g.fillStyle = "#ffffff"; g.fillRect(172, 112, 86, 12); g.fillStyle = "#ff8ac0"; g.fillRect(200, 114, 58, 10);
-      g.save(); g.translate(130, 150); g.rotate(Math.PI / 2); g.drawImage(Gfx.hero[0].sleep[Math.floor(t * 1.5) % 2], -11, -24); g.restore();
-      g.fillStyle = "#ffffff"; g.font = "8px monospace"; g.fillText("z", 110 + Math.sin(t * 2) * 3, 120 - (t * 10) % 20);
-      blit(ctx);
-      txt(ctx, "GAME OVER", W / 2, 160, 56, "#ff6ab0");
-      txt(ctx, "Lulu fell out of bed...", W / 2, 230, 26, "#ffffff", "center", BODY);
-      txt(ctx, `SCORE ${U.fmt(G.run.score)}`, W / 2, H - 80, 22, "#ffe060");
-    },
+    t: 0, menu: null, enter() { this.t = 0; As.load("over"); A.stopMusic(); A.sfx("yawn"); A.playSong("story"); A.ambient(null, 0); XA.Main.setCursor(true); }, input() { if (this.t > 1.4 && (click() || I.hit("back"))) afterGame(); }, update(dt) { this.t += dt; if (this.t > 12) afterGame(); },
+    draw(g) { picture(g, "over", 1.02 + this.t * 0.004); const l = g.createLinearGradient(0, 0, 0, 260); l.addColorStop(0, "rgba(28,8,56,0.85)"); l.addColorStop(1, "rgba(28,8,56,0)"); g.fillStyle = l; g.fillRect(0, 0, W, 260); big(g, "GAME OVER", W / 2, 84, 84, "#ff7ac0"); txt(g, "Lulu fell out of bed. You can CONTINUE on the title screen.", W / 2, 160, 28); big(g, "SCORE " + U.fmt(G.run.score), W / 2, H - 50, 40, "#fff06a"); },
   };
-
+  const CAST = [["l_cheer", "LULU", 1.5], ["bertha", "BIG BERTHA", 0.42], ["bug", "LADY GRIM", 1.5], ["bee", "CAPTAIN BUZZ", 1.4], ["bToad", "GRUMPY TOADSTOOL", 0.62], ["bat", "FLAPSTER", 1.3], ["miner", "DIGBY", 1.3], ["jellyf", "MADAME BLUB", 1.3], ["bMole", "MOLE KING ROCKBERT", 0.62], ["gummy", "GUMBERT", 1.4], ["muffin", "MUFFIN MISCHIEF", 1.3], ["bBlob", "BUBBLEGUM BLOB", 0.7], ["gob", "THE BIG GOBSTOPPER", 0.4], ["soldier", "SERGEANT CORK", 1.2], ["ball", "BOUNCY BO", 1.5], ["bJack", "JOLLY JACK", 0.66], ["ghost", "LEFT SOCK", 1.4], ["clocky", "TICKY TOCKY", 1.4], ["cloudlet", "THE LITTLE NIGHTMARE", 1.1]];
   States.ending = {
-    t: 0,
-    enter() { this.t = 0; A.tempo = 1; A.jingle("victory"); setTimeout(() => { if (XA.Main.state === "ending") A.playSong("title"); }, 4500); XA.Main.setCursor(true); G.addScore(G.run.lives * 5000); },
-    input() { if (this.t > 5 && (I.hit("confirm") || I.mouse.clicked)) afterGame(); },
-    update(dt) { this.t += dt; },
-    draw(ctx) {
-      const g = bg, t = this.t, dawn = Math.min(1, t / 6);
-      const gr = g.createLinearGradient(0, 0, 0, LH);
-      gr.addColorStop(0, `rgb(${20 + dawn * 120},${16 + dawn * 160},${58 + dawn * 170})`); gr.addColorStop(1, `rgb(${74 + dawn * 180},${42 + dawn * 160},${122 + dawn * 60})`);
-      g.fillStyle = gr; g.fillRect(0, 0, LW, LH);
-      g.fillStyle = "#ffe080"; g.beginPath(); g.arc(250, 140 - dawn * 70, 16, 0, TAU); g.fill();
-      // bedroom window frame
-      g.fillStyle = "#8a5a3a"; g.fillRect(0, 0, LW, 10); g.fillRect(0, 0, 10, LH); g.fillRect(LW - 10, 0, 10, LH); g.fillRect(155, 0, 10, 130); g.fillRect(0, 125, LW, 10);
-      g.fillStyle = "#5a3a2a"; g.fillRect(0, 135, LW, 45);
-      g.fillStyle = "#ffffff"; g.fillRect(60, 140, 120, 20); g.fillStyle = "#ff8ac0"; g.fillRect(90, 142, 90, 16);
-      const H = Gfx.hero[0];
-      g.drawImage(t < 4 ? H.sleep[Math.floor(t * 1.5) % 2] : t < 5 ? H.blink : H.win[Math.floor(t * 3) % 2], 64, 120);
-      blit(ctx);
-      txt(ctx, "GOOD MORNING, LULU!", W / 2, 90, 34, "#ffe060");
-      if (t > 2) txt(ctx, "The Nightmare is gone and every dream is sweet again.", W / 2, 150, 26, "#ffffff", "center", BODY);
-      if (t > 3) txt(ctx, `FINAL SCORE ${U.fmt(G.run.score)}`, W / 2, H - 110, 22, "#ffffff");
-      if (t > 5 && Math.floor(t * 2) % 2) txt(ctx, "PRESS JUMP", W / 2, H - 50, 16, "#ffe0f4");
+    t: 0, enter() { this.t = 0; G.run.score += G.run.cheated ? 0 : G.run.lives * 5000; for (let i = 1; i < 6; i++) As.group(i); As.load("en3"); A.playSong("ending"); XA.Main.setCursor(true); }, input() { if (this.t > 2 && (I.hit("confirm") || I.hit("back") || I.mouse.clicked)) afterGame(); }, update(dt) { this.t += dt; if (this.t > CAST.length * 2.6 + 16) afterGame(); },
+    draw(g) {
+      const t = this.t; picture(g, "en3", 1.05, Math.sin(t * 0.2) * 14, 0); dim(g, 0.5); floaters(g, t); const k = Math.floor((t - 1) / 2.6), f = ((t - 1) / 2.6) % 1;
+      if (t < 1) return; if (k < CAST.length) { const [n, name, s] = CAST[k], x = W / 2 + (f < 0.16 ? Math.pow(1 - f / 0.16, 2) * 800 : f > 0.86 ? -Math.pow((f - 0.86) / 0.14, 2) * 900 : 0), c = Gfx.size(n + "0"); big(g, "STARRING", W / 2, 96, 34, "#9af0ff"); if (As.pages[As.FR[n + "0"][0]]) { g.save(); g.fillStyle = "rgba(20,0,40,0.3)"; g.beginPath(); g.ellipse(x, 500, c[0] * s * 0.42, 16, 0, 0, TAU); g.fill(); g.restore(); const fl = ["bee", "bat", "jellyf", "ghost", "cloudlet", "gob"].includes(n); Gfx.spr(g, Gfx.fr(n, t, 12), x, fl ? 380 + Math.sin(t * 3) * 14 : 500, { s: s * 1.25 }); } big(g, name, x, 580, 54, "#fff06a"); }
+      else { big(g, "THE END", W / 2, 210, 110, "#fff06a"); txt(g, "Thank you for dreaming along!", W / 2, 320, 36); let q = 0; for (let i = 0; i < N; i++) q += bits(starsOf(i)); Gfx.spr(g, Gfx.fr("star", t, 10), W / 2 - 80, 410, { s: 1.1 }); big(g, `${q} / ${N * 3}`, W / 2 - 34, 412, 44, "#ffffff", "left"); if (q >= N * 3) txt(g, "You have woken every star. You are the queen of dreams!", W / 2, 470, 28, "#ffd0f0"); big(g, "SCORE " + U.fmt(G.run.score), W / 2, 560, 48); }
     },
   };
 
-  /* ---------- Name entry ---------- */
+  /* ---------- Highscores and name entry ---------- */
+  States.highscores = {
+    t: 0, mark: -1, enter(o) { this.t = 0; this.mark = o && o.mark !== undefined ? o.mark : -1; this.attract = !!(o && o.attract); if (!this.attract) A.playSong("title"); XA.Main.setCursor(true); }, input() { if (this.t > 0.4 && (I.hit("back") || click() || (this.attract && (I.pressed.size || I.pad.pressed.size)))) { A.sfx("back"); go("title"); } }, update(dt) { this.t += dt; if (this.attract && this.t > 12) go("title"); },
+    draw(g) { titleBack(g, this.t); dim(g, 0.42); big(g, "SWEETEST DREAMERS", W / 2, 58, 56, "#fff06a"); panel(g, W / 2 - 410, 104, 820, 552, 0.86); [["RANK", -350, "left"], ["NAME", -230, "left"], ["WORLD", 120, "center"], ["SCORE", 360, "right"]].forEach(([s, x, a]) => txt(g, s, W / 2 + x, 138, 19, "#9af0ff", a, false)); HS.list().forEach((e, i) => { const y = 182 + i * 46, hl = i === this.mark; if (hl) { g.fillStyle = `rgba(255,120,200,${0.45 + 0.2 * Math.sin(this.t * 6)})`; g.beginPath(); g.roundRect(W / 2 - 380, y - 21, 760, 42, 16); g.fill(); } const c = i < 3 ? "#fff06a" : "#ffffff"; big(g, i + 1 + ".", W / 2 - 350, y, 27, c, "left"); big(g, e.name, W / 2 - 230, y, 27, c, "left"); big(g, String(e.stage), W / 2 + 120, y, 25, c); big(g, U.fmt(e.score), W / 2 + 360, y, 27, c, "right"); }); txt(g, "Scores are saved in this browser.", W / 2, H - 28, 20); },
+  };
   const KEYS = ["ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ0123", "456789.-! "];
   States.nameentry = {
-    t: 0, name: "", sel: 0, rank: 0,
-    enter() { this.t = 0; this.name = Store.get("lastName", ""); this.sel = 0; this.rank = HS.rank(G.run.score); A.tempo = 1; A.playSong("title"); XA.Main.setCursor(true); },
-    cells() {
-      const out = [];
-      KEYS.forEach((row, rr) => [...row].forEach((ch, c) => out.push({ ch, x: W / 2 - 330 + c * 66, y: 320 + rr * 62, w: 58, h: 52 })));
-      out.push({ ch: "DEL", x: W / 2 - 330, y: 568, w: 190, h: 52 }); out.push({ ch: "SAVE", x: W / 2 - 124, y: 568, w: 250, h: 52 }); out.push({ ch: "SKIP", x: W / 2 + 142, y: 568, w: 190, h: 52 });
-      return out;
-    },
-    press(ch) {
-      if (ch === "DEL") { this.name = this.name.slice(0, -1); A.sfx("menuBack"); }
-      else if (ch === "SAVE") this.save();
-      else if (ch === "SKIP") { A.sfx("menuBack"); setState("highscores"); }
-      else if (this.name.length < 10) { this.name += ch; A.sfx("menuMove"); }
-    },
-    save() {
-      const name = this.name.trim() || "DREAMER", r = G.run;
-      Store.set("lastName", name);
-      const pos = HS.add(name, r.score, `${r.world + 1}-${r.level + 1}`);
-      A.sfx("menuOk"); setState("highscores", { mark: pos });
-    },
+    t: 0, name: "", sel: 0, rank: 0, enter() { this.t = 0; this.name = Store.get("lastName", ""); this.sel = 0; this.rank = HS.rank(G.run.score); A.playSong("title"); XA.Main.setCursor(true); },
+    cells() { const o = []; KEYS.forEach((row, r) => [...row].forEach((ch, c) => o.push({ ch, x: W / 2 - 330 + c * 66, y: 316 + r * 62, w: 58, h: 54 }))); o.push({ ch: "DEL", x: W / 2 - 330, y: 566, w: 190, h: 54 }, { ch: "SAVE", x: W / 2 - 124, y: 566, w: 250, h: 54 }, { ch: "SKIP", x: W / 2 + 142, y: 566, w: 190, h: 54 }); return o; },
+    press(ch) { if (ch === "DEL") { this.name = this.name.slice(0, -1); A.sfx("back"); } else if (ch === "SAVE") this.save(); else if (ch === "SKIP") { A.sfx("back"); go("highscores"); } else if (this.name.length < 10) { this.name += ch; A.sfx("move"); } },
+    save() { const n = this.name.trim() || "DREAMER"; Store.set("lastName", n); const k = HS.add(n, G.run.score, label(G.run.level)); A.sfx("ok"); go("highscores", { mark: k }); },
     input() {
-      for (const ch of I.typed) { const c = ch.toUpperCase(); if (/^[A-Z0-9 .\-!ÄÖÜ]$/.test(c) && this.name.length < 10) { this.name += c; A.sfx("menuMove"); } }
-      if (I.pressed.has("Backspace")) { this.name = this.name.slice(0, -1); A.sfx("menuBack"); }
-      if (I.pressed.has("Enter") || I.pressed.has("NumpadEnter")) { this.save(); return; }
-      if (I.pressed.has("Escape")) { A.sfx("menuBack"); setState("highscores"); return; }
-      const cells = this.cells();
-      const nav = (d) => I.rep.has("Arrow" + d[0].toUpperCase() + d.slice(1)) || I.pad.dir.has(d) || I.pad.pressed.has({ up: 12, down: 13, left: 14, right: 15 }[d]);
-      const rowOf = (i) => (i >= 40 ? 4 : Math.floor(i / 10)), colOf = (i) => (i >= 40 ? i - 40 : i % 10);
-      let s = this.sel;
-      if (nav("right")) s = s >= 40 ? 40 + ((s - 40 + 1) % 3) : rowOf(s) * 10 + ((colOf(s) + 1) % 10);
-      if (nav("left")) s = s >= 40 ? 40 + ((s - 40 + 2) % 3) : rowOf(s) * 10 + ((colOf(s) + 9) % 10);
-      if (nav("down")) s = s >= 40 ? Math.min(9, (s - 40) * 4) : s >= 30 ? 40 + Math.min(2, Math.floor(colOf(s) / 3.4)) : s + 10;
-      if (nav("up")) s = s >= 40 ? 30 + (s - 40) * 4 : s < 10 ? 40 + Math.min(2, Math.floor(s / 3.4)) : s - 10;
-      if (s !== this.sel) { this.sel = s; A.sfx("menuMove"); }
-      let hi = -1; cells.forEach((c, i) => { if (inRect(I.mouse, c.x, c.y, c.w, c.h)) hi = i; });
-      if (I.mouse.moved && hi >= 0) this.sel = hi;
-      if (I.pad.pressed.has(0) || (I.mouse.clicked && hi >= 0)) this.press(cells[this.sel].ch);
-      if (I.pad.pressed.has(1)) this.press("DEL");
-      if (I.pad.pressed.has(9)) this.save();
+      if (this.t < 0.4) return; for (const ch of I.typed) { const c = ch.toUpperCase(); if (/^[A-Z0-9 .\-!ÄÖÜ]$/.test(c) && this.name.length < 10) { this.name += c; A.sfx("move"); } } if (I.pressed.has("Backspace")) { this.name = this.name.slice(0, -1); A.sfx("back"); } if (I.pressed.has("Enter") || I.pressed.has("NumpadEnter")) { this.save(); return; } if (I.pressed.has("Escape")) { A.sfx("back"); go("highscores"); return; }
+      const cells = this.cells(), nav = (d) => I.rep.has("Arrow" + d[0].toUpperCase() + d.slice(1)) || I.pad.dir.has(d) || I.pad.pressed.has({ up: 12, down: 13, left: 14, right: 15 }[d]), ro = (i) => (i >= 40 ? 4 : Math.floor(i / 10)), co = (i) => (i >= 40 ? i - 40 : i % 10); let s = this.sel;
+      if (nav("right")) s = s >= 40 ? 40 + ((s - 39) % 3) : ro(s) * 10 + ((co(s) + 1) % 10); if (nav("left")) s = s >= 40 ? 40 + ((s - 38) % 3) : ro(s) * 10 + ((co(s) + 9) % 10); if (nav("down")) s = s >= 40 ? Math.min(9, (s - 40) * 4) : s >= 30 ? 40 + Math.min(2, Math.floor(co(s) / 3.4)) : s + 10; if (nav("up")) s = s >= 40 ? 30 + (s - 40) * 4 : s < 10 ? 40 + Math.min(2, Math.floor(s / 3.4)) : s - 10; if (s !== this.sel) { this.sel = s; A.sfx("move"); }
+      let hi = -1; cells.forEach((c, i) => { if (inRect(I.mouse, c.x, c.y, c.w, c.h)) hi = i; }); if (I.mouse.moved && hi >= 0) this.sel = hi; if (I.pad.pressed.has(0) || (I.mouse.clicked && hi >= 0)) this.press(cells[this.sel].ch); if (I.pad.pressed.has(1)) this.press("DEL"); if (I.pad.pressed.has(9)) this.save();
     },
     update(dt) { this.t += dt; },
-    draw(ctx) {
-      back.draw(ctx, 2);
-      ctx.fillStyle = "rgba(30,10,50,0.72)"; ctx.fillRect(0, 0, W, H);
-      txt(ctx, "NEW HIGHSCORE", W / 2, 70, 36, "#ffe060");
-      txt(ctx, `Rank ${this.rank + 1} with ${U.fmt(G.run.score)} points`, W / 2, 130, 28, "#ffffff", "center", BODY);
-      txt(ctx, "Enter your name to join the list – or skip it.", W / 2, 166, 24, "#ffd0f0", "center", BODY);
-      panel(ctx, W / 2 - 260, 200, 520, 80, 0.85);
-      txt(ctx, this.name + (this.name.length < 10 && Math.floor(this.t * 2.5) % 2 ? "_" : " "), W / 2, 242, 30, "#ffffff");
-      this.cells().forEach((c, i) => {
-        const sel = i === this.sel;
-        ctx.fillStyle = sel ? "rgba(255,120,200,0.8)" : c.ch.length > 1 ? "rgba(80,180,255,0.4)" : "rgba(60,30,100,0.85)";
-        ctx.beginPath(); ctx.roundRect(c.x, c.y, c.w, c.h, 8); ctx.fill();
-        ctx.strokeStyle = sel ? "#ffe0f4" : "rgba(255,200,240,0.4)"; ctx.lineWidth = 2; ctx.stroke();
-        txt(ctx, c.ch === " " ? "␣" : c.ch, c.x + c.w / 2, c.y + c.h / 2 + 2, c.ch.length > 1 ? 14 : 18, "#ffffff", "center", FONT, false);
-      });
-      txt(ctx, "Type with the keyboard · Enter saves · Esc skips · Gamepad: A types, B deletes, Start saves", W / 2, H - 30, 20, "#ffd0f0", "center", BODY);
-    },
+    draw(g) { titleBack(g, this.t); dim(g, 0.6); big(g, "NEW HIGHSCORE", W / 2, 66, 62, "#fff06a"); txt(g, `Rank ${this.rank + 1} with ${U.fmt(G.run.score)} points`, W / 2, 128, 28); txt(g, "Enter your name to join the list - or skip it.", W / 2, 164, 22, "#ffd0f0"); panel(g, W / 2 - 260, 196, 520, 86, 0.9); big(g, this.name + (this.name.length < 10 && Math.floor(this.t * 2.5) % 2 ? "_" : " "), W / 2, 240, 44); this.cells().forEach((c, i) => { const s = i === this.sel; g.fillStyle = s ? "#f0489c" : c.ch.length > 1 ? "rgba(80,150,255,0.6)" : "rgba(86,46,170,0.9)"; g.strokeStyle = s ? "#ffffff" : "rgba(216,184,255,0.6)"; g.lineWidth = 3; g.beginPath(); g.roundRect(c.x, c.y, c.w, c.h, 14); g.fill(); g.stroke(); big(g, c.ch === " " ? "␣" : c.ch, c.x + c.w / 2, c.y + c.h / 2 + 1, c.ch.length > 1 ? 24 : 28); }); txt(g, "Type with the keyboard · Enter saves · Esc skips · Gamepad: A types, B deletes, START saves", W / 2, H - 40, 19, "#ffd0f0"); },
   };
 })(window.XA);

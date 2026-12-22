@@ -56,6 +56,7 @@ window.XA = window.XA || {};
   const KEYS = {
     up: ["ArrowUp", "KeyW"], down: ["ArrowDown", "KeyS"], left: ["ArrowLeft", "KeyA"], right: ["ArrowRight", "KeyD"],
     jump: ["ArrowUp", "KeyW", "Space", "KeyJ", "KeyZ", "KeyY"],
+    jumpkey: ["Space", "KeyJ", "KeyZ", "KeyY"], upjump: ["ArrowUp", "KeyW"], down1: ["ArrowDown", "KeyS"],
     fire: ["KeyX", "KeyK", "KeyC", "ShiftLeft", "ShiftRight"],
     confirm: ["Enter", "NumpadEnter", "Space"],
     back: ["Escape", "Backspace"],
@@ -64,7 +65,7 @@ window.XA = window.XA || {};
     mute: ["KeyM"],
   };
   const PAD = {
-    jump: [0, 3], fire: [1, 2, 5, 7], confirm: [0], back: [1], pause: [9],
+    jump: [0, 3], jumpkey: [0, 3], down1: [13], fire: [1, 2, 5, 7], confirm: [0], back: [1], pause: [9],
     up: [12], down: [13], left: [14], right: [15],
   };
   const GAME_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Backspace", "Tab"]);
@@ -152,7 +153,6 @@ window.XA = window.XA || {};
     if (ks) for (const k of ks) if (Input.keys.has(k)) return true;
     const pb = PAD[a], pad = Input.pad;
     if (pb && pad.connected) for (const i of pb) if (pad.buttons[i]) return true;
-    if (a === "fire" && (Input.mouse.buttons & 1)) return true;
     return false;
   };
 
