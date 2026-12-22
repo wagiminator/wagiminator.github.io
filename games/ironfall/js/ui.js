@@ -63,12 +63,16 @@
       g.globalCompositeOperation = "destination-in"; g.drawImage(im, 0, 0); ctx.drawImage(c, x, y, w, h);
     }
   }
-  // embers rising over the title picture
+  // embers rising over the title picture: moved once per step, so they do not depend on the frame rate
   const embers = [];
-  function drawEmbers(ctx, dt) {
+  function stepEmbers(dt) {
     if (embers.length < 46 && Math.random() < 0.4) embers.push({ x: U.rand(480, W), y: H + 6, vx: U.rand(-60, 10), vy: -U.rand(50, 150), p: U.rand(TAU), t: 0, l: U.rand(2, 5) });
     for (let i = embers.length - 1; i >= 0; i--) {
-      const e = embers[i]; e.t += dt; e.x += (e.vx + Math.sin(e.t * 3 + e.p) * 30) * dt; e.y += e.vy * dt; if (e.t > e.l) { embers.splice(i, 1); continue; }
+      const e = embers[i]; e.t += dt; e.x += (e.vx + Math.sin(e.t * 3 + e.p) * 30) * dt; e.y += e.vy * dt; if (e.t > e.l) embers.splice(i, 1);
+    }
+  }
+  function drawEmbers(ctx) {
+    for (const e of embers) {
       ctx.fillStyle = e.t < e.l * 0.3 ? "#fff0a0" : e.t < e.l * 0.7 ? "#ff9a30" : "#c03010"; ctx.fillRect(Math.round(e.x / 2) * 2, Math.round(e.y / 2) * 2, e.p > 4 ? 4 : 2, e.p > 4 ? 4 : 2);
     }
   }
@@ -129,11 +133,11 @@
     t: 0,
     enter() { this.t = 0; },
     input() { if (As.ready && this.t > 0.2 && (I.pressed.size || I.mouse.clicked || I.pad.pressed.size)) { A.init(); setState("title"); } },
-    update(dt) { this.t += dt; },
+    update(dt) { this.t += dt; if (As.ready) stepEmbers(dt); },
     draw(ctx) {
       art(ctx, "title");
       if (As.ready) {
-        logo(ctx, 14, this.t); drawEmbers(ctx, 1 / 60);
+        logo(ctx, 14, this.t); drawEmbers(ctx);
         if (Math.floor(this.t * 1.8) % 2 === 0) txt(ctx, "PRESS ANY KEY", 300, H - 60, 24, "#fff0d0");
       } else {
         const f = As.total ? As.done / As.total : 0;
@@ -155,10 +159,10 @@
       this.menu = makeMenu(items, 210, H - 34 - items.length * 38, 340, 34, 4);
     },
     input() { if (I.pressed.size || I.mouse.moved || I.pad.pressed.size || I.pad.dir.size) this.idle = 0; menuInput(this.menu); },
-    update(dt) { this.t += dt; this.idle += dt; if (this.idle > 40) setState("highscores", { attract: true }); },
+    update(dt) { this.t += dt; this.idle += dt; stepEmbers(dt); if (this.idle > 40) setState("highscores", { attract: true }); },
     draw(ctx) {
       const m = this.menu;
-      art(ctx, "title"); logo(ctx, 14, this.t); drawEmbers(ctx, 1 / 60);
+      art(ctx, "title"); logo(ctx, 14, this.t); drawEmbers(ctx);
       panel(ctx, m.x - m.w / 2 - 14, m.y - 12, m.w + 28, m.items.length * 38 + 20, 0.72);
       menuDraw(ctx, m, this.t);
       const it = m.items[m.sel]; if (it.adjust) { panel(ctx, m.x - m.w / 2 - 14, m.y - 46, m.w + 28, 32, 0.8); } if (it.adjust) txt(ctx, G.STAGES[this.from].name.toUpperCase(), m.x, m.y - 29, 16, "#ffd890");
