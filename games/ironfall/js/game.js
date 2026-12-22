@@ -640,7 +640,7 @@
     if (G.lv.swim) Fx.bubble(e.x, cy, big ? 26 : 9);
     if (big) Fx.chain(e.x, cy, e.w, e.h, 4, 0.45, 18, { rgb: e.boomRGB });
     if (big) Fx.shake = Math.max(Fx.shake, 5);
-    A.sfx(big ? "boomBig" : "boom");
+    A.sfx(big ? "boomBig" : "kill");
     G.addScore(e.score, e.x, cy - 20);
     if (e.def.onDeath) e.def.onDeath(e);
     if (e.spawn) e.spawn.state = "dead";

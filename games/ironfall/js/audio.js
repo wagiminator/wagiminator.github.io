@@ -478,6 +478,7 @@
     eshot2: (t) => { osc(t, "square", 520, 200, 0.14, 0.035); },
     missile: (t) => noise(t, 0.35, "bandpass", 500, 2200, 2, 0.07),
     boom: (t) => { noise(t, 0.45, "lowpass", 3600, 160, 1, 0.4, 0.3); osc(t, "sine", 150, 38, 0.35, 0.5); },
+    kill: (t) => { noise(t, 0.5, "lowpass", 3600, 160, 1, 0.68, 0.3); osc(t, "sine", 150, 38, 0.38, 0.8); }, // a destroyed enemy
     boomBig: (t) => {
       noise(t, 1.1, "lowpass", 2800, 80, 1.2, 0.62, 0.5);
       noise(t + 0.05, 0.6, "highpass", 3000, 800, 0.5, 0.12);
@@ -527,7 +528,7 @@
     secret: (t) => notes(t, [72, 79, 84, 88, 91, 96, 100], "sine", 0.06, 0.07, 0.4),
     secretOff: (t) => notes(t, [84, 79, 72, 67], "sine", 0.07, 0.07, 0.3),
   };
-  const GAP = { spread: 0.05, laser: 0.05, bounce: 0.06, flame: 0.06, homing: 0.12, beam: 0.075, hit: 0.04, clang: 0.06, eshot: 0.06, eshot2: 0.08, boom: 0.05, diamond: 0.035, block: 0.06, mine: 0.1, land: 0.12, sizzle: 0.2, tick: 0.2 };
+  const GAP = { spread: 0.05, laser: 0.05, bounce: 0.06, flame: 0.06, homing: 0.12, beam: 0.075, hit: 0.04, clang: 0.06, eshot: 0.06, eshot2: 0.08, boom: 0.05, kill: 0.05, diamond: 0.035, block: 0.06, mine: 0.1, land: 0.12, sizzle: 0.2, tick: 0.2 };
 
   A.sfx = function (name) {
     if (!A.ctx || A.muted || A.ctx.state !== "running") return;
@@ -647,7 +648,7 @@
   const SMAP = {
     spread: ["spread", 1, 0.3], laser: ["laser", 1, 0.32], bounce: ["bounce", 1, 0.3], flame: ["flame", 1, 0.26], homing: ["missile", 1.25, 0.28], line: ["line", 1, 0.95], gyro: ["gyro", 1, 0.55],
     hit: ["hit", 1, 0.25], clang: ["clang", 1, 0.2], eshot: ["eshot", 1, 0.3], eshot2: ["eshot2", 1, 0.32], missile: ["missile", 1, 0.4], mine: ["mine", 1, 0.45], zap: ["zap", 1, 0.32], charge: ["charge", 1, 0.55],
-    boom: ["boom", 1.05, 0.5], boomBig: ["boomBig", 1, 0.8], boomHuge: ["boomHuge", 1, 1], crumble: ["crumble", 1, 0.45], splash: ["splash", 1, 0.5], gate: ["gate", 1, 0.8], switch: ["blockOpen", 1.2, 0.5], crack: ["crumble", 1.7, 0.2],
+    boom: ["boom", 1.05, 0.5], kill: ["boom", 1.05, 0.95], boomBig: ["boomBig", 1, 1.15], boomHuge: ["boomHuge", 1, 1.12], crumble: ["crumble", 1, 0.45], splash: ["splash", 1, 0.5], gate: ["gate", 1, 0.8], switch: ["blockOpen", 1.2, 0.5], crack: ["crumble", 1.7, 0.2],
     stomp: ["stomp", 1, 0.9], crusher: ["crusher", 1, 0.55], portal: ["portal", 1, 0.8], roar: ["roar", 1, 0.9], alarm: ["alarm", 1, 0.55],
     playerHit: ["playerHit", 1, 0.7], playerDie: ["playerDie", 1, 0.9], power: ["power", 1, 0.55], pickup: ["pickup", 1, 0.45], energy: ["power", 1.2, 0.45], shield: ["power", 0.85, 0.5], extra: ["extra", 1, 0.6],
     bubble: ["bubble", 1, 0.5], shock: ["shock", 1, 0.5], torpedo: ["torpedo", 1, 0.55], growl: ["growl", 1, 0.55], line2: ["missile", 1.5, 0.4],

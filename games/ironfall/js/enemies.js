@@ -231,17 +231,22 @@
 
   /* ---------- Worm: rises out of the ground ---------- */
   def("worm", {
-    init(e) { Object.assign(e, { hp: 10, w: 34, h: 30, r: 20, score: 400, dmg: 16, rise: 0, state: "hidden", cd: U.rand(0.5, 2), gy: e.y, invuln: true, harmless: true, noHome: true, debris: org().b }); },
+    init(e) { Object.assign(e, { hp: 10, w: 34, h: 30, r: 20, score: 400, dmg: 16, rise: 0, spit: 0, face: 1, turn: 1, state: "hidden", cd: U.rand(0.5, 2), gy: e.y, invuln: true, harmless: true, noHome: true, debris: org().b }); },
     update(e, dt) {
       if (e.state === "hidden") {
         e.cd -= dt;
-        if (e.cd <= 0 && Math.abs(dx(e)) < 420) { e.state = "up"; Fx.dust(e.x, e.gy, 10, "160,120,100"); A.sfx("crumble"); }
+        if (e.cd <= 0 && Math.abs(dx(e)) < 420) { e.state = "up"; e.face = e.turn = dx(e) < 0 ? -1 : 1; Fx.dust(e.x, e.gy, 10, "160,120,100"); A.sfx("crumble"); }
       } else if (e.state === "up") { e.rise = Math.min(1, e.rise + dt * 1.6); if (e.rise >= 1) { e.state = "attack"; e.cd = U.rand(1.6, 2.4); } }
       else if (e.state === "attack") {
         e.cd -= dt;
-        if (e.cd > 0.8 && Math.random() < dt * 1.2 && onScreen(e)) { const [vx, vy] = G.aimAt(e.x, e.y - e.h / 2, 320); G.eshoot(e.x, e.y - e.h / 2, vx, vy, { kind: "spore", r: 6 }); A.sfx("eshot"); }
+        // the jaws open first, then it spits
+        if (e.cd > 0.8 && !e.spit && Math.random() < dt * 1.2 && onScreen(e)) e.spit = 0.5;
+        if (e.spit > 0) { const b = e.spit; e.spit = Math.max(0, b - dt); if (b >= 0.22 && e.spit < 0.22) { const mx = e.headX + Math.sign(e.turn) * 32, my = e.headY, [vx, vy] = G.aimAt(mx, my, 320); G.eshoot(mx, my, vx, vy, { kind: "spore", r: 6 }); A.sfx("eshot"); } }
         if (e.cd <= 0) e.state = "down";
       } else if (e.state === "down") { e.rise = Math.max(0, e.rise - dt * 1.4); if (e.rise <= 0) { e.state = "hidden"; e.cd = U.rand(1.2, 2.2); } }
+      if (e.state !== "attack") e.spit = 0;
+      if (e.state !== "hidden") { if (Math.abs(e.x - G.player.x) > 24) e.face = dx(e) < 0 ? -1 : 1; e.turn = U.clamp(e.turn + e.face * dt * 7, -1, 1); }
+      if ((e.state === "up" || e.state === "down") && Math.random() < dt * 24) Fx.dust(e.x + U.rand(-24, 24), e.gy, 1, "160,120,100");
       const hgt = e.rise * 120;
       e.sway = Math.sin(e.t * 3) * 26 * e.rise;
       e.headX = e.x + e.sway; e.headY = e.gy - hgt;
@@ -266,21 +271,28 @@
     spiderling: (c, e) => put(c, e, "bug" + fr(8, e.t * 4), e.x, e.y + 1, org(), { flip: e.face < 0, scale: 0.72 }),
     wasp: (c, e) => put(c, e, "wasp" + [0, 1, 2, 3, 2, 1][fr(6, e.t * 5.5 + (e.ph || 0))], e.x, e.y - 24, org(), { flip: e.face < 0 }),
     swarm(c, e) { put(c, e, "swarm" + fr(6, e.t * 5), e.x, e.y - 17, mech()); Gfx.glowAt(c, mech().glow, e.x, e.y - 17, 26, 0.3); },
-    bomber: (c, e) => put(c, e, "bomber" + fr(4, e.t * 4), e.x, e.y - 26, mech(), { flip: e.dir < 0 }),
+    bomber: (c, e) => put(c, e, "bomber" + fr(6, e.t * 2.6), e.x, e.y - 26, mech(), { flip: e.dir < 0 }),
     jetpack(c, e) { put(c, e, "jetpack" + fr(6, e.t * 1.6), e.x, e.y - 32, mech(), { flip: e.face < 0 }); Gfx.glowAt(c, "110,190,255", e.x - e.face * 16, e.y - 14, 18 + Math.random() * 5, 0.8, true); },
     drone(c, e) { if (metal()) put(c, e, "swarm" + fr(6, e.t * 6), e.x, e.y - 13, mech(), { scale: 0.7 }); else put(c, e, "drone" + fr(6, e.t * 2.4), e.x, e.y - 13, org(), { flip: dx(e) < 0 }); },
     orb(c, e) { const bl = e.fuse >= 0 && Math.floor(e.t * 18) % 2; put(c, e, "orb" + fr(6, e.t * 0.8), e.x, e.y - 20, mech()); Gfx.glowAt(c, bl ? "255,255,255" : "255,60,40", e.x, e.y - 38, bl ? 44 : 18, 0.9, true); },
     turret(c, e) { const P = mech(), l = Math.abs(e.aim) > Math.PI / 2; Gfx.spr(c, "barrel", e.x, e.y - 24, { rot: l ? e.aim + Math.PI : e.aim, flip: l, white: e.flash > 0 ? 1 : 0, tint: P.tint }); put(c, e, "turretB", e.x, e.y + 1, P); Gfx.glowAt(c, P.glow, e.x, e.y - 27, 13, 0.8, true); },
     missiler(c, e) { put(c, e, "missiler", e.x, e.y + 1, mech(), { flip: dx(e) < 0 }); if (e.open > 0) Gfx.glowAt(c, "255,170,60", e.x, e.y - 54, 34 * e.open, 0.8, true); },
     spawner(c, e) { const m = metal(); if (m) { put(c, e, "factory" + fr(8, e.t * 0.7), e.x, e.y + 1, mech()); Gfx.glowAt(c, mech().glow, e.x, e.y - 40, 40 + 8 * Math.sin(e.t * 6), 0.6, true); } else put(c, e, "pod" + fr(8, e.t * 0.8), e.x, e.y + 1, org()); },
-    spitter(c, e) { put(c, e, "spitter" + (e.open > 0 ? [6, 5, 4, 3, 2, 2][Math.floor((1 - e.open) * 5.9)] : [0, 7][fr(2, e.t * 0.8)]), e.x, e.y + 1, org()); if (e.open > 0) Gfx.glowAt(c, "180,255,80", e.x, e.y - 52, 24 * e.open, 0.8, true); },
+    spitter(c, e) { put(c, e, "spitter" + (e.open > 0 ? [3, 3, 4, 5, 6, 7][Math.floor((1 - e.open) * 5.9)] : [0, 7][fr(2, e.t * 0.8)]), e.x, e.y + 1, org()); if (e.open > 0) Gfx.glowAt(c, "180,255,80", e.x, e.y - 52, 24 * e.open, 0.8, true); },
     roller: (c, e) => put(c, e, "roller" + fr(4, e.t * 2), e.x, e.y - 23, mech(), { rot: e.x / 24 }),
     jumper(c, e) { if (e.state === "wait") return; const l = e.vx < 0, a = Math.atan2(e.vy, Math.abs(e.vx) + 60); put(c, e, "fish" + fr(6, e.t * 3), e.x, e.y - 18, org(), { flip: l, rot: l ? -a : a }); },
+    // the worm: rings stacked from the neck down into the ground, along a curve that sways with the head
     worm(c, e) {
       if (e.rise <= 0.01) return;
-      const n = 8, H = 118; c.save(); c.beginPath(); c.rect(e.baseX - 90, e.gy - 240, 180, 240); c.clip();
-      for (let i = n; i >= 1; i--) { const f = i / n, x = e.baseX + e.sway * (1 - f) * (1 - f), y = e.gy - e.rise * H * (1 - f) + 6; const w = wo(), q = ["#a85020", "#5a3ab0", "#4a8a20", "#a07020", "#2060a0", "#206a80"][w], h = ["#e89040", "#a080ff", "#90d850", "#e0b050", "#60b0ff", "#60d0e0"][w]; c.fillStyle = "#140604"; c.fillRect(x - 19, y - 10, 38, 20); c.fillStyle = e.flash > 0 ? "#fff" : q; c.fillRect(x - 17, y - 8, 34, 14); c.fillStyle = e.flash > 0 ? "#fff" : h; c.fillRect(x - 13, y - 8, 14, 4); }
-      put(c, e, "wormhead" + fr(6, e.t * 1.2), e.headX, e.headY + 32, org()); c.restore();
+      const P = org(), nx = e.headX - e.turn * 22, ny = e.headY + 34, L = Math.max(1, e.gy - ny), X = (y) => { const f = U.clamp((e.gy - y) / L, 0, 1); return e.baseX + (nx - e.baseX) * f * f * (3 - 2 * f) + Math.sin(e.t * 4.2 - f * 5) * 3.4 * f * (1 - f) * 4; };
+      c.save(); c.beginPath(); c.rect(e.baseX - 160, e.gy - 260, 320, 260); c.clip();
+      const n = Math.ceil((L + 14) / 20); for (let i = n; i >= 0; i--) { const y = ny + 9 + i * 20; put(c, e, "wormring", X(y), y, P, { rot: Math.atan2(X(y - 10) - X(y + 10), 20) }); }
+      put(c, e, "wormhead" + (e.spit > 0 ? (e.spit < 0.34 ? 2 : 1) : Math.sin(e.t * 3) > 0.4 ? 1 : 0), nx, ny + 1, P, { flip: e.turn < 0 });
+      c.restore();
+      if (e.spit > 0) Gfx.glowAt(c, "190,255,80", e.headX + Math.sign(e.turn) * 26, e.headY, 22, 0.7, true);
+      // the earth it has thrown up
+      const k = Math.min(1, e.rise * 3), M = [[-34, 1], [-29, 3], [-22, 5], [-14, 4], [-6, 3], [2, 4], [10, 5], [18, 6], [26, 3], [32, 1]];
+      for (const [q, h] of M) { const H = Math.round(h * k) * 1.6, x = e.baseX + q; c.fillStyle = G.th.edge; c.fillRect(x - 1.6, e.gy - H - 1.6, 9.6, H + 3.2); c.fillStyle = G.th.rock; c.fillRect(x, e.gy - H, 6.4, H + 1.6); c.fillStyle = "rgba(255,255,255,0.22)"; c.fillRect(x, e.gy - H, 4.8, 1.6); }
     },
   };
   // the worm's hit circle is at the head, not at e.x
