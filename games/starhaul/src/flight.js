@@ -39,6 +39,7 @@ export class Flight {
     if (this.pmesh) this.player.remove(this.pmesh);
     this.pmesh = buildShip(c.ship);
     this.pmesh.visible = false;
+    this.pmesh.userData.reach = 0.4;                                         // seen from behind, long flames would point at the camera
     this.player.add(this.pmesh);
     this.setView(this.view === 4 ? 4 : 0);
   }

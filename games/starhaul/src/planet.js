@@ -205,49 +205,60 @@ export function buildPlanet(s, R, pics, air, sunDir, sunCol) {
 }
 
 /* ---------- the same planet as a small turning picture in the menus ---------- */
-// The ball is painted pixel by pixel into a small canvas, 15 times a second at most, from a reduced copy of the map.
-const MW = 512, MH = 256, small = new Map(), icons = new Map();
+// The ball is painted pixel by pixel into a small canvas, 15 times a second at most. All reduced maps come in one small
+// file (assets/world/small.js) that is loaded at the start, so the picture is there as soon as a system is chosen.
+const MW = 512, MH = 256, small = {}, smallData = new Map(), balls = new Map();
+let icon = null;
 const scratch = document.createElement("canvas");
+{
+  const s = document.createElement("script");
+  s.onload = () => { for (const [n, src] of Object.entries(XA.WORLD.small || {})) { const im = new Image(); im.onload = () => { small[n] = im; }; im.src = src; } delete XA.WORLD.small; s.remove(); };
+  s.src = "assets/world/small.js"; document.head.appendChild(s);
+}
 function smallMap(name) {
-  if (small.has(name)) return small.get(name);
-  small.set(name, null);
-  worldMap(name).then((im) => {
-    if (!im) return;                                                          // missing: the plain picture stays
-    const ring = name.startsWith("ring"); scratch.width = ring ? 256 : MW; scratch.height = ring ? 1 : MH;
-    const g = scratch.getContext("2d", { willReadFrequently: true });
-    g.clearRect(0, 0, scratch.width, scratch.height); g.drawImage(im, 0, 0, scratch.width, scratch.height);
-    small.set(name, g.getImageData(0, 0, scratch.width, scratch.height).data);
-    if (small.size > 8) small.delete(small.keys().next().value);
-  });
-  return null;
+  let d = smallData.get(name);
+  if (d || !small[name]) return d || null;
+  const ring = name.startsWith("ring"); scratch.width = ring ? 256 : MW; scratch.height = ring ? 1 : MH;
+  const g = scratch.getContext("2d", { willReadFrequently: true });
+  g.drawImage(small[name], 0, 0, scratch.width, scratch.height);
+  d = g.getImageData(0, 0, scratch.width, scratch.height).data;
+  smallData.set(name, d);
+  if (smallData.size > 6) smallData.delete(smallData.keys().next().value);
+  return d;
 }
 const sunV = (() => { const v = [-0.55, 0.45, 0.7], l = Math.hypot(...v); return v.map((x) => x / l); })();
-function makeIcon(s, px) {
-  const L = looks(s), T = PLANET_TYPES[s.ptype], c = document.createElement("canvas"), hz = new THREE.Color(T.atmo).getRGB({}, THREE.SRGBColorSpace);
-  const airy = s.ptype === "barren" ? 0.1 : 1, S = 2 * px + 8, n = [], half = S / 2;
-  c.width = c.height = S;
-  const img = c.getContext("2d").createImageData(S, S), cz = Math.cos(0.3), sz = Math.sin(0.3), cx = Math.cos(0.28), sx = Math.sin(0.28);
+// longitude, latitude, light and haze for every pixel of a ball of this size: the same for all planets
+function ball(px) {
+  if (balls.has(px)) return balls.get(px);
+  const S = 2 * px + 8, half = S / 2, N = S * S, B = { S, half, n: 0, o: new Int32Array(N), u: new Int32Array(N), v: new Int32Array(N), l: new Float32Array(N), r: new Float32Array(N), h: new Float32Array(N), a: new Uint8Array(N), glow: new Float32Array(N) };
+  const cz = Math.cos(0.3), sz = Math.sin(0.3), cx = Math.cos(0.28), sx = Math.sin(0.28);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const X = (x + 0.5 - half) / px, Y = (half - y - 0.5) / px, d = Math.hypot(X, Y), o = (y * S + x) * 4;
-    if (d > 1 + 1.5 / px) { const k = Math.max(0, 1 - (d - 1) * px / 4) * airy * 0.5; img.data[o] = hz.r * 255; img.data[o + 1] = hz.g * 255; img.data[o + 2] = hz.b * 255; img.data[o + 3] = k * 255 * Math.max(0.1, (X * sunV[0] + Y * sunV[1]) * 0.6 + 0.4); continue; }
-    const q = Math.min(1, d), k = d > 1 ? 1 / d : 1, Z = Math.sqrt(Math.max(0, 1 - q * q)), a = X * k, b = Y * k;
-    const sun = a * sunV[0] + b * sunV[1] + Z * sunV[2], light = Math.max(0.03, Math.min(1.25, sun * 1.35)), rim = Math.pow(1 - Z, 3) * 0.75 * airy;
+    const X = (x + 0.5 - half) / px, Y = (half - y - 0.5) / px, d = Math.hypot(X, Y), at = y * S + x;
+    if (d > 1 + 1.5 / px) { B.glow[at] = Math.max(0, 1 - (d - 1) * px / 4) * 0.5 * Math.max(0.1, (X * sunV[0] + Y * sunV[1]) * 0.6 + 0.4); continue; }
+    const k = d > 1 ? 1 / d : 1, q = Math.min(1, d), Z = Math.sqrt(Math.max(0, 1 - q * q)), a = X * k, b = Y * k, i = B.n++;
+    const sun = a * sunV[0] + b * sunV[1] + Z * sunV[2];
     // tilt of the axis, then longitude and latitude
     const y1 = b * cx - Z * sx, z1 = b * sx + Z * cx, x2 = a * cz + y1 * sz, y2 = -a * sz + y1 * cz;
-    let u = Math.atan2(x2, z1) / (Math.PI * 2) * (L.mirror ? -1 : 1) + L.turn + 2, v = Math.acos(Math.max(-1, Math.min(1, y2))) / Math.PI;
-    if (L.flip) v = 1 - v;
-    n.push({ o, u: Math.floor(u * MW), v: Math.min(MH - 1, Math.floor(v * MH)) * MW, l: light * (1 - rim), h: rim * Math.max(0.05, Math.min(1, sun + 0.35)) * 255 });
-    img.data[o + 3] = Math.max(0, Math.min(1, (1 - d) * px + 0.5)) * 255;
+    B.o[i] = at * 4; B.u[i] = Math.floor((Math.atan2(x2, z1) / (Math.PI * 2) + 1) * MW); B.v[i] = Math.min(MH - 1, Math.floor(Math.acos(Math.max(-1, Math.min(1, y2))) / Math.PI * MH));
+    B.l[i] = Math.max(0.03, Math.min(1.25, sun * 1.35)); B.r[i] = Math.pow(1 - Z, 3) * 0.75; B.h[i] = Math.max(0.05, Math.min(1, sun + 0.35)) * 255;
+    B.a[i] = Math.max(0, Math.min(1, (1 - d) * px + 0.5)) * 255;
   }
-  const N = n.length, I = { L, c, img, S, px, hz, half, at: -1, o: new Int32Array(N), u: new Int32Array(N), v: new Int32Array(N), l: new Float32Array(N), h: new Float32Array(N), lava: !!T.glow, rings: null };
-  n.forEach((p, i) => { I.o[i] = p.o; I.u[i] = p.u; I.v[i] = p.v; I.l[i] = p.l; I.h[i] = p.h; });
-  return I;
+  balls.set(px, B); if (balls.size > 3) balls.delete(balls.keys().next().value);
+  return B;
+}
+function makeIcon(s, px, key) {
+  const T = PLANET_TYPES[s.ptype], B = ball(px), c = document.createElement("canvas"), hz = new THREE.Color(T.atmo).getRGB({}, THREE.SRGBColorSpace), airy = s.ptype === "barren" ? 0.1 : 1;
+  c.width = c.height = B.S;
+  const img = c.getContext("2d").createImageData(B.S, B.S), d = img.data;
+  for (let i = 0; i < B.glow.length; i++) if (B.glow[i]) { d[i * 4] = hz.r * 255; d[i * 4 + 1] = hz.g * 255; d[i * 4 + 2] = hz.b * 255; d[i * 4 + 3] = B.glow[i] * airy * 255; }
+  for (let i = 0; i < B.n; i++) d[B.o[i] + 3] = B.a[i];
+  return { key, L: looks(s), B, c, img, px, hz, airy, half: B.half, at: -1, lava: !!T.glow, rings: null };
 }
 function paintIcon(I, map, t) {
-  const d = I.img.data, sh = Math.floor(t * 0.02 * MW) * (I.L.mirror ? 1 : -1) + MW * 4096, [r, g, b] = I.L.tint, hz = I.hz;
-  for (let i = 0; i < I.o.length; i++) {
-    const m = (I.v[i] + ((I.u[i] + sh) & (MW - 1))) * 4, o = I.o[i], h = I.h[i];
-    const l = I.lava ? Math.max(I.l[i], 1.3 - map[m + 3] / 196) : I.l[i];
+  const d = I.img.data, B = I.B, L = I.L, m1 = L.mirror ? -1 : 1, sh = Math.floor((L.turn + 4096 - t * 0.02 * m1) * MW), [r, g, b] = L.tint, hz = I.hz;
+  for (let i = 0; i < B.n; i++) {
+    const m = ((L.flip ? MH - 1 - B.v[i] : B.v[i]) * MW + ((B.u[i] * m1 + sh) & (MW - 1))) * 4, o = B.o[i], rim = B.r[i] * I.airy, h = rim * B.h[i];
+    const lit = I.lava ? Math.max(B.l[i], 1.3 - map[m + 3] / 196) : B.l[i], l = lit * (1 - rim);
     d[o] = map[m] * r * l + hz.r * h; d[o + 1] = map[m + 1] * g * l + hz.g * h; d[o + 2] = map[m + 2] * b * l + hz.b * h;
   }
   I.c.getContext("2d").putImageData(I.img, 0, 0);
@@ -267,13 +278,13 @@ function paintRings(I, row) {
   cs.forEach((c, i) => c.getContext("2d").putImageData(im[i], 0, 0));
   return { cs, W, H };
 }
-// returns false until the pictures are there
+// returns false until the reduced maps are loaded
 export function drawPlanet(g, x, y, r, s, t, scale) {
   const L = looks(s), map = smallMap(L.map), row = L.ring ? smallMap(L.ring) : null;
   if (!map || (L.ring && !row)) return false;
   const R = L.ring ? r * 0.62 : r, px = Math.round(Math.min(200, R * scale)), key = s.gi + ":" + s.i + ":" + px;
-  let I = icons.get(key);
-  if (!I) { I = makeIcon(s, px); icons.set(key, I); if (icons.size > 3) icons.delete(icons.keys().next().value); }
+  if (!icon || icon.key !== key) icon = makeIcon(s, px, key);
+  const I = icon;
   const at = Math.floor(t * 15);
   if (at !== I.at) { I.at = at; paintIcon(I, map, t); }
   if (L.ring && !I.rings) I.rings = paintRings(I, row);

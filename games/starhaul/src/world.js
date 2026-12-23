@@ -6,7 +6,7 @@ import { RenderPass } from "../lib/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "../lib/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "../lib/addons/postprocessing/OutputPass.js";
 import { RoomEnvironment } from "../lib/addons/environments/RoomEnvironment.js";
-import { buildStation, buildShip, glowSprite, glowTexture, modelMat } from "./ships.js";
+import { buildStation, buildShip, preloadModels, glowSprite, glowTexture, modelMat } from "./ships.js";
 import { PLANET_TYPES } from "./galaxy.js";
 import { loadPlanet, buildPlanet, loadPicture, imageTexture } from "./planet.js";
 import WORKER_SRC from "./planetworker.wjs";
@@ -110,6 +110,7 @@ export class World {
 
   // builds the shaders of ships and explosions before they are needed, so the first shot does not make the picture stop
   warm() {
+    preloadModels();
     const g = new THREE.Group(), e = [new Explosion(this, new THREE.Vector3(), 80, {}), new Explosion(this, new THREE.Vector3(), 10, { small: true, color: 0xffffff })];
     for (const t of ["kestrel", "missile", "asteroid"]) g.add(buildShip(t));
     this.scene.add(g); this.beam(new THREE.Vector3(), new THREE.Vector3(0, 0, -5), 0xffffff);
