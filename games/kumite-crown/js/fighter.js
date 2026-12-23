@@ -296,6 +296,7 @@
         o.set("fall", "fall"); o.vx = this.face * dir * 4.2; o.vy = -5; o.y = Math.min(o.y, U.GROUND - 30);
         this.fight.shake(4);
         KC.Audio.sfx("hk");
+        if (o.hp <= 0) this.fight.onKO(this, o);
       }
       this.frame = "hp";
       if (t >= 34) { this.set("stand"); this.faceOpp(); }

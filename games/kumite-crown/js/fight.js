@@ -75,11 +75,12 @@
       this.winner = ra > rb ? a : rb > ra ? b : null;
       this.loser = this.winner ? this.winner.opp : null;
     }
+    // att can be the stand-in of a projectile (see updateProjectiles): its owner wins the round
     onKO(att, def) {
       if (this.phase !== "fight") return;
       const other = def.opp;
       if (other.hp <= 0) { this.winner = null; this.loser = null; KC.Audio.voice("ann_doubleko"); this.banner("DOUBLE K.O.", 90, { size: 36, color: "#ff4b2b" }); }
-      else { this.winner = att; this.loser = def; KC.Audio.voice("ann_ko"); this.banner("K.O.", 90, { size: 56, color: "#ff3b2b" }); }
+      else { this.winner = att.owner || att; this.loser = def; KC.Audio.voice("ann_ko"); this.banner("K.O.", 90, { size: 56, color: "#ff3b2b" }); }
       def.koed = true;
       def.voice("ko", 1);
       if (def.state !== "down" && def.state !== "thrown") { def.set("fall", "fall"); def.vy = -6.5; def.vx = (def.x > att.x ? 1 : -1) * 3; }
@@ -296,7 +297,7 @@
         if (U.overlap(box, hb)) {
           p.dead = true;
           const m = { dmg: p.dmg, stun: p.stun, hs: 18, bs: 14, push: 3.2, level: p.level, sfx: "phit", special: true, chip: p.chip, shake: 3, kd: p.ground };
-          this.resolve({ side: p.owner.side, def: p.owner.def, opp: d, x: p.x - p.vx * 4, hitDone: 0, state: "projectile", set() {}, hitstop: 0 }, d, m, box);
+          this.resolve({ owner: p.owner, side: p.owner.side, def: p.owner.def, opp: d, x: p.x - p.vx * 4, hitDone: 0, state: "projectile", set() {}, hitstop: 0 }, d, m, box);
           this.spark(p.x, p.y, "fire");
         }
       }
