@@ -1,11 +1,7 @@
 /* STARHAUL: the 3D world – renderer with bloom, star systems (planet, rings, moons, sun, sky, station), space dust,
    laser beams, explosions and the hyperspace tunnel. */
 import * as THREE from "three";
-import { EffectComposer } from "../lib/addons/postprocessing/EffectComposer.js";
-import { RenderPass } from "../lib/addons/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "../lib/addons/postprocessing/UnrealBloomPass.js";
-import { OutputPass } from "../lib/addons/postprocessing/OutputPass.js";
-import { RoomEnvironment } from "../lib/addons/environments/RoomEnvironment.js";
+import { Post } from "./post.js";
 import { buildStation, buildShip, preloadModels, glowSprite, glowTexture, modelMat } from "./ships.js";
 import { PLANET_TYPES } from "./galaxy.js";
 import { loadPlanet, buildPlanet, loadPicture, imageTexture } from "./planet.js";
@@ -15,22 +11,23 @@ const { U } = window.XA;
 const SUN_DIST = 450000;
 const AXIS = new THREE.Vector3(0, 0, 1), _v = new THREE.Vector3();
 
+// things behind everything else need no depth value; without it the graphics card can work faster
+function noDepth(m) {
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <logdepthbuf_fragment>", ""); };
+  m.customProgramCacheKey = () => "nodepth";
+}
+
 function tunnelMaterial() {
   return new THREE.ShaderMaterial({
     uniforms: { t: { value: 0 }, amp: { value: 0 }, col: { value: new THREE.Color(0x60a0ff) } },
     vertexShader: `
-      #include <common>
-      #include <logdepthbuf_pars_vertex>
       varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      #include <logdepthbuf_vertex>
       }`,
     fragmentShader: `
-      #include <logdepthbuf_pars_fragment>
       // the pattern has to run towards the camera (y = 1), its bright heads first
       uniform float t; uniform float amp; uniform vec3 col; varying vec2 vUv;
       float h(float n) { return fract(sin(n) * 43758.5453); }
       void main() {
-        #include <logdepthbuf_fragment>
         float a = floor(vUv.x * 90.0);
         float s = fract(t * (1.5 + h(a + 7.0) * 3.0) - vUv.y * (1.0 + h(a) * 2.0) * 3.0 + h(a + 5.0));
         float streak = smoothstep(0.0, 0.05, s) * smoothstep(0.35, 0.05, s) * step(0.35, h(a + 3.0));
@@ -48,28 +45,20 @@ function tunnelMaterial() {
 export class World {
   constructor(canvas) {
     this.quality = XA.Store.get("quality", 1);
-    // FAST draws straight to the screen; the other settings go through the composer, which has its own antialiasing
+    // FAST draws straight to the screen; the other settings go through post.js, which has its own antialiasing
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.quality === 0, logarithmicDepthBuffer: true, powerPreference: "high-performance" }));
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
     r.outputColorSpace = THREE.SRGBColorSpace;
     this.scene = new THREE.Scene();
-    // a soft studio environment gives the metal hulls something to reflect
-    const pm = new THREE.PMREMGenerator(r);
-    this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.7;
     this.camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.5, 4e6);
     this.scene.add(this.camera);
     this.sun = new THREE.DirectionalLight(0xffffff, 2.7);
     this.scene.add(this.sun, this.sun.target);
     this.stationLight = new THREE.PointLight(0xa0c0ff, 0, 7000, 1.0);
     this.scene.add(this.stationLight);
-    this.ambient = new THREE.AmbientLight(0x4a5470, 1.1);
+    this.ambient = new THREE.HemisphereLight(0x9aa4c4, 0x70748c, 2.7);
     this.scene.add(this.ambient);
-    this.composer = new EffectComposer(r);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.45, 0.95);
-    this.composer.addPass(this.bloom);
-    this.composer.addPass(new OutputPass());
+    this.post = new Post(r); this.glow = true;
     this.sysGroup = new THREE.Group(); this.scene.add(this.sysGroup);
     this.skyGroup = new THREE.Group(); this.scene.add(this.skyGroup);
     this.fx = []; this.beams = [];
@@ -119,15 +108,20 @@ export class World {
     this.scene.remove(g); for (const x of e) x.dispose(this.scene);
   }
 
+  // w, h: size on the page, dpr: pixels of the 3D view per page pixel (changes with the load, see main.js), q: FAST, NICE, ULTRA
   resize(w, h, dpr, q) {
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
-    // edges are smoothed in the picture that the scene is drawn into
-    for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) { const n = q === 2 ? 4 : 2; if (t.samples !== n) { t.samples = n; t.dispose(); } }
-    this.composer.setPixelRatio(dpr);
-    this.composer.setSize(w, h);
-    this.bloom.setSize(w * dpr / 2, h * dpr / 2);                            // half the usual size is enough for a glow
+    this.glow = q > 0;
+    if (this.glow) this.post.setSize(w * dpr, h * dpr, q === 2 ? 4 : 0); else this.post.release();
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    this.setDetail(q);
+  }
+  // the simplest setting leaves out the relief and the shadows of the clouds
+  setDetail(q) {
+    this.simple = q === 0;
+    const m = this.sys && this.sys.planet && this.sys.planet.material;
+    if (m && m.defines.SIMPLE !== (this.simple ? 1 : 0)) { m.defines.SIMPLE = this.simple ? 1 : 0; m.needsUpdate = true; }
   }
 
   makeStars() {
@@ -143,11 +137,12 @@ export class World {
         col.set([c[0] * b, c[1] * b, c[2] * b], i * 3);
       }
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-      const p = new THREE.Points(g, new THREE.PointsMaterial({ size, map: glowTexture(), sizeAttenuation: false, vertexColors: true, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }));
-      p.renderOrder = -9; p.frustumCulled = false;
+      const p = new THREE.Points(g, new THREE.PointsMaterial({ size, map: glowTexture(), sizeAttenuation: false, vertexColors: true, depthWrite: false, blending: THREE.AdditiveBlending, depthTest: false })); // not "transparent": they have to be drawn before the ships
+      noDepth(p.material); p.renderOrder = -9; p.frustumCulled = false;
       this.skyGroup.add(p);
     }
-    this.nebula = new THREE.Mesh(new THREE.SphereGeometry(1.5e6, 32, 16), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, depthWrite: false }));
+    this.nebula = new THREE.Mesh(new THREE.SphereGeometry(1.5e6, 32, 16), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, depthWrite: false, depthTest: false }));
+    noDepth(this.nebula.material);
     this.nebula.renderOrder = -10; this.nebula.frustumCulled = false;
     this.skyGroup.add(this.nebula);
   }
@@ -233,9 +228,9 @@ export class World {
     ]);
     if (this.sys !== S) return S; // replaced meanwhile
     let airT = null;
-    if (air) { airT = new THREE.DataTexture(air.data, air.w, air.h, THREE.RGBAFormat); airT.wrapS = THREE.RepeatWrapping; airT.generateMipmaps = true; airT.minFilter = THREE.LinearMipmapLinearFilter; airT.magFilter = THREE.LinearFilter; airT.anisotropy = 4; airT.needsUpdate = true; }
+    if (air) { airT = new THREE.DataTexture(air.data, air.w, air.h, THREE.RGBAFormat); airT.wrapS = THREE.RepeatWrapping; airT.generateMipmaps = true; airT.minFilter = THREE.LinearMipmapLinearFilter; airT.magFilter = THREE.LinearFilter; airT.anisotropy = 2; airT.needsUpdate = true; }
     const sunCol = new THREE.Color(sys.star.color);
-    const P = buildPlanet(sys, R, pics, airT, sunDir, sunCol);
+    const P = buildPlanet(sys, R, pics, airT, sunDir, sunCol, this.simple);
     this.sysGroup.add(...P.objects);
     S.planet = P.ball; S.uniforms = P.uniforms; S.textures = P.textures; S.moons = P.moons;
     // sun
@@ -259,7 +254,7 @@ export class World {
     this.stationLight.position.copy(station.position).add(sdir.clone().multiplyScalar(700)); this.stationLight.intensity = 2;
     // sky: one of four painted ones, turned and tinted differently in every system
     const n = this.nebula, m = n.material;
-    if (sky) { if (m.map) m.map.dispose(); const first = !m.map; m.map = imageTexture(sky, { anisotropy: 2 }); m.needsUpdate = first; this.skyId = skyId; }
+    if (sky) { if (m.map) m.map.dispose(); const first = !m.map; m.map = imageTexture(sky, { anisotropy: 1, generateMipmaps: false, minFilter: THREE.LinearFilter }); m.needsUpdate = first; this.skyId = skyId; }
     if (m.map) m.color.setRGB(0.55 + sys.nebula[0] * 0.35, 0.55 + sys.nebula[1] * 0.35, 0.55 + sys.nebula[2] * 0.35);
     n.rotation.set((sys.nebula[0] - 0.5) * 1.2, sys.nebula[1] * 6.283, (sys.nebula[2] - 0.5) * 1.2);
     return S;
@@ -288,7 +283,7 @@ export class World {
     for (const e of this.fx) e.update(dt);
     this.fx = this.fx.filter((e) => { if (e.dead) { e.dispose(this.scene); return false; } return true; });
   }
-  render() { if (this.bloom.enabled) this.composer.render(); else this.renderer.render(this.scene, this.camera); }
+  render() { if (this.glow) this.post.render(this.scene, this.camera); else this.renderer.render(this.scene, this.camera); }
 
   /* ---------- weapons and effects ---------- */
   // the beams are taken from a pool, a long fight does not create new objects all the time
@@ -433,4 +428,4 @@ class Explosion {
   }
 }
 let chunkM = null;
-function chunkMat() { return chunkM || (chunkM = new THREE.MeshStandardMaterial({ color: 0x8a8a90, metalness: 0.5, roughness: 0.5, flatShading: true, emissive: 0x551800 })); }
+function chunkMat() { return chunkM || (chunkM = new THREE.MeshLambertMaterial({ color: 0x8a8a90, flatShading: true, emissive: 0x551800 })); }

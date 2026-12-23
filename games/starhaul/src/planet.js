@@ -31,7 +31,7 @@ export function loadPicture(file, store, key) {
 export const worldMap = (name) => loadPicture("world/" + name, XA.WORLD, name);
 export function imageTexture(im, opts = {}) {
   const t = new THREE.Texture(im);
-  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4;
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 2;
   Object.assign(t, opts); t.needsUpdate = true;
   return t;
 }
@@ -59,9 +59,9 @@ const TAIL_F = `
   #include <colorspace_fragment>`;
 
 // ground, sea, clouds, city lights, lava, the haze and the shadow of the rings in one pass
-function groundMaterial(u) {
+function groundMaterial(u, simple) {
   return new THREE.ShaderMaterial({
-    uniforms: u,
+    uniforms: u, defines: { SIMPLE: simple ? 1 : 0 },
     vertexShader: `${HEAD_V}
       varying vec2 vUv; varying vec3 vN; varying vec3 vP; varying vec3 vT;
       void main() {
@@ -80,18 +80,24 @@ function groundMaterial(u) {
         #include <logdepthbuf_fragment>
         vec2 uv = vUv * place.zw + place.xy;
         vec4 g = texture2D(map, uv);
-        float fine = texture2D(map, uv * 7.0).g;
-        // relief from the brightness of the ground
-        float e = 1.0 / 1024.0, h = g.g;
-        vec2 d = vec2(texture2D(map, uv + vec2(e, 0.0)).g - h, texture2D(map, uv + vec2(0.0, e * 2.0)).g - h) * place.zw;
-        vec3 N = normalize(vN), T = normalize(vT), B = cross(N, T), V = normalize(-vP);
+        vec3 N = normalize(vN), V = normalize(-vP);
         float water = lava > 0.5 ? 0.0 : clamp((1.0 - g.a) * 1.25, 0.0, 1.0), glow = lava > 0.5 ? 1.0 - g.a : 0.0;
-        vec3 R = normalize(N - (T * d.x + B * d.y) * 2.2 * (1.0 - water));
+        #if SIMPLE
+          vec3 R = N; float fine = 0.5;
+        #else
+          // relief from the brightness of the ground
+          float fine = texture2D(map, uv * 7.0).g, e = 1.0 / 1024.0;
+          vec2 d = vec2(texture2D(map, uv + vec2(e, 0.0)).g - g.g, texture2D(map, uv + vec2(0.0, e * 2.0)).g - g.g) * place.zw;
+          vec3 T = normalize(vT), R = normalize(N - (T * d.x + cross(N, T) * d.y) * 2.2 * (1.0 - water));
+        #endif
         float sun = dot(N, sunDir), day = smoothstep(-0.12, 0.3, sun), lit = max(0.0, dot(R, sunDir)) * day;
         vec3 ground = g.rgb * tint * (0.72 + 0.56 * fine * (1.0 - water) + 0.2 * water);
         vec2 cu = vec2(vUv.x + cloudTurn, vUv.y);
         vec4 a = texture2D(air, cu);
-        float cloud = a.r * cloudy, shade = 1.0 - 0.45 * texture2D(air, cu + vec2(0.004, 0.002)).r * cloudy;
+        float cloud = a.r * cloudy, shade = 1.0;
+        #if !SIMPLE
+          shade -= 0.45 * texture2D(air, cu + vec2(0.004, 0.002)).r * cloudy;
+        #endif
         float ringShade = 1.0;
         if (ringed > 0.5) {
           float t = -dot(N, ringN) / dot(sunDir, ringN);
@@ -169,24 +175,24 @@ export async function loadPlanet(s) {
 }
 let blank = null;
 function blankTexture() { if (!blank) { blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blank.needsUpdate = true; } return blank; }
-export function buildPlanet(s, R, pics, air, sunDir, sunCol) {
+export function buildPlanet(s, R, pics, air, sunDir, sunCol, simple) {
   const L = looks(s), T = PLANET_TYPES[s.ptype], out = { objects: [], textures: [], moons: [] };
   const keep = (t) => { out.textures.push(t); return t; };
   const haze = new THREE.Color(T.atmo), airless = s.ptype === "barren";
   const u = {
-    map: { value: pics.map ? keep(imageTexture(pics.map, { wrapT: THREE.MirroredRepeatWrapping, anisotropy: 8 })) : blankTexture() }, air: { value: air ? keep(air) : blankTexture() }, ringMap: { value: blankTexture() },
+    map: { value: pics.map ? keep(imageTexture(pics.map, { wrapT: THREE.MirroredRepeatWrapping, anisotropy: 2 })) : blankTexture() }, air: { value: air ? keep(air) : blankTexture() }, ringMap: { value: blankTexture() },
     place: { value: new THREE.Vector4(L.turn, L.flip ? 1 : 0, L.mirror ? -1 : 1, L.flip ? -1 : 1) }, tint: { value: new THREE.Vector3(...L.tint) },
     sunDir: { value: sunDir.clone() }, sunCol: { value: sunCol.clone().lerp(new THREE.Color(1, 1, 1), 0.6) }, haze: { value: airless ? haze.clone().multiplyScalar(0.12) : haze }, ringN: { value: new THREE.Vector3(0, 1, 0) },
     cloudTurn: { value: 0 }, cloudy: { value: T.clouds > 0 ? 1 : 0 }, lava: { value: T.glow ? 1 : 0 }, ringed: { value: 0 }, radius: { value: R }, strength: { value: 0.9 },
   };
   out.uniforms = u;
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 96, 48), groundMaterial(u));
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 96, 48), groundMaterial(u, simple));
   ball.rotation.z = 0.3; out.ball = ball; out.objects.push(ball);
   if (!airless) { const halo = new THREE.Mesh(new THREE.SphereGeometry(R * 1.09, 40, 20), haloMaterial(u)); halo.renderOrder = 1; out.objects.push(halo); }
   if (L.ring && pics.ring) {
     const g = new THREE.RingGeometry(R * RING_IN * 0.999, R * RING_OUT * 1.002, 96, 1), uv = g.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, 0, (i % 97) / 96 * 30);
-    const t = keep(imageTexture(pics.ring, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.MirroredRepeatWrapping, anisotropy: 8 }));
+    const t = keep(imageTexture(pics.ring, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.MirroredRepeatWrapping, anisotropy: 4 }));
     const ring = new THREE.Mesh(g, ringMaterial({ map: { value: t }, sunDir: u.sunDir, sunCol: u.sunCol, radius: u.radius }));
     ring.rotation.set(L.rx, L.ry, 0); ring.updateMatrixWorld(); ring.renderOrder = 2;
     u.ringMap.value = t; u.ringed.value = 1; u.ringN.value.set(0, 0, 1).transformDirection(ring.matrixWorld);
@@ -205,7 +211,7 @@ export function buildPlanet(s, R, pics, air, sunDir, sunCol) {
 }
 
 /* ---------- the same planet as a small turning picture in the menus ---------- */
-// The ball is painted pixel by pixel into a small canvas, 15 times a second at most. All reduced maps come in one small
+// The ball is painted pixel by pixel into a small canvas, blending between the points of the map so that it turns smoothly. All reduced maps come in one small
 // file (assets/world/small.js) that is loaded at the start, so the picture is there as soon as a system is chosen.
 const MW = 512, MH = 256, small = {}, smallData = new Map(), balls = new Map();
 let icon = null;
@@ -230,7 +236,7 @@ const sunV = (() => { const v = [-0.55, 0.45, 0.7], l = Math.hypot(...v); return
 // longitude, latitude, light and haze for every pixel of a ball of this size: the same for all planets
 function ball(px) {
   if (balls.has(px)) return balls.get(px);
-  const S = 2 * px + 8, half = S / 2, N = S * S, B = { S, half, n: 0, o: new Int32Array(N), u: new Int32Array(N), v: new Int32Array(N), l: new Float32Array(N), r: new Float32Array(N), h: new Float32Array(N), a: new Uint8Array(N), glow: new Float32Array(N) };
+  const S = 2 * px + 8, half = S / 2, N = S * S, B = { S, half, n: 0, o: new Int32Array(N), u: new Float32Array(N), v: new Int32Array(N), l: new Float32Array(N), r: new Float32Array(N), h: new Float32Array(N), a: new Uint8Array(N), glow: new Float32Array(N) };
   const cz = Math.cos(0.3), sz = Math.sin(0.3), cx = Math.cos(0.28), sx = Math.sin(0.28);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const X = (x + 0.5 - half) / px, Y = (half - y - 0.5) / px, d = Math.hypot(X, Y), at = y * S + x;
@@ -239,7 +245,7 @@ function ball(px) {
     const sun = a * sunV[0] + b * sunV[1] + Z * sunV[2];
     // tilt of the axis, then longitude and latitude
     const y1 = b * cx - Z * sx, z1 = b * sx + Z * cx, x2 = a * cz + y1 * sz, y2 = -a * sz + y1 * cz;
-    B.o[i] = at * 4; B.u[i] = Math.floor((Math.atan2(x2, z1) / (Math.PI * 2) + 1) * MW); B.v[i] = Math.min(MH - 1, Math.floor(Math.acos(Math.max(-1, Math.min(1, y2))) / Math.PI * MH));
+    B.o[i] = at * 4; B.u[i] = (Math.atan2(x2, z1) / (Math.PI * 2) + 1) * MW; B.v[i] = Math.min(MH - 1, Math.floor(Math.acos(Math.max(-1, Math.min(1, y2))) / Math.PI * MH));
     B.l[i] = Math.max(0.03, Math.min(1.25, sun * 1.35)); B.r[i] = Math.pow(1 - Z, 3) * 0.75; B.h[i] = Math.max(0.05, Math.min(1, sun + 0.35)) * 255;
     B.a[i] = Math.max(0, Math.min(1, (1 - d) * px + 0.5)) * 255;
   }
@@ -252,14 +258,15 @@ function makeIcon(s, px, key) {
   const img = c.getContext("2d").createImageData(B.S, B.S), d = img.data;
   for (let i = 0; i < B.glow.length; i++) if (B.glow[i]) { d[i * 4] = hz.r * 255; d[i * 4 + 1] = hz.g * 255; d[i * 4 + 2] = hz.b * 255; d[i * 4 + 3] = B.glow[i] * airy * 255; }
   for (let i = 0; i < B.n; i++) d[B.o[i] + 3] = B.a[i];
-  return { key, L: looks(s), B, c, img, px, hz, airy, half: B.half, at: -1, lava: !!T.glow, rings: null };
+  return { key, L: looks(s), B, c, img, px, hz, airy, half: B.half, lava: !!T.glow, rings: null };
 }
 function paintIcon(I, map, t) {
-  const d = I.img.data, B = I.B, L = I.L, m1 = L.mirror ? -1 : 1, sh = Math.floor((L.turn + 4096 - t * 0.02 * m1) * MW), [r, g, b] = L.tint, hz = I.hz;
+  const d = I.img.data, B = I.B, L = I.L, m1 = L.mirror ? -1 : 1, sh = ((L.turn - t * 0.02 * m1) % 1 + 4) * MW, [r, g, b] = L.tint, airy = I.airy, hr = I.hz.r, hg = I.hz.g, hb = I.hz.b;
   for (let i = 0; i < B.n; i++) {
-    const m = ((L.flip ? MH - 1 - B.v[i] : B.v[i]) * MW + ((B.u[i] * m1 + sh) & (MW - 1))) * 4, o = B.o[i], rim = B.r[i] * I.airy, h = rim * B.h[i];
-    const lit = I.lava ? Math.max(B.l[i], 1.3 - map[m + 3] / 196) : B.l[i], l = lit * (1 - rim);
-    d[o] = map[m] * r * l + hz.r * h; d[o + 1] = map[m + 1] * g * l + hz.g * h; d[o + 2] = map[m + 2] * b * l + hz.b * h;
+    const x = B.u[i] * m1 + sh, x0 = x | 0, f = x - x0, e = 1 - f, row = (L.flip ? MH - 1 - B.v[i] : B.v[i]) * MW;
+    const m = (row + (x0 & (MW - 1))) * 4, n = (row + ((x0 + 1) & (MW - 1))) * 4, o = B.o[i], rim = B.r[i] * airy, h = rim * B.h[i];
+    const l = (I.lava ? Math.max(B.l[i], 1.3 - map[m + 3] / 196) : B.l[i]) * (1 - rim), le = l * e, lf = l * f;
+    d[o] = r * (map[m] * le + map[n] * lf) + hr * h; d[o + 1] = g * (map[m + 1] * le + map[n + 1] * lf) + hg * h; d[o + 2] = b * (map[m + 2] * le + map[n + 2] * lf) + hb * h;
   }
   I.c.getContext("2d").putImageData(I.img, 0, 0);
 }
@@ -282,11 +289,10 @@ function paintRings(I, row) {
 export function drawPlanet(g, x, y, r, s, t, scale) {
   const L = looks(s), map = smallMap(L.map), row = L.ring ? smallMap(L.ring) : null;
   if (!map || (L.ring && !row)) return false;
-  const R = L.ring ? r * 0.62 : r, px = Math.round(Math.min(200, R * scale)), key = s.gi + ":" + s.i + ":" + px;
+  const R = L.ring ? r * 0.62 : r, px = Math.round(Math.min(140, R * scale)), key = s.gi + ":" + s.i + ":" + px;
   if (!icon || icon.key !== key) icon = makeIcon(s, px, key);
   const I = icon;
-  const at = Math.floor(t * 15);
-  if (at !== I.at) { I.at = at; paintIcon(I, map, t); }
+  paintIcon(I, map, t);
   if (L.ring && !I.rings) I.rings = paintRings(I, row);
   const k = R / px;
   g.save(); g.translate(x, y); if (L.ring) g.rotate(-0.3); g.scale(k, k);
