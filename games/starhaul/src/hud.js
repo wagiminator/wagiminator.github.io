@@ -44,7 +44,7 @@ export function drawHUD(g, W, H, F, t) {
   // damage flash and heat glow
   if (p.flash > 0) { const gr = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.8); gr.addColorStop(0, "rgba(255,0,0,0)"); gr.addColorStop(1, `rgba(255,30,10,${p.flash * 0.6})`); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
   if (p.cabinT > 60) { g.fillStyle = `rgba(255,120,30,${Math.min(0.35, (p.cabinT - 60) / 400)})`; g.fillRect(0, 0, W, H); }
-  if (F.bombFlash > 0) { F.bombFlash -= 1 / 60; g.fillStyle = `rgba(255,255,255,${F.bombFlash})`; g.fillRect(0, 0, W, H); }
+  if (F.bombFlash > 0) { g.fillStyle = `rgba(255,255,255,${F.bombFlash})`; g.fillRect(0, 0, W, H); }
   if (dead || pod || F.mode === "jump") { drawMessages(g, W, H); if (F.mode === "jump") glowText(g, "HYPERSPACE", W / 2, H * 0.18, 30, CY); return; }
 
   // target brackets on ships in view

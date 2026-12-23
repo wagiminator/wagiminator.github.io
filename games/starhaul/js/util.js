@@ -48,18 +48,21 @@ window.XA = window.XA || {};
     invert: XA.Store.get("invert", false),
   });
 
+  // Z and Y follow the label of the key: on a German keyboard they are swapped
+  const codeOf = (e) => ((e.code === "KeyY" || e.code === "KeyZ") && /^[yz]$/i.test(e.key || "") ? "Key" + e.key.toUpperCase() : e.code);
   window.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (GAME_KEYS.has(e.code)) e.preventDefault();
-    Input.rep.add(e.code);
+    const code = codeOf(e);
+    Input.rep.add(code);
     if (!e.repeat) {
-      Input.keys.add(e.code); Input.pressed.add(e.code);
+      Input.keys.add(code); Input.pressed.add(code);
       if (e.key && e.key.length === 1) Input.typed.push(e.key);
     }
     Input.lastDevice = "keyboard";
     if (Input.onGesture) Input.onGesture();
   });
-  window.addEventListener("keyup", (e) => Input.keys.delete(e.code));
+  window.addEventListener("keyup", (e) => Input.keys.delete(codeOf(e)));
   window.addEventListener("blur", () => { Input.keys.clear(); Input.mouse.buttons = 0; });
 
   Input.attachMouse = function (el, toLogical) {

@@ -12,7 +12,7 @@ const I = window.XA.Input, A = window.XA.Audio;
 export const States = (window.__S = {});
 let M = null; // main context: world, flight, setState, W, H
 export function bindUI(main) { M = main; }
-const inRect = (m, x, y, w, h) => m.x >= x && m.x <= x + w && m.y >= y && m.y <= y + h;
+const inRect = (m, x, y, w, h) => m.inside && m.x >= x && m.x <= x + w && m.y >= y && m.y <= y + h;
 const SHIP_TECH = { wren: 1, kestrel: 3, mule: 4, falcon: 7, atlas: 8, vanguard: 10, seraph: 12 };
 
 function panel(g, x, y, w, h, a = 0.82) {
@@ -176,8 +176,8 @@ States.newcareer = {
 
 /* ---------- Star map (shared by the station and the flight overlay) ---------- */
 const Map = {
-  cx: 512, cy: 256, zoom: 1, top: 90, hover: null, search: "", searchT: 0,
-  reset() { const s = sys(); this.cx = s.x; this.cy = s.y; const c = G.cmdr; this.hover = c.target >= 0 ? galaxy(c.gi)[c.target] : s; if (this.hover !== s) { this.cx = this.hover.x; this.cy = this.hover.y; } },
+  cx: 512, cy: 256, zoom: 1, top: 90, hover: null, search: "", searchT: 0, zT: 0,
+  reset() { this.search = ""; this.searchT = this.zT = 0; const s = sys(); this.cx = s.x; this.cy = s.y; const c = G.cmdr; this.hover = c.target >= 0 ? galaxy(c.gi)[c.target] : s; if (this.hover !== s) { this.cx = this.hover.x; this.cy = this.hover.y; } },
   rect(W, H, top = 90, bottom = 40) { const w = Math.min(W - 420, 1100), h = H - top - bottom; return { x: 30, y: top, w, h }; },
   toScreen(R, x, y) {
     const sc = (R.w / CHART_W) * this.zoom;
@@ -187,11 +187,14 @@ const Map = {
   input(dt, W, H) {
     const R = this.rect(W, H, this.top), list = galaxy(G.cmdr.gi);
     let mx = 0, my = 0;
-    if (I.held("left")) mx -= 1; if (I.held("right")) mx += 1; if (I.held("up")) my -= 1; if (I.held("down")) my += 1;
+    // letters search for a system, so only the arrow keys and the gamepad move the cursor
+    const dir = (key, button) => (I.keys.has(key) || (I.pad.connected && I.pad.buttons[button]) ? 1 : 0);
+    mx += dir("ArrowRight", 15) - dir("ArrowLeft", 14); my += dir("ArrowDown", 13) - dir("ArrowUp", 12);
     if (I.pad.connected) { mx += I.pad.axes[0]; my += I.pad.axes[1]; }
     const sp = (this.zoom === 1 ? 300 : 90) * dt;
     if (mx || my) { this.cx = U.clamp(this.cx + mx * sp, 0, CHART_W); this.cy = U.clamp(this.cy + my * sp, 0, CHART_H); this.pickNear(list, this.cx, this.cy); }
-    if (I.mouse.wheel || (I.key("KeyZ") && !this.search) || I.padHit(3)) { this.zoom = this.zoom === 1 ? 4 : 1; if (this.hover) { this.cx = this.hover.x; this.cy = this.hover.y; } A.sfx("menuMove"); }
+    const zoomKey = I.key("KeyZ") && !this.search;
+    if (I.mouse.wheel || zoomKey || I.padHit(3)) { this.zoom = this.zoom === 1 ? 4 : 1; if (this.hover) { this.cx = this.hover.x; this.cy = this.hover.y; } A.sfx("menuMove"); }
     if (inRect(I.mouse, R.x, R.y, R.w, R.h) && (I.mouse.moved || I.mouse.clicked)) {
       let best = null, bd = 30;
       for (const s of list) { const [x, y] = this.toScreen(R, s.x, s.y); const d = Math.hypot(x - I.mouse.x, y - I.mouse.y); if (d < bd) { bd = d; best = s; } }
@@ -199,7 +202,13 @@ const Map = {
       if (I.mouse.clicked && best) this.select(best);
     }
     // type a name to find a system
-    for (const ch of I.typed) if (/^[a-zA-Z]$/.test(ch)) { this.search += ch.toLowerCase(); this.searchT = 1.5; }
+    // Z zooms; only when another letter follows at once it was the beginning of a name
+    this.zT = zoomKey ? 0.7 : this.zT - dt;
+    for (const ch of I.typed) {
+      if (!/^[a-zA-Z]$/.test(ch) || (zoomKey && /^z$/i.test(ch))) continue;
+      if (!this.search && this.zT > 0) { this.search = "z"; this.zoom = this.zoom === 1 ? 4 : 1; }
+      this.search += ch.toLowerCase(); this.searchT = 1.5; this.zT = 0;
+    }
     if (this.searchT > 0) { this.searchT -= dt; const f = list.find((s) => s.name.toLowerCase().startsWith(this.search)); if (f) { this.hover = f; this.cx = f.x; this.cy = f.y; } if (this.searchT <= 0) this.search = ""; }
     if ((I.pressed.has("Enter") || I.pressed.has("Space") || I.padHit(0)) && this.hover) this.select(this.hover);
   },
