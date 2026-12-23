@@ -36,7 +36,7 @@ The galaxies, markets, encounters, clouds and sound effects are generated when t
 - **Sound:** an engine hum and many synthesized sound effects.
 - **Fullscreen**: press `F` or use the options menu. The screen stays awake while you fly.
 - **Controls:** keyboard, mouse and gamepad.
-- **Graphics settings:** FAST (no bloom, lower resolution, for slow graphics chips), NICE and ULTRA in the options menu.
+- **Graphics settings:** FAST (no bloom, lower resolution, for slow graphics chips), NICE and ULTRA. All options can be changed in the pause menu as well. With FAST and NICE the 3D view gets a little coarser by itself when the graphics card cannot keep up, and finer again when it can.
 
 ## Controls
 
@@ -60,6 +60,7 @@ The galaxies, markets, encounters, clouds and sound effects are generated when t
 | 1 – 4, 5 or C | front, rear, left and right view, chase camera |
 | Esc / P | pause |
 | F / N | fullscreen / mute |
+| V | frame rate display: frames per second, time the game needs per frame, size of the 3D picture |
 
 **Mouse**
 
@@ -127,6 +128,7 @@ src/ships.js           ship classes, equipment, ship and station models with the
 src/planet.js          planets, rings and moons, in space and as a picture in the menus
 src/planetworker.wjs   paints clouds and city lights (runs in a web worker)
 src/world.js           renderer, bloom, star systems, beams, explosions, hyperspace tunnel
+src/post.js            glow, smoothed edges and tone mapping in one full-screen pass
 src/flight.js          flight model, AI, weapons, docking, jump drive, hyperspace, encounters
 src/state.js           commander, money, markets, saving, highscores
 src/hud.js             cockpit HUD: 3D scanner, gauges, compass, target brackets
@@ -138,7 +140,7 @@ assets/sky0-3.js       four skies with nebulae, turned and tinted differently in
 assets/world/          surfaces of the planets and rings, small.js: reduced ones for the menus
 assets/title.webp      title picture
 music/                 the pieces of music (MP3)
-lib/                   three.js r169 (MIT) and the post-processing addons used for bloom
+lib/                   three.js r169 (MIT)
 build.sh               rebuilds js/starhaul.js from src/ with esbuild
 ```
 
@@ -152,7 +154,8 @@ The game is meant to run on modest computers, too:
 - Ground, sea, clouds, city lights and haze of a planet are drawn in a single pass. Only the surface and the sky of the current system are kept in memory.
 - Space dust, sparks and lights are moved by the graphics card.
 - The music is streamed and decoded by the browser outside of the game loop, one file at a time.
-- In the title screen the 3D view rests.
+- The way to the screen is short: a compact picture format, a glow made from small copies of the picture, and one final pass.
+- In the title screen and while the game is paused the 3D view rests. Behind the station menus it is drawn at half the frame rate.
 
 ## Credits
 

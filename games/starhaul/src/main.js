@@ -44,7 +44,7 @@ try {
 const flight = new Flight(world);
 const ctx = {
   world, flight, quality: Store.get("quality", 1),
-  setState, dockAt, launch, endCareer, setQuality, scale: () => view.scale,
+  setState, dockAt, launch, endCareer, setQuality, setFps, fps: () => fpsBox.on, scale: () => view.scale,
 };
 bindUI(ctx);
 
@@ -52,13 +52,17 @@ function setState(name, arg) { Main.state = name; cur = States[name]; if (cur.en
 Main.setState = setState;
 
 /* ---------- sizing ---------- */
+// pixels of the 3D view per page pixel, at most (the page may have more), and the largest picture in megapixels
+const DETAIL = [{ dpr: 0.75, mp: 1.1 }, { dpr: 1.5, mp: 2.6 }, { dpr: 2, mp: 8.3 }];
+const load = { scale: 1, time: 0, frames: 0, wait: 2, calm: 0, before: 0, useless: 0, noRise: 0, peak: 0 };
+let redraw = true;
 function resize() {
-  const cw = window.innerWidth, ch = window.innerHeight;
-  const q = ctx.quality;
-  const dpr = Math.min(window.devicePixelRatio || 1, q === 0 ? 0.75 : q === 1 ? 1.5 : 2);
-  world.resize(cw, ch, dpr, q);
-  world.bloom.enabled = q > 0;
-  const hdpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cw = window.innerWidth, ch = window.innerHeight, page = window.devicePixelRatio || 1;
+  const q = ctx.quality, D = DETAIL[q];
+  view.dpr3D = Math.min(page, D.dpr, Math.sqrt(D.mp * 1e6 / (cw * ch))) * load.scale;
+  world.resize(cw, ch, view.dpr3D, q);
+  redraw = true;
+  const hdpr = Math.min(page, q === 0 ? 1.5 : 2);
   hud.width = Math.round(cw * hdpr); hud.height = Math.round(ch * hdpr);
   hud.style.width = cw + "px"; hud.style.height = ch + "px";
   view.H = 720; view.W = Math.max(1120, Math.round(720 * cw / ch));
@@ -66,7 +70,42 @@ function resize() {
   view.ox = (hud.width - view.W * view.scale) / 2; view.oy = (hud.height - view.H * view.scale) / 2;
   view.dpr = hdpr;
 }
-function setQuality(q) { ctx.quality = q; Store.set("quality", q); resize(); }
+function setQuality(q) { ctx.quality = q; Store.set("quality", q); Object.assign(load, { scale: 1, wait: 2, useless: 0, noRise: 0 }); resize(); }
+// Watches the frame rate and draws the 3D view a little coarser when the graphics card cannot keep up, and finer again
+// when it has time to spare. ULTRA always keeps the full picture.
+function adapt(ms) {
+  if (ctx.quality === 2 || ms > 300) { load.time = load.frames = 0; return; }
+  load.time += ms; load.frames++;
+  if (load.time < 1000) return;
+  const fps = 1000 * load.frames / load.time, step = (s) => { load.scale = U.clamp(s, 0.5, 1); load.wait = 1; resize(); };
+  load.time = load.frames = 0;
+  load.noRise--;
+  if (load.wait > 0) { load.wait--; return; }
+  load.peak = Math.max(load.peak * 0.995, Math.min(60, fps));
+  if (load.before) {                                                         // was the last step of any use?
+    load.useless = fps < load.before * 1.05 ? load.useless + 1 : 0; load.before = 0;
+    if (load.useless >= 2) { load.useless = 0; load.wait = 60; step(1); load.wait = 60; return; } // no: something else is slow, so keep the good picture
+  }
+  if (fps < 47 && load.scale > 0.5) { load.before = fps; load.calm = 0; if (load.rose) { load.noRise = 60; load.rose = false; } step(load.scale - 0.125); }
+  else if (fps > load.peak * 0.95 && fps > 47 && load.scale < 1 && load.noRise <= 0) { if (++load.calm >= 6) { load.calm = 0; load.rose = true; step(load.scale + 0.125); } }
+  else { load.calm = 0; load.rose = false; }
+}
+/* ---------- frame rate display (key V) ---------- */
+const fpsBox = { on: Store.get("fps", false), time: 0, frames: 0, work: 0, text: "" };
+function setFps(on) { fpsBox.on = on; fpsBox.text = ""; fpsBox.time = fpsBox.frames = fpsBox.work = 0; Store.set("fps", on); }
+function countFrame(ms, work) {
+  fpsBox.time += ms; fpsBox.frames++; fpsBox.work += work;
+  if (fpsBox.time < 500) return;
+  const c = world.renderer.domElement;
+  fpsBox.text = `${Math.round(1000 * fpsBox.frames / fpsBox.time)} FPS · ${(fpsBox.work / fpsBox.frames).toFixed(1)} ms · ${c.width} × ${c.height}`;
+  fpsBox.time = fpsBox.frames = fpsBox.work = 0;
+}
+function drawFps() {
+  g.font = "600 13px Rajdhani, 'Segoe UI', Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+  const w = g.measureText(fpsBox.text).width + 20;
+  g.fillStyle = "rgba(2,6,14,0.75)"; g.fillRect(view.W / 2 - w / 2, 1, w, 17);
+  g.fillStyle = "#ffd040"; g.fillText(fpsBox.text, view.W / 2, 10);
+}
 window.addEventListener("resize", resize);
 resize();
 I.attachMouse(hud, (cx, cy) => {
@@ -79,7 +118,15 @@ Main.toggleFullscreen = function () {
   if (document.fullscreenElement) { if (document.exitFullscreen) document.exitFullscreen(); }
   else { const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen; if (req) { const p = req.call(el, { navigationUI: "hide" }); if (p && p.catch) p.catch(() => {}); } }
 };
-Main.setCursor = (v) => { hud.style.cursor = v ? "default" : "crosshair"; };
+// the pointer disappears when the mouse is not used for a while
+const pointer = { look: "default", idle: 0, shown: "" };
+Main.setCursor = (v) => { pointer.look = v ? "default" : "crosshair"; };
+function updatePointer(dt) {
+  const m = I.mouse;
+  pointer.idle = m.moved || m.clicked || m.rclicked || m.mclicked || m.wheel || m.buttons ? 0 : pointer.idle + dt;
+  const c = pointer.idle > 2.5 ? "none" : pointer.look;
+  if (c !== pointer.shown) hud.style.cursor = pointer.shown = c;
+}
 document.addEventListener("visibilitychange", () => { if (document.hidden && Main.state === "flight") States.flight.pause(); });
 window.addEventListener("blur", () => { if (Main.state === "flight") States.flight.pause(); });
 
@@ -165,6 +212,7 @@ function globalKeys() {
   if ((Main.state === "flight" && States.flight.map) || (Main.state === "docked" && States.docked.tab === 4)) return; // typing on the star map
   if (I.pressed.has("KeyF")) Main.toggleFullscreen();
   if (I.pressed.has("KeyN")) A.toggleMute();
+  if (I.pressed.has("KeyV")) { setFps(!fpsBox.on); A.sfx("menuMove"); }
 }
 
 /* ---------- keep the screen awake in flight (a gamepad does not reset the screen saver) ---------- */
@@ -195,28 +243,39 @@ function step(dt) {
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  let dt = (now - last) / 1000; last = now;
+  const ms = now - last, t0 = performance.now();
+  let dt = ms / 1000; last = now;
   dt = U.clamp(dt, 0, 0.05);
   time += dt;
   if ((wakeCheck -= dt) <= 0) { wakeCheck = 0.5; updateWakeLock(); }
   I.poll(dt);
+  updatePointer(dt);
   checkSecret();
   globalKeys();
   try {
     if (!loading && cur.input) cur.input(dt, view.W, view.H);
     step(dt);
-    render(dt);
+    render(dt, ms);
   } finally { I.endFrame(); }
+  if (fpsBox.on) countFrame(ms, performance.now() - t0);
 }
-let blank = false;
-function render(dt) {
+let blank = false, still = false, odd = false;
+function render(dt, ms) {
   const show3D = typeof cur.uses3D === "function" ? cur.uses3D() : cur.uses3D;
   if (show3D && ((world.sys && world.sys.planet) || flight.mode === "jump")) {
     blank = false;
-    world.update(dt, time);
-    world.render();
-    if (cur.render3D) cur.render3D(world, view.W, view.H, view.scale);
-  } else if (!blank) { blank = true; world.renderer.setClearColor(0x02040a); world.renderer.clear(); }   // behind the title picture the graphics card rests
+    // a paused flight is a still picture: it is drawn once. The slow view behind the station menus gets every second frame.
+    const paused = (Main.state === "flight" && States.flight.paused) || Main.state === "options" || Main.state === "controls";
+    if (!paused) world.update(dt, time);
+    odd = !odd;
+    if (redraw || !(paused ? still : Main.state === "docked" && odd && ms < 25)) {
+      world.render();
+      if (cur.render3D) cur.render3D(world, view);
+      redraw = false;
+    }
+    still = paused;
+    if (!paused) adapt(ms);
+  } else if (!blank || redraw) { blank = true; still = redraw = false; world.renderer.setClearColor(0x02040a); world.renderer.clear(); }   // behind the title picture the graphics card rests
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, hud.width, hud.height);
   g.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
@@ -226,6 +285,7 @@ function render(dt) {
     g.font = "700 22px Orbitron, Arial"; g.textAlign = "center"; g.fillStyle = "#9ad8ff";
     g.fillText("Charting the system" + ".".repeat(1 + Math.floor(loading.t * 3) % 3), view.W / 2, view.H / 2);
   }
+  if (fpsBox.on && fpsBox.text) drawFps();
 }
 // test hook: advance the simulation without rendering
 Main.simulate = function (seconds) { const n = Math.round(seconds * 60); for (let i = 0; i < n; i++) { step(1 / 60); time += 1 / 60; if (world.sys && world.sys.planet) world.update(1 / 60, time); } };

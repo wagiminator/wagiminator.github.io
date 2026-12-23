@@ -169,11 +169,11 @@ function selfLit(sh) {
 function modelMat(id) {
   if (matCache[id]) return matCache[id];
   const rock = id === "rock", t = new THREE.Texture(), im = new Image();
-  t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4;
+  t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 2;
   im.onload = () => { t.image = im; t.needsUpdate = true; };
   im.src = DATA[id].t;
-  const m = new THREE.MeshStandardMaterial({ map: t, metalness: rock ? 0 : 0.25, roughness: rock ? 1 : 0.55 });
-  m.onBeforeCompile = selfLit; m.customProgramCacheKey = () => "lit";
+  const m = rock ? new THREE.MeshLambertMaterial({ map: t }) : new THREE.MeshPhongMaterial({ map: t, specular: 0x3a4048, shininess: 28 });
+  if (!rock) { m.onBeforeCompile = selfLit; m.customProgramCacheKey = () => "lit"; }
   return (matCache[id] = m);
 }
 function part(id) { return new THREE.Mesh(modelGeo(id), modelMat(id)); }
@@ -215,7 +215,7 @@ function turned(id, prof, tail) {
     g.userData.shared = true; geoCache[id] = g;
     lightCache[id] = lights([tail]);
   }
-  plainMat = plainMat || new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.4, roughness: 0.5 });
+  plainMat = plainMat || new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x404040, shininess: 30 });
   return new THREE.Mesh(geoCache[id], plainMat);
 }
 

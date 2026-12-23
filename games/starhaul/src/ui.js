@@ -46,6 +46,15 @@ function logo(g, W, y, t) {
 
 /* ---------- menus ---------- */
 function makeMenu(items, y, w = 440, h = 44, gap = 8, fx = 0.5) { return { items, sel: 0, y, w, h, gap, fx }; }
+// the settings, in the options screen and in the pause menu
+const optionItems = () => [
+  { label: () => `MUSIC  ◂ ${Math.round(A.musicVol * 10)} ▸`, adjust: (d) => { A.setMusicVol(U.clamp(Math.round(A.musicVol * 10 + d) / 10, 0, 1)); A.sfx("menuMove"); } },
+  { label: () => `SOUND  ◂ ${Math.round(A.sfxVol * 10)} ▸`, adjust: (d) => { A.setSfxVol(U.clamp(Math.round(A.sfxVol * 10 + d) / 10, 0, 1)); A.sfx("pulse"); } },
+  { label: () => `INVERT PITCH  ◂ ${I.invert ? "ON" : "OFF"} ▸`, adjust: () => { I.invert = !I.invert; Store.set("invert", I.invert); A.sfx("menuMove"); } },
+  { label: () => `GRAPHICS  ◂ ${["FAST", "NICE", "ULTRA"][M.quality]} ▸`, adjust: (d) => { M.setQuality((M.quality + d + 3) % 3); A.sfx("menuMove"); } },
+  { label: () => `FPS DISPLAY  ◂ ${M.fps() ? "ON" : "OFF"} ▸`, adjust: () => { M.setFps(!M.fps()); A.sfx("menuMove"); } },
+  { label: "TOGGLE FULLSCREEN", action: () => XA.Main.toggleFullscreen() },
+];
 function menuInput(m, W) {
   const items = m.items.filter((i) => !i.hidden || !i.hidden());
   const n = items.length;
@@ -544,29 +553,30 @@ States.docked = {
     text(g, "Your career is saved automatically every time you dock.", 60, H - 70, 15, "#7aa8c8");
   },
   // a rotating 3D model of the selected ship in the shipyard
-  render3D(world, W, H, scale) {
+  render3D(world, view) {
     if (TABS[this.tab] !== "SHIPYARD" || !this.previewRect) return;
     const R = this.previewRect;
     if (!this.pv || this.pv.id !== R.id) {
       const scene = new THREE.Scene();
-      scene.environment = world.scene.environment; scene.environmentIntensity = 0.8;
-      scene.add(new THREE.AmbientLight(0x8090b0, 1.2));
+      scene.add(new THREE.HemisphereLight(0xb0bcd8, 0x505468, 2.4));
       const l = new THREE.DirectionalLight(0xffffff, 3); l.position.set(3, 4, 5); scene.add(l);
       const l2 = new THREE.DirectionalLight(0x6aa0ff, 1.5); l2.position.set(-4, -1, -3); scene.add(l2);
       const m = buildShip(R.id); scene.add(m);
       const cam = new THREE.PerspectiveCamera(35, 1, 1, 5000);
       this.pv = { id: R.id, scene, cam, m };
     }
-    const pv = this.pv, d = SHIPS[R.id].size;
+    const pv = this.pv, hull = pv.m.children[0].geometry;
+    if (!hull.boundingSphere) hull.computeBoundingSphere();
+    const far = hull.boundingSphere.radius * 1.04 / Math.sin(Math.min(1, R.w / R.h) * 35 / 2 * Math.PI / 180); // every ship fills the window without being cut off
     pv.m.rotation.y = this.t * 0.6; pv.m.rotation.x = 0.35;
     pv.cam.aspect = R.w / R.h; pv.cam.updateProjectionMatrix();
-    pv.cam.position.set(0, d * 0.55, d * 1.75); pv.cam.lookAt(0, 0, 0);
-    const r = world.renderer, dpr = r.getPixelRatio();
-    const x = R.x * scale, y = (H - R.y - R.h) * scale, w = R.w * scale, h = R.h * scale;
-    r.setScissorTest(true); r.setScissor(x / dpr, y / dpr, w / dpr, h / dpr); r.setViewport(x / dpr, y / dpr, w / dpr, h / dpr);
+    pv.cam.position.set(0, far * 0.3, far * 0.954); pv.cam.lookAt(0, 0, 0);
+    // from the units of the menu to the page; the 3D canvas has its own number of pixels, which must not matter here
+    const r = world.renderer, k = view.scale / view.dpr, x = view.ox / view.dpr + R.x * k, w = R.w * k, h = R.h * k, y = window.innerHeight - view.oy / view.dpr - (R.y + R.h) * k;
+    r.setScissorTest(true); r.setScissor(x, y, w, h); r.setViewport(x, y, w, h);
     r.autoClear = false; r.setClearColor(0x030a18); r.clear();
     r.render(pv.scene, pv.cam);
-    r.setScissorTest(false); r.setViewport(0, 0, r.domElement.width / dpr, r.domElement.height / dpr); r.autoClear = true;
+    r.setScissorTest(false); r.setViewport(0, 0, window.innerWidth, window.innerHeight); r.autoClear = true; r.setClearColor(0x000000);
   },
   uses3D: true,
 };
@@ -575,12 +585,12 @@ States.docked = {
 States.flight = {
   t: 0, paused: false, map: false,
   pauseMenu: makeMenu([
-    { label: "RESUME", action: () => { States.flight.paused = false; } },
+    { label: "RESUME", action: () => { States.flight.paused = false; XA.Main.setCursor(false); } },
+    ...optionItems(),
+    { label: () => `MUTE ALL SOUND  ◂ ${A.muted ? "ON" : "OFF"} ▸`, adjust: () => { A.toggleMute(); A.sfx("menuMove"); } },
     { label: "CONTROLS", action: () => M.setState("controls", { back: "flight" }) },
-    { label: () => `SOUND: ${A.muted ? "OFF" : "ON"}`, action: () => A.toggleMute() },
-    { label: () => `INVERT PITCH: ${I.invert ? "ON" : "OFF"}`, action: () => { I.invert = !I.invert; Store.set("invert", I.invert); } },
     { label: "QUIT TO TITLE (unsaved progress is lost)", action: () => { States.flight.paused = false; M.setState("title"); } },
-  ], 260, 520),
+  ], 190, 520, 40, 7),
   enter(arg) { if (arg && arg.resume) { this.paused = true; return; } this.t = 0; this.paused = false; this.map = false; XA.Main.setCursor(false); },
   pause() { if (!this.paused && M.flight.mode === "fly" && !M.flight.dead) { this.paused = true; this.pauseMenu.sel = 0; XA.Main.setCursor(true); A.setEngine(-1); } },
   input(dt, W, H) {
@@ -607,7 +617,7 @@ States.flight = {
   draw(g, W, H) {
     drawHUD(g, W, H, M.flight, this.t);
     if (this.map) { g.fillStyle = "rgba(2,6,14,0.6)"; g.fillRect(0, 0, W, H); Map.draw(g, W, H, this.t, 70); glowText(g, "STAR MAP · Tab closes · then press H to jump", W / 2, 36, 18, "#9ad8ff"); }
-    if (this.paused) { g.fillStyle = "rgba(2,6,14,0.7)"; g.fillRect(0, 0, W, H); glowText(g, "PAUSED", W / 2, 180, 50, "#9ad8ff"); menuDraw(g, this.pauseMenu, W, performance.now() / 1000); }
+    if (this.paused) { g.fillStyle = "rgba(2,6,14,0.7)"; g.fillRect(0, 0, W, H); glowText(g, "PAUSED", W / 2, 120, 50, "#9ad8ff"); menuDraw(g, this.pauseMenu, W, performance.now() / 1000); }
   },
   uses3D: true,
 };
@@ -723,11 +733,7 @@ States.nameentry = {
 States.options = {
   t: 0, back: "title",
   menu: makeMenu([
-    { label: () => `MUSIC  ◂ ${Math.round(A.musicVol * 10)} ▸`, adjust: (d) => { A.setMusicVol(U.clamp(Math.round(A.musicVol * 10 + d) / 10, 0, 1)); A.sfx("menuMove"); } },
-    { label: () => `SOUND  ◂ ${Math.round(A.sfxVol * 10)} ▸`, adjust: (d) => { A.setSfxVol(U.clamp(Math.round(A.sfxVol * 10 + d) / 10, 0, 1)); A.sfx("pulse"); } },
-    { label: () => `INVERT PITCH  ◂ ${I.invert ? "ON" : "OFF"} ▸`, adjust: () => { I.invert = !I.invert; Store.set("invert", I.invert); A.sfx("menuMove"); } },
-    { label: () => `GRAPHICS  ◂ ${["FAST", "NICE", "ULTRA"][M.quality]} ▸`, adjust: (d) => { M.setQuality((M.quality + d + 3) % 3); A.sfx("menuMove"); } },
-    { label: "TOGGLE FULLSCREEN", action: () => XA.Main.toggleFullscreen() },
+    ...optionItems(),
     { label: "BACK", action: () => States.options.leave() },
   ], 200),
   enter(arg) { this.t = 0; this.back = (arg && arg.back) || "title"; this.menu.sel = 0; },
@@ -754,7 +760,7 @@ States.controls = {
     glowText(g, "CONTROLS", W / 2, 50, 36, "#9ad8ff");
     const colW = Math.min(420, (W - 80) / 3), x0 = (W - colW * 3) / 2;
     const cols = [
-      ["KEYBOARD", [["W / ↑, S / ↓", "dive / climb"], ["A / ←, D / →", "roll"], ["Q / E", "yaw"], ["Shift / X", "faster / slower"], ["Space", "fire laser"], ["T / M", "target lock / missile"], ["Z", "E.C.M."], ["J", "jump drive (in system)"], ["Tab", "star map"], ["H / G", "hyperspace / galactic jump"], ["L", "docking computer"], ["B", "energy bomb"], ["Delete", "escape pod"], ["1–4, 5 / C", "views, chase camera"], ["Esc / P", "pause"], ["F / N", "fullscreen / mute"]]],
+      ["KEYBOARD", [["W / ↑, S / ↓", "dive / climb"], ["A / ←, D / →", "roll"], ["Q / E", "yaw"], ["Shift / X", "faster / slower"], ["Space", "fire laser"], ["T / M", "target lock / missile"], ["Z", "E.C.M."], ["J", "jump drive (in system)"], ["Tab", "star map"], ["H / G", "hyperspace / galactic jump"], ["L", "docking computer"], ["B", "energy bomb"], ["Delete", "escape pod"], ["1–4, 5 / C", "views, chase camera"], ["Esc / P", "pause"], ["F / N", "fullscreen / mute"], ["V", "frame rate display"]]],
       ["MOUSE", [["cursor offset", "steers (pitch, roll, yaw)"], ["left button", "fire laser"], ["right button", "lock + fire missile"], ["middle button", "cycle targets"], ["wheel", "throttle"], ["", ""], ["IN MENUS", ""], ["click", "select, buy, sell"], ["wheel", "zoom the star map"]]],
       ["GAMEPAD", [["left stick", "pitch and roll"], ["right stick", "yaw"], ["RT / LT", "faster / slower"], ["A", "fire laser"], ["B / X", "missile / target"], ["Y", "jump drive"], ["LB", "E.C.M."], ["RB", "chase camera"], ["D-pad ↑", "hyperspace"], ["D-pad ↓", "docking computer"], ["D-pad ←", "energy bomb"], ["D-pad →", "rear view"], ["Back", "star map"], ["Start", "pause"]]],
     ];
