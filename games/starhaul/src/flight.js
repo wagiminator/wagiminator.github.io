@@ -197,6 +197,7 @@ export class Flight {
   /* ---------- per frame ---------- */
   update(dt) {
     this.time += dt;
+    if (this.bombFlash > 0) this.bombFlash -= dt;
     const p = this.p;
     if (this.mode === "jump") { this.updateHyperTunnel(dt); return; }
     if (this.dead) { this.updateDead(dt); this.updateEnts(dt); return; }
