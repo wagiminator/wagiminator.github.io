@@ -66,58 +66,71 @@ export function glowSprite(color, size, opacity = 1) {
   const s = new THREE.Sprite(m); s.scale.set(size, size, 1);
   return s;
 }
-// All lights of a ship or of the station are one object and one draw call. Each point has a kind:
-// 0 engine (follows the thrust), 1 position light (flashes), 2 siren (red and blue), 3 steady, 4 running light, 5 beacon
+// All lights of a ship or of the station are one object and one draw call. Each light is a small card that turns to the
+// camera; an engine flame is stretched from its nozzle backwards along the axis of the ship. Kinds:
+// 0 engine flame (follows the thrust), 1 position light (flashes), 2 siren (red and blue), 3 steady, 4 running light, 5 beacon
 const lightMat = new THREE.ShaderMaterial({
-  uniforms: { thrust: { value: 1 }, time: { value: 0 }, px: { value: 500 } },
+  uniforms: { thrust: { value: 1 }, reach: { value: 1 }, time: { value: 0 }, px: { value: 500 } },
   vertexShader: `
     #include <common>
     #include <logdepthbuf_pars_vertex>
-    attribute vec4 light; attribute vec3 tint;
-    uniform float thrust; uniform float time; uniform float px; varying vec3 vC;
+    attribute vec4 light; attribute vec3 tint; attribute vec3 card;            // card: corner x, corner y, length of the flame
+    uniform float thrust; uniform float reach; uniform float time; uniform float px; varying vec3 vC; varying vec3 vL;
     void main() {
-      vec4 mv = modelViewMatrix * vec4(position, 1.0);
-      float size = light.x, kind = light.y, ph = light.z, a = 1.0; vec3 c = tint;
-      if (kind < 0.5) { a = 0.25 + 0.75 * thrust; size *= 0.55 + 0.45 * thrust + 0.05 * sin(time * 40.0 + ph); }
+      float r = light.x * 0.5, kind = light.y, ph = light.z, a = 1.0, len = 0.0; vec3 c = tint;
+      if (kind < 0.5) { a = 0.35 + 0.65 * thrust; len = card.z * reach * (0.12 + 0.88 * thrust) * (1.0 + 0.07 * sin(time * 47.0 + ph) + 0.04 * sin(time * 83.0 + ph * 2.0)); }
       else if (kind < 1.5) a = sin(time * 3.0 + ph) > 0.5 ? 1.0 : 0.12;
       else if (kind < 2.5) c = sin(time * 12.0 + ph) > 0.0 ? vec3(0.06, 0.25, 1.0) : vec3(1.0, 0.05, 0.05);
       else if (kind < 3.5) a = 1.0;
       else if (kind < 4.5) a = sin(time * 6.0 - ph) > 0.0 ? 1.0 : 0.35;
       else a = sin(time * 4.0 + ph) > 0.3 ? 1.0 : 0.1;
       vC = c * a * light.w;
-      gl_Position = projectionMatrix * mv;
-      gl_PointSize = max(1.5, size * px * projectionMatrix[1][1] / max(1.0, -mv.z));
+      vec3 A = (modelViewMatrix * vec4(position, 1.0)).xyz, B = (modelViewMatrix * vec4(position + vec3(0.0, 0.0, len), 1.0)).xyz;
+      r = max(r, 0.9 * -A.z / (projectionMatrix[1][1] * px));                  // never smaller than a pixel
+      vec2 d = (B.xy / B.z * A.z) - A.xy; float L = length(d);                 // the flame as it is seen on the screen
+      vec2 s = L > 0.001 * r ? d / L : vec2(0.0, 1.0);
+      float u = card.y < 0.0 ? -r : L + r, v = card.x * r;
+      vL = vec3(u / r, card.x, L / r);
+      vec3 P = vec3(A.xy + s * u + vec2(-s.y, s.x) * v, A.z);
+      gl_Position = A.z > -1.0 || B.z > -1.0 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * vec4(P, 1.0);
       #include <logdepthbuf_vertex>
     }`,
   fragmentShader: `
     #include <common>
     #include <logdepthbuf_pars_fragment>
-    varying vec3 vC;
+    varying vec3 vC; varying vec3 vL;
     void main() {
       #include <logdepthbuf_fragment>
-      float d = length(gl_PointCoord - 0.5) * 2.0;
+      float q = clamp(vL.x, 0.0, vL.z), t = q / max(vL.z, 0.001);
+      float d = length(vec2(vL.x - q, vL.y)) / mix(1.0, 0.3, t);
       if (d > 1.0) discard;
-      float g = 1.0 - d; g = g * g;
-      gl_FragColor = vec4(vC * g + vec3(dot(vC, vec3(0.5))) * pow(g, 6.0), 1.0);
+      float g = 1.0 - d; g = g * g * pow(1.0 - 0.85 * t, 1.4);
+      gl_FragColor = vec4(vC * g + vec3(dot(vC, vec3(0.5))) * pow(g, 5.0), 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
-  transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
 });
-const _vp = new THREE.Vector4();
+const _vp = new THREE.Vector4(), CARD = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 function lights(list) {
-  const n = list.length, pos = new Float32Array(n * 3), li = new Float32Array(n * 4), ti = new Float32Array(n * 3), c = new THREE.Color();
-  list.forEach((l, i) => { pos.set(l.p, i * 3); li.set([l.size, l.kind, l.ph || 0, l.k || 1], i * 4); c.set(l.color); ti.set([c.r, c.g, c.b], i * 3); });
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("light", new THREE.BufferAttribute(li, 4)); g.setAttribute("tint", new THREE.BufferAttribute(ti, 3));
+  const pos = [], li = [], ti = [], cd = [], ix = [], c = new THREE.Color();
+  list.forEach((l, i) => {
+    c.set(l.color);
+    for (const [x, y] of CARD) { pos.push(...l.p); li.push(l.size, l.kind, l.ph || 0, l.k || 1); ti.push(c.r, c.g, c.b); cd.push(x, y, l.len || 0); }
+    ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+  });
+  const g = new THREE.BufferGeometry(), set = (n, a, k) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, k));
+  set("position", pos, 3); set("light", li, 4); set("tint", ti, 3); set("card", cd, 3); g.setIndex(ix);
+  // the flames reach beyond the points of the geometry
+  g.computeBoundingSphere(); g.boundingSphere.radius += Math.max(...list.map((l) => l.size + (l.len || 0)));
   g.userData.shared = true;
   return g;
 }
-function lightPoints(geo, owner) {
-  const p = new THREE.Points(geo, lightMat);
+function lightCards(geo, owner) {
+  const p = new THREE.Mesh(geo, lightMat);
   p.onBeforeRender = (r) => {
     const u = lightMat.uniforms;
-    u.thrust.value = owner.userData.thrust ?? 1; u.time.value = performance.now() / 1000 % 1000; u.px.value = r.getCurrentViewport(_vp).w * 0.5;
+    u.thrust.value = owner.userData.thrust ?? 1; u.reach.value = owner.userData.reach ?? 1; u.time.value = performance.now() / 1000 % 1000; u.px.value = r.getCurrentViewport(_vp).w * 0.5;
     lightMat.uniformsNeedUpdate = true;
   };
   return p;
@@ -166,18 +179,27 @@ function modelMat(id) {
 function part(id) { return new THREE.Mesh(modelGeo(id), modelMat(id)); }
 
 const GLOW = { kestrel: 0x40a0ff, wren: 0xff9040, mule: 0xffd040, falcon: 0xff5030, atlas: 0xffc060, vanguard: 0x80ff60, seraph: 0xb060ff, jackal: 0xff3030, raptor: 0xff7020, warden: 0x40a0ff, drone: 0x60ff90, xyrrid: 0x60ff90 };
+// the point of the hull that is farthest out (the tip of the wing), or the highest one near the middle
+function hullPoint(type, score, slack) {
+  const p = modelGeo(type).attributes.position, best = [0, 0, 0]; let top = -1e9, n = 0;
+  for (let i = 0; i < p.count; i++) top = Math.max(top, score(p.getX(i), p.getY(i), p.getZ(i)));
+  for (let i = 0; i < p.count; i++) { const v = [p.getX(i), p.getY(i), p.getZ(i)]; if (score(...v) >= top - slack) { n++; for (let k = 0; k < 3; k++) best[k] += v[k]; } }
+  return best.map((v) => v / n);
+}
 function shipLights(type) {
   if (lightCache[type]) return lightCache[type];
   const d = DATA[type], L = [], alien = type === "drone" || type === "xyrrid";
-  for (const [x, y, z, r] of d.e) {
-    if (type === "xyrrid") { L.push({ p: [x, y, z], size: r * 2.2, color: GLOW[type], kind: 3, k: 0.5 }); continue; }
-    L.push({ p: [x, y, z + r * 0.35], size: r * 4.4, color: GLOW[type], kind: 0, ph: x, k: 1.1 });
-    if (!alien) L.push({ p: [x, y, z + r * 1.7], size: r * 2.6, color: GLOW[type], kind: 0, ph: x + 2, k: 0.7 });
+  if (type === "xyrrid") { const [, y] = hullPoint(type, (a, b, c) => (Math.hypot(a, c) < 12 ? b : -1e8), 1); L.push({ p: [0, y, 0], size: 34, color: GLOW[type], kind: 3, k: 0.7 }); }
+  else for (const [x, y, z, r] of d.e) L.push({ p: [x, y, z - r * 0.25], size: r * 2.7, len: r * 5.6, color: GLOW[type], kind: 0, ph: x, k: 1.25 });
+  if (!alien) {
+    const [x, y, z] = hullPoint(type, (a) => a, d.w * 0.012);
+    for (const [s, c] of [[-1, 0xff2020], [1, 0x20ff40]]) L.push({ p: [s * (x + 0.2), y, z], size: Math.max(3.2, d.w * 0.15), color: c, kind: 1, ph: s });
   }
-  if (!alien) for (const [s, c] of [[-1, 0xff2020], [1, 0x20ff40]]) L.push({ p: [s * d.w * 0.98, 0, d.e[0][2] * 0.4], size: Math.max(3.5, d.w * 0.18), color: c, kind: 1, ph: s });
-  if (type === "warden") for (const s of [-1, 1]) L.push({ p: [s * 5, 7, 2], size: 11, color: 0xffffff, kind: 2, ph: s > 0 ? 0 : Math.PI, k: 1.2 });
+  if (type === "warden") for (const s of [-1, 1]) L.push({ p: [s * 3, 3.1, 1], size: 6.5, color: 0xffffff, kind: 2, ph: s > 0 ? 0 : Math.PI, k: 1.2 });
   return (lightCache[type] = lights(L));
 }
+// all textures are decoded at the start, otherwise a ship that is seen for the first time would be black for a moment
+export function preloadModels() { for (const id of Object.keys(DATA)) modelMat(id); }
 
 // a small turned body (missile, escape pod) with colours instead of a texture
 let plainMat = null;
@@ -209,10 +231,10 @@ export function buildShip(type) {
   if (type === "canister") {
     lightCache.canister = lightCache.canister || lights([{ p: [0, 6.5, 0], size: 9, color: 0xffa030, kind: 1 }]);
     g.add(part("canister"));
-  } else if (type === "missile") g.add(turned("missile", [[0, -7, "#444"], [1.3, -6.9, "#33363c"], [1.3, -4.5, "#c8ccd4"], [1.2, 5, "#e03020"], [0.9, 7, "#e03020"], [0, 10, "#e03020"]], { p: [0, 0, 7.5], size: 13, color: 0xffa040, kind: 3 }));
-  else if (type === "pod") g.add(turned("pod", [[0, -5, "#444"], [2.2, -4.8, "#3a3e46"], [3.4, -3, "#d8dce2"], [3.4, 1, "#ff7028"], [3.2, 2.2, "#d8dce2"], [1.6, 5, "#16305a"], [0, 5.8, "#16305a"]], { p: [0, 0, 5.4], size: 7, color: 0xffa040, kind: 3 }));
+  } else if (type === "missile") g.add(turned("missile", [[0, -7, "#444"], [1.3, -6.9, "#33363c"], [1.3, -4.5, "#c8ccd4"], [1.2, 5, "#e03020"], [0.9, 7, "#e03020"], [0, 10, "#e03020"]], { p: [0, 0, 7.4], size: 4.5, len: 16, color: 0xffa040, kind: 0, k: 1.4 }));
+  else if (type === "pod") g.add(turned("pod", [[0, -5, "#444"], [2.2, -4.8, "#3a3e46"], [3.4, -3, "#d8dce2"], [3.4, 1, "#ff7028"], [3.2, 2.2, "#d8dce2"], [1.6, 5, "#16305a"], [0, 5.8, "#16305a"]], { p: [0, 0, 4.6], size: 5, len: 9, color: 0xffa040, kind: 0, k: 1.3 }));
   else { g.add(part(type)); shipLights(type); }
-  g.add(lightPoints(lightCache[type], g));
+  g.add(lightCards(lightCache[type], g));
   return g;
 }
 
@@ -240,7 +262,7 @@ export function buildStation() {
     lightCache.station = lights(L);
   }
   g.add(new THREE.Mesh(geoCache.slot, matCache.slot));
-  g.add(lightPoints(lightCache.station, g));
+  g.add(lightCards(lightCache.station, g));
   return g;
 }
 export { modelGeo, modelMat };

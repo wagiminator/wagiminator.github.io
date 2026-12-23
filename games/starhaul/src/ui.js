@@ -20,6 +20,11 @@ function panel(g, x, y, w, h, a = 0.82) {
   g.strokeStyle = "rgba(90,216,255,0.55)"; g.lineWidth = 1.5; g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   g.fillStyle = "rgba(90,216,255,0.8)"; g.fillRect(x, y, 18, 3); g.fillRect(x + w - 18, y + h - 3, 18, 3);
 }
+// the name stays where it is, only the cursor beside it blinks
+function nameField(g, name, x, y, size, cursor) {
+  text(g, name, x, y, size, "#ffffff", "center", FONT, 700);
+  if (cursor) { const w = g.measureText(name).width; text(g, "_", x + w / 2 + 2, y, size, "#ffffff", "left", FONT, 700); }
+}
 function wrap(g, s, x, y, maxW, lh, size, col) {
   g.font = `500 ${size}px ${BODY}`; g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = col;
   let line = "", yy = y;
@@ -153,7 +158,7 @@ States.newcareer = {
     wrap(g, "You start with a used Kestrel Mk II, a pulse laser, three missiles, a full tank – and 100 credits. Buy low, sell high, hunt pirates, avoid the police, and make a name for yourself among the stars.", W / 2 - 330, 220, 660, 28, 20, "#d8eeff");
     text(g, "Commander name:", W / 2, 360, 20, CY, "center", FONT, 700);
     panel(g, W / 2 - 240, 385, 480, 64);
-    text(g, this.name + (Math.floor(this.t * 2.5) % 2 ? "_" : " "), W / 2, 418, 32, "#ffffff", "center", FONT, 700);
+    nameField(g, this.name, W / 2, 418, 32, Math.floor(this.t * 2.5) % 2);
     text(g, "Type a name · Enter / click / A starts · Esc goes back", W / 2, 490, 17, "#7aa8c8", "center");
     text(g, "Starting a new career replaces the current autosave (your backup save stays).", W / 2, 520, 15, "#7aa8c8", "center");
   },
@@ -249,11 +254,8 @@ const Map = {
     text(g, "Move: arrows / stick / mouse · Select: Enter / click · Zoom: Z / wheel · Type a name to search", R.x, R.y + R.h + 22, 15, "#7aa8c8");
   },
 };
-let mapWait = { s: null, t: 0 };
 function drawPlanetIcon(g, x, y, r, s, t) {
-  // on the star map the cursor sweeps over many systems: the picture is loaded only when it stays on one
-  if (mapWait.s !== s) mapWait = { s, t: performance.now() };
-  if (performance.now() - mapWait.t > (r > 100 ? 0 : 250) && drawPlanet(g, x, y, r, s, t, M.scale())) return;
+  if (drawPlanet(g, x, y, r, s, t, M.scale())) return;
   const T = PLANET_TYPES[s.ptype], pal = T.pal;
   const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
   gr.addColorStop(0, pal[Math.min(pal.length - 1, 3)][1]); gr.addColorStop(0.6, pal[1][1]); gr.addColorStop(1, "#000");
@@ -704,7 +706,7 @@ States.nameentry = {
     text(g, `Rank ${this.rank + 1} with ${U.fmt(G.cmdr.score)} points`, W / 2, 135, 22, "#ffffff", "center");
     text(g, "Enter your name for the Hall of Legends – or skip it.", W / 2, 168, 18, "#9ac8e8", "center");
     panel(g, W / 2 - 260, 200, 520, 80);
-    text(g, this.name + (this.name.length < 12 && Math.floor(this.t * 2.5) % 2 ? "_" : " "), W / 2, 242, 36, "#ffffff", "center", FONT, 700);
+    nameField(g, this.name, W / 2, 242, 36, this.name.length < 12 && Math.floor(this.t * 2.5) % 2);
     this.cells(W).forEach((c, i) => {
       const sel = i === this.sel;
       g.fillStyle = sel ? "rgba(58,160,255,0.7)" : c.ch.length > 1 ? "rgba(58,160,255,0.3)" : "rgba(6,14,30,0.85)";

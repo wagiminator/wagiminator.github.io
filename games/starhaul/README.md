@@ -135,7 +135,7 @@ src/main.js            main loop, scaling, fullscreen, state machine
 assets/models.js       low-poly models with their textures
 assets/fx.js           the pictures of the explosion
 assets/sky0-3.js       four skies with nebulae, turned and tinted differently in every system
-assets/world/          surfaces of the planets and rings
+assets/world/          surfaces of the planets and rings, small.js: reduced ones for the menus
 assets/title.webp      title picture
 music/                 the pieces of music (MP3)
 lib/                   three.js r169 (MIT) and the post-processing addons used for bloom
