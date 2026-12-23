@@ -44,7 +44,7 @@ try {
 const flight = new Flight(world);
 const ctx = {
   world, flight, quality: Store.get("quality", 1),
-  setState, dockAt, launch, endCareer, setQuality,
+  setState, dockAt, launch, endCareer, setQuality, scale: () => view.scale,
 };
 bindUI(ctx);
 
@@ -56,7 +56,7 @@ function resize() {
   const cw = window.innerWidth, ch = window.innerHeight;
   const q = ctx.quality;
   const dpr = Math.min(window.devicePixelRatio || 1, q === 0 ? 0.75 : q === 1 ? 1.5 : 2);
-  world.resize(cw, ch, dpr);
+  world.resize(cw, ch, dpr, q);
   world.bloom.enabled = q > 0;
   const hdpr = Math.min(window.devicePixelRatio || 1, 2);
   hud.width = Math.round(cw * hdpr); hud.height = Math.round(ch * hdpr);
@@ -161,6 +161,7 @@ function checkSecret() {
 }
 function globalKeys() {
   if (Main.state === "nameentry" || Main.state === "newcareer") return;
+  if (Main.state === "docked" && States.docked.confirm) return;              // N answers the question
   if ((Main.state === "flight" && States.flight.map) || (Main.state === "docked" && States.docked.tab === 4)) return; // typing on the star map
   if (I.pressed.has("KeyF")) Main.toggleFullscreen();
   if (I.pressed.has("KeyN")) A.toggleMute();
@@ -207,12 +208,15 @@ function frame(now) {
     render(dt);
   } finally { I.endFrame(); }
 }
+let blank = false;
 function render(dt) {
-  if (cur.uses3D && ((world.sys && world.sys.planet) || flight.mode === "jump")) {
+  const show3D = typeof cur.uses3D === "function" ? cur.uses3D() : cur.uses3D;
+  if (show3D && ((world.sys && world.sys.planet) || flight.mode === "jump")) {
+    blank = false;
     world.update(dt, time);
     world.render();
     if (cur.render3D) cur.render3D(world, view.W, view.H, view.scale);
-  } else { world.renderer.setClearColor(0x02040a); world.renderer.clear(); }
+  } else if (!blank) { blank = true; world.renderer.setClearColor(0x02040a); world.renderer.clear(); }   // behind the title picture the graphics card rests
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, hud.width, hud.height);
   g.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);

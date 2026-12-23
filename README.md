@@ -849,17 +849,17 @@ Code: `js/game.js` (simulation), `js/ai.js` (computer commanders), `js/maps.js` 
 
 ### Starhaul
 
-3D space trading and combat game as a homage to the 8-bit classic Elite (Acornsoft, 1984). Trade between star systems, fight pirates, earn a combat rating and work your way up to a better ship. Rendered with three.js (WebGL); models, planets, nebulae, music and sound effects are generated while the game runs; names, ships and tunes are original (the docking waltz is an arrangement of The Blue Danube, public domain).
+3D space trading and combat game as a homage to the 8-bit classic Elite (Acornsoft, 1984). Trade between star systems, fight pirates, earn a combat rating and work your way up to a better ship. Rendered with three.js (WebGL) with low-poly models, so it also runs on modest computers; names, ships and music are original.
 
-- Eight galaxies with 256 star systems each, every one with its own economy, government, tech level and description; 3D planets with terrain, clouds, atmosphere, rings and moons, a star, a nebula sky and a rotating orbital station.
+- Eight galaxies with 256 star systems each, every one with its own economy, government, tech level and description; 3D planets with painted surfaces, clouds, atmosphere, rings and moons, a star, a sky with nebulae and a rotating orbital station.
 - Trading with 17 commodities (some of them illegal), seven ships to buy and a full set of equipment: four kinds of lasers, missiles, E.C.M., cargo bay, fuel scoops, escape pod, energy bomb, docking computer and a galactic hyperdrive.
 - Pirates, police, bounty hunters, traders, asteroids and an alien hive ship; pirates come rarely and alone at first and grow bolder with the combat rating and the flight time.
 - In-system jump drive, hyperspace with the occasional misjump, docking by hand into the spinning slot or by docking computer.
 - Combat rating from Harmless to LEGEND, legal status with fines and bounty hunters, automatic saving when docked, a backup save and a highscore list.
-- Synthesized music with moods for the title, the station, quiet and lawless systems, combat and the aliens, engine hum and sound effects.
+- More than 45 minutes of orchestral and chamber music that follows the flight: calm pieces while cruising, tension when an enemy closes in, dramatic pieces in a fight, a theme for the aliens, waltzes for docking; plus engine hum and sound effects.
 - Keyboard, mouse and gamepad controls, three graphics settings, fullscreen mode (F).
 
-Code: `src/galaxy.js` (galaxies, systems, markets, ranks), `src/ships.js` (ships, equipment, 3D models), `src/world.js` (renderer, star systems, effects), `src/flight.js` (flight model, AI, weapons, docking, encounters), `src/state.js` (commander, saving, highscores), `src/hud.js` (cockpit HUD and scanner), `src/ui.js` (screens), `src/main.js` (main loop), bundled with three.js into `js/starhaul.js` by `build.sh`; `js/audio.js` (music and sound); see `games/starhaul/README.md`.
+Code: `src/galaxy.js` (galaxies, systems, markets, ranks), `src/ships.js` (ships, equipment, 3D models), `src/planet.js` (planets, rings and moons), `src/world.js` (renderer, star systems, effects), `src/flight.js` (flight model, AI, weapons, docking, encounters), `src/state.js` (commander, saving, highscores), `src/hud.js` (cockpit HUD and scanner), `src/ui.js` (screens), `src/main.js` (main loop), bundled with three.js into `js/starhaul.js` by `build.sh`; `js/audio.js` (music and sound); see `games/starhaul/README.md`.
 
 ### Aviation General
 

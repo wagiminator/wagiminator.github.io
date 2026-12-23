@@ -1,7 +1,7 @@
 /* STARHAUL: flying in space – player controls, ships and their AI, lasers, missiles, ECM, energy bomb, collisions,
    docking (by hand or by computer), in-system jump drive, hyperspace, fuel scooping, mining and encounters. */
 import * as THREE from "three";
-import { SHIPS, LASERS, buildShip, glowSprite } from "./ships.js";
+import { SHIPS, LASERS, buildShip } from "./ships.js";
 import { G, sys, shipDef, cargoFree, cargoCap, addScore, earn, msg, illegalCargo, fuelMax } from "./state.js";
 import { galaxy, dist, GOODS, rankOf } from "./galaxy.js";
 const { U } = window.XA;
@@ -27,6 +27,7 @@ export class Flight {
 
   /* ---------- setup ---------- */
   resetPlayer() {
+    if (this.pod) { this.w.scene.remove(this.pod.mesh); this.pod = null; }
     const d = shipDef(), c = G.cmdr;
     const shMax = d.shields * (c.equip.shield ? 1.5 : 1);
     this.p = {
@@ -46,11 +47,11 @@ export class Flight {
   // called when a new system scene is ready
   begin(mode) {
     this.clearEnts();
-    const S = this.w.sys;
+    const S = this.w.sys, misjumped = mode === "misjump";
     this.S = S;
     this.mode = "fly";
     this.encT = U.rand(20, 40);
-    this.dead = null; this.pod = null; this.jumpFx = null;
+    this.dead = null; this.jumpFx = null; this.launchFx = this.arriveFx = this.bombFlash = 0; this.stationAngry = false;
     this.w.sysGroup.visible = true; this.w.skyGroup.visible = true;
     const pl = this.player;
     pl.parent !== this.w.scene && this.w.scene.add(pl);
@@ -72,7 +73,7 @@ export class Flight {
       this.p.speed = this.p.max * 0.5;
       this.arriveFx = 1.0;
       const ahead = pl.position.clone().addScaledVector(fwdOf(pl), 7000);
-      if (misjump) { this.encounter("aliens", ahead, 1); msg("WARNING: hyperspace malfunction!", "#ff6060", 5); A.playSong("alien"); }
+      if (misjump) { this.encounter("aliens", ahead, 1); msg("WARNING: hyperspace malfunction!", "#ff6060", 5); }
       else {
         const s = sys();
         if (Math.random() < (0.1 + (7 - s.gov) * 0.07) * this.threat()) this.encounter("pirates", ahead.clone().add(rv(3000)), this.pirateGroup(s));
@@ -81,7 +82,8 @@ export class Flight {
         if (G.cmdr.legal >= 50 && Math.random() < 0.5) this.encounter("hunters", ahead.clone().add(rv(3000)), U.randi(1, 2));
       }
     }
-    this.playSpaceSong();
+    this.shotT = 0; this.calmT = 0; this.waltz = false; this.since = 0;
+    this.mood = misjumped ? "alien" : "calm"; A.playSong(this.mood);
   }
   // How dangerous space is for this commander: low for a beginner, rising with the combat
   // rating and the flight time (0.3 .. 1). Anarchies stay rougher than safe systems.
@@ -93,10 +95,32 @@ export class Flight {
     const most = s.gov <= 1 ? 4 : 2;
     return U.randi(1, Math.max(1, Math.round(most * this.threat())));
   }
-  playSpaceSong() {
-    if (this.mode !== "fly") return;
-    const s = sys();
-    A.playSong(s.gov <= 1 ? "outlaw" : s.econ <= 2 ? "forge" : s.econ >= 5 ? "frontier" : "void");
+  // Chooses the music: calm while cruising, tense when an enemy closes in, a battle piece from the first shot until the
+  // last enemy is gone, and a waltz on the final approach to the station
+  updateMood(dt) {
+    this.since += dt; this.shotT -= dt; this.moodT = (this.moodT || 0) - dt;
+    if (this.moodT > 0) return;
+    this.moodT = 0.25;
+    const p = this.p, pp = this.player.position;
+    let near = false, alien = false;
+    for (const e of this.ents) {
+      if (!e.alive || e.role === "rock" || e.role === "cargo") continue;
+      const d = e.pos.distanceTo(pp);
+      if (e.role === "alien" && d < 25000) alien = true;
+      else if (e.role === "missile") { if (e.target === "player") near = true; }
+      else if (e.hostile && e.target === "player" && d < SCANNER) near = true;
+    }
+    if (near || alien || this.shotT > 0) this.calmT = 4; else this.calmT -= 0.25;
+    const st = _v1.subVectors(this.S.station.position, pp), sd = st.length();
+    const ahead = st.dot(fwdOf(this.player)) / sd, front = -st.dot(this.S.stationAxis) / sd;
+    this.waltz = !!p.dc || (this.since > 15 && !p.jump && (this.waltz ? sd < 8000 && ahead > 0 : sd < 5500 && ahead > 0.8 && front > 0.5));
+    let m = this.mood;
+    if (alien) m = "alien";
+    else if (this.shotT > 0) m = m === "alien" ? m : "combat";
+    else if (near) { if (m !== "combat") m = "tension"; }
+    else if (this.calmT <= 0 || (m !== "combat" && m !== "alien" && m !== "tension")) m = this.waltz ? "waltz" : "calm";
+    if (m === "tension") A.prepareSong("combat");
+    if (m !== this.mood) { this.mood = m; A.playSong(m); }
   }
 
   setView(v) {
@@ -178,15 +202,18 @@ export class Flight {
     if (this.pod) { this.updatePod(dt); this.updateEnts(dt); return; }
     this.controls(dt);
     this.updatePlayer(dt);
+    if (this.mode !== "fly") return;                                         // the jump has begun
     this.updateEnts(dt);
     this.collisions(dt);
+    if (this.mode !== "fly") return;
     this.spawner(dt);
+    if (p.alive) this.updateMood(dt);
     this.w.updateDust(this.player.position, fwdOf(this.player).multiplyScalar(p.jump ? p.max * 3 : p.speed));
     if (this.launchFx > 0) { this.launchFx -= dt; this.w.setTunnel(Math.max(0, this.launchFx / 1.4) * 1.2, this.time, 0x9ad0ff); }
     else if (this.arriveFx > 0) { this.arriveFx -= dt; this.w.setTunnel(Math.max(0, this.arriveFx) * 0.6, this.time * 2, 0x80a0ff); }
     else if (!p.jump) this.w.setTunnel(0, 0);
     // engine glow of the player's own ship
-    if (this.pmesh && this.pmesh.userData.engines) for (const s of this.pmesh.userData.engines) s.material.opacity = 0.3 + 0.7 * (p.speed / p.max);
+    if (this.pmesh) this.pmesh.userData.thrust = 0.3 + 0.7 * (p.speed / p.max);
     A.setEngine(p.speed / p.max, p.jump);
   }
 
@@ -390,7 +417,7 @@ export class Flight {
     const fwd = fwdOf(e.mesh);
     this.spawn("missile", e.pos.clone().addScaledVector(fwd, e.r + 15), { quat: e.quat.clone(), role: "missile", speed: e.speed + 100, target, owner: e, life: 14 });
     A.sfx("missile");
-    if (target === "player") { msg("INCOMING MISSILE!", "#ff4040", 4); A.sfx("alarm"); }
+    if (target === "player") { this.shotT = 6; msg("INCOMING MISSILE!", "#ff4040", 4); A.sfx("alarm"); }
   }
   ecm(byPlayer) {
     if (byPlayer) {
@@ -419,6 +446,7 @@ export class Flight {
   escapePod() {
     if (!G.cmdr.equip.pod) { msg("No escape pod fitted", "#ff9040", 2); A.sfx("deny"); return; }
     A.sfx("pod");
+    this.p.jump = false; this.p.hyper = null; this.p.dc = null; this.w.setTunnel(0, 0);
     this.pod = { t: 0, pos: this.player.position.clone(), vel: fwdOf(this.player).multiplyScalar(-150).add(new THREE.Vector3(0, 60, 0).applyQuaternion(this.player.quaternion)) };
     this.setView(4);
     this.pod.mesh = buildShip("pod"); this.pod.mesh.position.copy(this.player.position); this.w.scene.add(this.pod.mesh);
@@ -440,7 +468,7 @@ export class Flight {
   /* ---------- damage ---------- */
   hurt(amount, from, internal) {
     const p = this.p;
-    if (!p.alive) return;
+    if (!p.alive || this.pod) return;
     if (G.cheat) { if (from) this.w.spark(this.player.position.clone().add(from.clone().sub(this.player.position).setLength(25)), 0x80c0ff, 18); return; }
     if (!internal) {
       const front = from ? fwdOf(this.player).dot(_v1.subVectors(from, this.player.position)) > 0 : true;
@@ -462,10 +490,10 @@ export class Flight {
   die() {
     const p = this.p;
     if (!p.alive) return;
-    p.alive = false; p.jump = false; p.dc = null;
+    p.alive = false; p.jump = false; p.dc = null; this.w.setTunnel(0, 0);
     this.dead = { t: 0, pos: this.player.position.clone() };
     this.w.explode(this.player.position, 90, { shake: 30 });
-    A.sfx("explodeL"); A.setEngine(-1); A.jingle("gameover");
+    A.sfx("explodeL"); A.setEngine(-1); A.playSong("gameover");
     this.player.visible = false;
     const cam = this.w.camera; this.w.scene.attach(cam);
     this.dead.camDir = rv(1).normalize();
@@ -498,6 +526,7 @@ export class Flight {
     const absorb = Math.min(e.shields, dmg * 0.8);
     e.shields -= absorb; e.energy -= dmg - absorb;
     if (by === "player") {
+      if (e.role !== "rock" && e.role !== "cargo" && e.role !== "missile") this.shotT = 6;
       A.sfx("hitEnemy");
       this.w.spark(e.pos.clone().add(_v1.subVectors(this.player.position, e.pos).setLength(e.r * 0.8)), absorb > 0 ? 0x80c0ff : 0xffa040, e.r * 0.6);
       if (e.role === "police") this.crime(8, "Attacking the police");
@@ -525,7 +554,7 @@ export class Flight {
   }
   stationHit() {
     this.crime(16, "Firing at the station!");
-    this.stationAngry = false; this.nearStationAlert({ role: "station", pos: this.S.station.position });
+    this.nearStationAlert({ role: "station", pos: this.S.station.position });
   }
   destroyEnt(e, by, laser) {
     if (!e.alive) return;
@@ -554,7 +583,7 @@ export class Flight {
         if (e.bounty > 0) { earn(e.bounty); msg(`Bounty: ${e.bounty} Cr`, "#60ff90", 3); A.sfx("sell"); }
         if (e.role === "police") this.crime(64, null);
         if (e.role === "trader") this.crime(16, null);
-        if (rankOf(c.killPts) !== before) { msg(`Well done, Commander! Rank: ${rankOf(c.killPts)}`, "#ffd060", 5); A.jingle("rank"); setTimeout(() => this.playSpaceSong(), 2500); }
+        if (rankOf(c.killPts) !== before) { msg(`Well done, Commander! Rank: ${rankOf(c.killPts)}`, "#ffd060", 5); A.sfx("rank"); }
       }
     }
   }
@@ -573,12 +602,7 @@ export class Flight {
         e.mesh.rotation.x += e.spin.x * dt; e.mesh.rotation.y += e.spin.y * dt; e.mesh.rotation.z += e.spin.z * dt;
       } else if (e.role === "missile") this.missileAI(e, dt);
       else this.shipAI(e, dt);
-      // engine glow and lights
-      const ud = e.mesh.userData;
-      if (ud.engines) for (const s of ud.engines) s.material.opacity = 0.25 + 0.75 * U.clamp(e.speed / e.def.speed, 0, 1);
-      if (ud.navLights) ud.navLights.forEach((l, i) => { l.material.opacity = Math.sin(this.time * 3 + i) > 0.5 ? 1 : 0.15; });
-      if (ud.siren) ud.siren.material.color.setHex(Math.sin(this.time * 12) > 0 ? 0x4080ff : 0xff3030);
-      if (ud.core) ud.core.rotation.y += dt * 2;
+      e.mesh.userData.thrust = 0.25 + 0.75 * U.clamp(e.speed / e.def.speed, 0, 1);
       // despawn far away things
       if (e.pos.distanceTo(pp) > 60000 && !this.dead) this.removeEnt(e);
     }
@@ -658,6 +682,7 @@ export class Flight {
     const aimAt = T.pos.clone().add(hit ? rv(T.r * 0.3) : rv(T.r * 3 + 40));
     const color = e.role === "alien" ? 0x60ff90 : e.role === "police" ? 0x60a0ff : 0xff4040;
     this.w.beam(from, aimAt, color, e.def.size > 60 ? 2.4 : 1.3, 0.1, hit);
+    if (T.isPlayer) this.shotT = 6;
     if (d < 5000) A.sfx("enemyLaser");
     if (!hit) return;
     const dmg = NPC_LASER[e.type] || 5;
@@ -716,7 +741,7 @@ export class Flight {
     const L = st.worldToLocal(pl.position.clone());
     const rxy = Math.hypot(L.x, L.y);
     // docking slot on the hub face
-    if (L.z > 250 && L.z < 300 && Math.abs(L.x) < 78 && Math.abs(L.y) < 32) {
+    if (L.z > 250 && L.z < 310 && Math.abs(L.x) < 78 && Math.abs(L.y) < 32) {
       const fwdL = fwdOf(pl).applyQuaternion(st.quaternion.clone().invert());
       const rightL = new THREE.Vector3(1, 0, 0).applyQuaternion(pl.quaternion).applyQuaternion(st.quaternion.clone().invert());
       const aligned = fwdL.z < -0.88 && Math.abs(rightL.y) < 0.5;
@@ -725,10 +750,10 @@ export class Flight {
     }
     if (p.dc) return;
     // hub
-    if (Math.abs(L.z) < 290 && rxy < 270) { this.bounceStation(L, "Collision with the station!"); return; }
+    if (Math.abs(L.z) < 292 && rxy < 320) { this.bounceStation(L, "Collision with the station!"); return; }
     // ring
-    const tube = Math.hypot(rxy - 900, L.z);
-    if (tube < 80 + 15) this.bounceStation(L, "Collision with the station!");
+    const tube = Math.hypot(rxy - 890, L.z - 58);
+    if (tube < 95 + 15) this.bounceStation(L, "Collision with the station!");
   }
   bounceStation(L, text) {
     const p = this.p, st = this.S.station;
@@ -752,23 +777,30 @@ export class Flight {
   }
   toggleDockComputer() {
     const p = this.p;
-    if (p.dc) { p.dc = null; msg("Docking computer off", "#9ad8ff"); this.playSpaceSong(); return; }
+    if (p.dc) { p.dc = null; msg("Docking computer off", "#9ad8ff"); this.moodT = 0; return; }
     if (!G.cmdr.equip.dock) { msg("No docking computer fitted", "#ff9040", 2); A.sfx("deny"); return; }
     if (this.player.position.distanceTo(this.S.station.position) > 120000) { msg("Station out of range", "#ff9040", 2); return; }
     p.dc = { phase: 0 }; p.jump = false;
-    msg("Docking computer engaged", "#60ff90", 3); A.playSong("waltz");
+    msg("Docking computer engaged", "#60ff90", 3); this.moodT = 0;
+  }
+  // the next point to fly to: the goal itself, or a point beside the planet if that is in the way
+  aroundPlanet(from, goal) {
+    const way = goal.clone().sub(from), k = U.clamp(-from.dot(way) / way.lengthSq(), 0, 1), near = from.clone().addScaledVector(way, k), R = this.S.R;
+    if (k === 0 || k === 1 || near.length() > R * 1.2) return goal;
+    if (near.length() < R * 0.05) near.copy(way).cross(Math.abs(way.y) < 0.9 * way.length() ? UPV : RIGHTV);
+    return near.setLength(R * 1.5);
   }
   dockComputer(dt) {
     const p = this.p, S = this.S, pl = this.player, st = S.station, ax = S.stationAxis;
     const ap = st.position.clone().addScaledVector(ax, 3200);
     if (p.dc.phase === 0) {
-      const to = _v2.subVectors(ap, pl.position), d = to.length();
+      const d = ap.distanceTo(pl.position), to = _v2.subVectors(this.aroundPlanet(pl.position, ap), pl.position), leg = to.length();
       _q.setFromRotationMatrix(_m.lookAt(_v1.set(0, 0, 0), to.normalize(), new THREE.Vector3(0, 1, 0).applyQuaternion(pl.quaternion)));
       pl.quaternion.rotateTowards(_q, 1.2 * dt);
       const facing = fwdOf(pl).dot(to) > 0.95;
       const fast = d > 16000 && facing && !this.ents.some((e) => e.alive && e.role !== "rock" && e.role !== "cargo" && e.role !== "missile" && e.pos.distanceTo(pl.position) < MASSLOCK && e.hostile);
       p.speed = facing ? Math.min(p.max, d * 0.4) : p.max * 0.25;
-      if (fast) pl.position.addScaledVector(fwdOf(pl), Math.min(d - 12000, p.max * JUMP_MULT) * dt);
+      if (fast) pl.position.addScaledVector(fwdOf(pl), Math.min(d - 12000, leg, p.max * JUMP_MULT) * dt);
       if (d < 250) p.dc.phase = 1;
     } else {
       // line up with the slot and roll with the station, then glide in
@@ -819,7 +851,7 @@ export class Flight {
   doHyper() {
     const c = G.cmdr, p = this.p, h = p.hyper;
     p.hyper = null; p.jump = false; p.dc = null;
-    if (h.galactic) { c.equip.galactic = false; c.gi = (c.gi + 1) % 8; }
+    if (h.galactic) { c.equip.galactic = false; c.gi = (c.gi + 1) % 8; c.target = -1; }
     else { const t = galaxy(c.gi)[h.target]; c.fuel = Math.max(0, c.fuel - dist(sys(), t)); c.si = h.target; c.target = -1; }
     c.legal = Math.max(0, Math.floor(c.legal * 0.9) - (c.legal < 50 ? 2 : 0));
     const key = `${c.gi}:${c.si}`;
@@ -829,7 +861,7 @@ export class Flight {
     this.jumpFx = { t: 0, ready: false };
     this.clearEnts();
     this.w.sysGroup.visible = false; this.w.skyGroup.visible = false;
-    A.sfx("hyper"); A.stopMusic(); A.setEngine(0.2, true);
+    A.sfx("hyper"); this.mood = "calm"; A.playSong("calm"); A.setEngine(0.2, true);
     this.stationAngry = false;
     if (this.cb.hyper) this.cb.hyper(() => { this.jumpFx.ready = true; });
   }
@@ -837,7 +869,7 @@ export class Flight {
     const j = this.jumpFx; j.t += dt;
     const amp = Math.min(1, j.t * 2) * (j.ready && j.t > 2.6 ? Math.max(0, 1 - (j.t - 2.6) * 2) : 1);
     this.w.setTunnel(1.4 * amp + 0.01, j.t * 1.5, 0x6a8aff);
-    this.w.updateDust(this.player.position, fwdOf(this.player).multiplyScalar(6000));
+    this.w.updateDust(this.player.position, fwdOf(this.player).multiplyScalar(2600 * amp), dt);
     if (j.ready && j.t > 3.0) { this.w.setTunnel(0, 0); this.begin(this.misjump ? "misjump" : "hyper"); if (this.cb.arrived) this.cb.arrived(); }
   }
 
