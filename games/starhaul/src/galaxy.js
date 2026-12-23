@@ -58,7 +58,7 @@ export const PLANET_TYPES = {
   ocean: { pal: [[0, "#082a6a"], [0.6, "#1a5ab0"], [0.66, "#e0d8a0"], [0.7, "#4aa04a"], [0.9, "#f0f0f0"]], clouds: 0.7, atmo: "#7ac0ff" },
   desert: { pal: [[0, "#6a3a1a"], [0.35, "#b0703a"], [0.55, "#e0a860"], [0.75, "#c08040"], [0.9, "#f0d8a0"]], clouds: 0.15, atmo: "#ffc080" },
   ice: { pal: [[0, "#3a5a7a"], [0.4, "#8aa8c0"], [0.6, "#bcd0e0"], [1, "#dce6f0"]], clouds: 0.3, atmo: "#a0c8f0" },
-  jungle: { pal: [[0, "#0a3a3a"], [0.4, "#1a6a3a"], [0.42, "#3a8a2a"], [0.7, "#2a7a1a"], [0.85, "#5a8a2a"], [1, "#8aa04a"]], clouds: 0.75, atmo: "#80ffb0" },
+  jungle: { pal: [[0, "#0a3a3a"], [0.4, "#1a6a3a"], [0.42, "#3a8a2a"], [0.7, "#2a7a1a"], [0.85, "#5a8a2a"], [1, "#8aa04a"]], clouds: 0.75, atmo: "#8fe0c4" },
   volcanic: { pal: [[0, "#ff6a1a"], [0.25, "#a02a0a"], [0.3, "#2a1a1a"], [0.7, "#3a2a2a"], [1, "#6a5a5a"]], clouds: 0.25, atmo: "#ff8040", glow: true },
   toxic: { pal: [[0, "#3a4a0a"], [0.4, "#6a8a1a"], [0.6, "#a0b02a"], [0.8, "#d0c84a"], [1, "#f0e8a0"]], clouds: 0.8, atmo: "#c8ff60" },
   barren: { pal: [[0, "#3a3a3a"], [0.4, "#6a6060"], [0.7, "#9a9088"], [1, "#d0c8c0"]], clouds: 0, atmo: "#a0a0b0" },
@@ -130,7 +130,7 @@ export const inRange = (from, list, ly) => list.filter((s) => s !== from && dist
 export function market(sys, fluct) {
   return GOODS.map((g) => {
     let price = (g.base + (fluct & g.mask) + sys.econ * g.grad) * 0.4;
-    let qty = (g.qbase + (fluct & g.qmask) - sys.econ * g.grad) & 0x3f;
+    let qty = (g.qbase + (fluct & g.qmask) - sys.econ * g.grad);
     if (g.id === "alien") qty = 0;
     if (g.legal >= 2 && sys.gov >= 5) qty = 0; // strict governments don't sell weapons or drugs
     return { price: Math.max(0.4, price), qty: U.clamp(qty, 0, 63) };

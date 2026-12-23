@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { G, sys, shipDef, cargoCap, cargoUsed, cargoFree, fuelMax, newCommander, enterMarket, buy, sell, pay, canPay, earn, msg, save, load, hasSave, HS, shipValue, illegalCargo, addScore } from "./state.js";
 import { galaxy, dist, GOODS, ECONOMY, GOV, GALAXY_NAMES, CHART_W, CHART_H, LY, legalName, rankOf, RANKS, PLANET_TYPES } from "./galaxy.js";
 import { SHIPS, LASERS, EQUIP, PLAYER_SHIPS, buildShip } from "./ships.js";
+import { drawPlanet } from "./planet.js";
 import { drawHUD, drawMessages, updateMessages, text, glowText, FONT, BODY, CY } from "./hud.js";
 const { U, Store } = window.XA;
 const I = window.XA.Input, A = window.XA.Audio;
@@ -67,14 +68,13 @@ function menuDraw(g, m, W, t) {
   });
 }
 
-/* ---------- 3D backdrops ---------- */
-let showcase = null;
-function showcaseShip(type) {
-  const w = M.world;
-  if (showcase) w.scene.remove(showcase);
-  showcase = buildShip(type);
-  w.scene.add(showcase);
-  return showcase;
+/* ---------- backdrops ---------- */
+// the painted title picture fills the screen; the ship sits on its right half, logo and menu on the calm left side
+const art = new Image(); art.src = "assets/title.webp";
+function titleArt(g, W, H, dim = 0) {
+  g.fillStyle = "#02040a"; g.fillRect(0, 0, W, H);
+  if (art.complete && art.naturalWidth) { const k = Math.max(W / art.naturalWidth, H / art.naturalHeight), w = art.naturalWidth * k, h = art.naturalHeight * k; g.drawImage(art, W - w, (H - h) / 2, w, h); }
+  if (dim) { g.fillStyle = `rgba(2,4,10,${dim})`; g.fillRect(0, 0, W, H); }
 }
 function orbitStation(dt, t, dist = 3800) {
   const w = M.world, S = w.sys; if (!S) return;
@@ -95,10 +95,11 @@ States.boot = {
   input() { if (this.t > 0.2 && (I.pressed.size || I.mouse.clicked || I.pad.pressed.size)) { A.init(); M.setState("title"); } },
   update(dt) { this.t += dt; },
   draw(g, W, H) {
-    g.fillStyle = "#02040a"; g.fillRect(0, 0, W, H);
-    logo(g, W, H * 0.38, this.t);
+    titleArt(g, W, H);
+    g.save(); g.translate(-W * 0.26, 0); logo(g, W, 150, this.t);
     if (Math.floor(this.t * 2) % 2 === 0) glowText(g, "PRESS ANY KEY · CLICK · OR PRESS A BUTTON", W / 2, H * 0.68, 18, "#ffd060", "center", FONT);
     text(g, "Best with sound on · F = fullscreen · N = mute", W / 2, H - 30, 16, "#7aa8c8", "center");
+    g.restore();
   },
   uses3D: false,
 };
@@ -118,41 +119,18 @@ States.title = {
     this.t = 0; A.playSong("title"); M.flight.mode = "title";
     M.flight.clearEnts(); M.world.setTunnel(0, 0); A.setEngine(-1); G.autopilot = false;
     M.world.sysGroup.visible = true; M.world.skyGroup.visible = true;
-    if (!M.world.sys || !this.built) {
-      this.built = true;
-      const l = galaxy(U.randi(0, 7)); const s = l[U.randi(0, 255)];
-      M.world.buildSystem(s);
-    }
-    this.ship = U.pick(["falcon", "seraph", "vanguard", "kestrel", "raptor", "atlas"]);
-    showcaseShip(this.ship);
   },
-  show(type) { this.ship = type; showcaseShip(type); }, // test hook
   input(dt, W) { menuInput(this.menu, W); },
-  update(dt) {
-    this.t += dt;
-    const w = M.world, S = w.sys;
-    if (!S || !showcase) return;
-    const cam = w.camera; if (cam.parent !== w.scene) w.scene.attach(cam);
-    // the ship cruises past the planet, the camera circles it
-    const base = S.sunDir.clone().multiplyScalar(S.R * 1.6).add(new THREE.Vector3(0, S.R * 0.25, 0));
-    showcase.position.copy(base);
-    showcase.rotation.set(0.15 * Math.sin(this.t * 0.4), this.t * 0.15, 0.25 * Math.sin(this.t * 0.3));
-    const d = SHIPS[this.ship].size * 1.9;
-    cam.position.copy(base).add(new THREE.Vector3(Math.cos(this.t * 0.1) * d, d * 0.3, Math.sin(this.t * 0.1) * d));
-    cam.up.set(0, 1, 0); cam.lookAt(base);
-    cam.translateX(-d * 0.42); // frame the ship on the right, the menu sits on the left
-    if (showcase.userData.engines) for (const s of showcase.userData.engines) s.material.opacity = 0.7 + 0.3 * Math.sin(this.t * 20);
-  },
+  update(dt) { this.t += dt; },
   draw(g, W, H) {
-    if (!M.world.sys) { g.fillStyle = "#02040a"; g.fillRect(0, 0, W, H); }
+    titleArt(g, W, H);
     g.save(); g.translate(-W * 0.26, 0); logo(g, W, 150, this.t); g.restore();
     menuDraw(g, this.menu, W, this.t);
-    text(g, SHIPS[this.ship].name, W - 24, H - 24, 16, "rgba(190,230,255,0.7)", "right", FONT, 700);
     text(g, "Arrows / W S + Enter · mouse · gamepad", 24, H - 24, 15, "rgba(190,230,255,0.7)", "left");
     text(g, "CC-BY-SA 3.0 wagiminator.github.io", W / 2, H - 24, 13, "rgba(190,230,255,0.55)", "center");
     if (G.cheat) { g.fillStyle = "#ffd040"; g.beginPath(); g.arc(W - 12, 12, 4, 0, U.TAU); g.fill(); }
   },
-  uses3D: true,
+  uses3D: false,
 };
 
 /* ---------- New career: commander name ---------- */
@@ -168,9 +146,9 @@ States.newcareer = {
       G.cmdr = newCommander(n); save("career"); A.sfx("menuOk"); M.dockAt(true);
     }
   },
-  update(dt) { this.t += dt; States.title.update(dt); },
+  update(dt) { this.t += dt; },
   draw(g, W, H) {
-    g.fillStyle = "rgba(2,4,10,0.55)"; g.fillRect(0, 0, W, H);
+    titleArt(g, W, H, 0.55);
     glowText(g, "NEW CAREER", W / 2, 150, 40, "#9ad8ff");
     wrap(g, "You start with a used Kestrel Mk II, a pulse laser, three missiles, a full tank – and 100 credits. Buy low, sell high, hunt pirates, avoid the police, and make a name for yourself among the stars.", W / 2 - 330, 220, 660, 28, 20, "#d8eeff");
     text(g, "Commander name:", W / 2, 360, 20, CY, "center", FONT, 700);
@@ -179,12 +157,12 @@ States.newcareer = {
     text(g, "Type a name · Enter / click / A starts · Esc goes back", W / 2, 490, 17, "#7aa8c8", "center");
     text(g, "Starting a new career replaces the current autosave (your backup save stays).", W / 2, 520, 15, "#7aa8c8", "center");
   },
-  uses3D: true,
+  uses3D: false,
 };
 
 /* ---------- Star map (shared by the station and the flight overlay) ---------- */
 const Map = {
-  cx: 512, cy: 256, zoom: 1, hover: null, search: "", searchT: 0,
+  cx: 512, cy: 256, zoom: 1, top: 90, hover: null, search: "", searchT: 0,
   reset() { const s = sys(); this.cx = s.x; this.cy = s.y; const c = G.cmdr; this.hover = c.target >= 0 ? galaxy(c.gi)[c.target] : s; if (this.hover !== s) { this.cx = this.hover.x; this.cy = this.hover.y; } },
   rect(W, H, top = 90, bottom = 40) { const w = Math.min(W - 420, 1100), h = H - top - bottom; return { x: 30, y: top, w, h }; },
   toScreen(R, x, y) {
@@ -193,13 +171,13 @@ const Map = {
     return [R.x + R.w / 2 + (x - ox) * sc, R.y + R.h / 2 + (y - oy) * sc * (this.zoom === 1 ? R.h / R.w * (CHART_W / CHART_H) : 1)];
   },
   input(dt, W, H) {
-    const R = this.rect(W, H), list = galaxy(G.cmdr.gi);
+    const R = this.rect(W, H, this.top), list = galaxy(G.cmdr.gi);
     let mx = 0, my = 0;
     if (I.held("left")) mx -= 1; if (I.held("right")) mx += 1; if (I.held("up")) my -= 1; if (I.held("down")) my += 1;
     if (I.pad.connected) { mx += I.pad.axes[0]; my += I.pad.axes[1]; }
     const sp = (this.zoom === 1 ? 300 : 90) * dt;
     if (mx || my) { this.cx = U.clamp(this.cx + mx * sp, 0, CHART_W); this.cy = U.clamp(this.cy + my * sp, 0, CHART_H); this.pickNear(list, this.cx, this.cy); }
-    if (I.mouse.wheel || I.key("KeyZ") || I.padHit(3)) { this.zoom = this.zoom === 1 ? 4 : 1; if (this.hover) { this.cx = this.hover.x; this.cy = this.hover.y; } A.sfx("menuMove"); }
+    if (I.mouse.wheel || (I.key("KeyZ") && !this.search) || I.padHit(3)) { this.zoom = this.zoom === 1 ? 4 : 1; if (this.hover) { this.cx = this.hover.x; this.cy = this.hover.y; } A.sfx("menuMove"); }
     if (inRect(I.mouse, R.x, R.y, R.w, R.h) && (I.mouse.moved || I.mouse.clicked)) {
       let best = null, bd = 30;
       for (const s of list) { const [x, y] = this.toScreen(R, s.x, s.y); const d = Math.hypot(x - I.mouse.x, y - I.mouse.y); if (d < bd) { bd = d; best = s; } }
@@ -220,6 +198,7 @@ const Map = {
     msg(d <= Math.min(c.fuel, fuelMax()) ? `Destination: ${s.name} (${d.toFixed(1)} ly)` : `${s.name} is out of range (${d.toFixed(1)} ly)`, d <= c.fuel ? "#60ff90" : "#ff9040", 2.5);
   },
   draw(g, W, H, t, top = 90) {
+    this.top = top;                                                          // the mouse has to hit what is drawn
     const R = this.rect(W, H, top), c = G.cmdr, list = galaxy(c.gi), cur = sys();
     panel(g, R.x, R.y, R.w, R.h, 0.88);
     g.save(); g.beginPath(); g.rect(R.x, R.y, R.w, R.h); g.clip();
@@ -270,7 +249,11 @@ const Map = {
     text(g, "Move: arrows / stick / mouse · Select: Enter / click · Zoom: Z / wheel · Type a name to search", R.x, R.y + R.h + 22, 15, "#7aa8c8");
   },
 };
+let mapWait = { s: null, t: 0 };
 function drawPlanetIcon(g, x, y, r, s, t) {
+  // on the star map the cursor sweeps over many systems: the picture is loaded only when it stays on one
+  if (mapWait.s !== s) mapWait = { s, t: performance.now() };
+  if (performance.now() - mapWait.t > (r > 100 ? 0 : 250) && drawPlanet(g, x, y, r, s, t, M.scale())) return;
   const T = PLANET_TYPES[s.ptype], pal = T.pal;
   const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
   gr.addColorStop(0, pal[Math.min(pal.length - 1, 3)][1]); gr.addColorStop(0.6, pal[1][1]); gr.addColorStop(1, "#000");
@@ -288,14 +271,14 @@ States.docked = {
     if (arg && arg.tab !== undefined) this.tab = arg.tab;
     A.playSong("docked"); M.flight.mode = "docked"; XA.Main.setCursor(true);
     Map.reset();
-    if (showcase) { M.world.scene.remove(showcase); showcase = null; }
     this.preview = null;
   },
   input(dt, W, H) {
     const c = G.cmdr;
     if (this.confirm) {
-      if (I.hit("confirm") || I.key("KeyY") || I.padHit(0)) { const f = this.confirm.yes; this.confirm = null; f(); }
-      else if (I.hit("back") || I.key("KeyN") || I.padHit(1)) this.confirm = null;
+      const box = I.mouse.clicked && inRect(I.mouse, W / 2 - 330, H / 2 - 80, 660, 160) ? (I.mouse.x < W / 2 ? 1 : -1) : 0; // left half yes, right half no
+      if (box > 0 || I.hit("confirm") || I.key("KeyY") || I.padHit(0)) { const f = this.confirm.yes; this.confirm = null; f(); }
+      else if (box < 0 || I.hit("back") || I.key("KeyN") || I.padHit(1)) this.confirm = null;
       return;
     }
     const prevTab = this.tab;
@@ -514,7 +497,8 @@ States.docked = {
     const stats = [["Cargo", `${d.cargo} t`, d.cargo / 140], ["Speed", `${d.speed} m/s`, d.speed / 450], ["Agility", `${d.roll.toFixed(1)}`, d.roll / 3.4], ["Shields", `${d.shields}`, d.shields / 220], ["Energy", `${d.energy}`, d.energy / 270], ["Missiles", `${d.missiles}`, d.missiles / 6], ["Hyperdrive", `${d.fuel} ly`, d.fuel / 10]];
     stats.forEach(([k, v, f], i) => { const y = H - 330 + i * 30; text(g, k, 630, y, 16, "#7aa8c8"); text(g, v, 820, y, 16, "#ffffff", "right"); g.fillStyle = "rgba(90,216,255,0.15)"; g.fillRect(840, y - 5, W - 900, 10); g.fillStyle = "#5ad8ff"; g.fillRect(840, y - 5, (W - 900) * Math.min(1, f), 10); });
     text(g, "Enter / click / A buys · cargo, equipment and lasers move over", 630, H - 70, 14, "#7aa8c8");
-    this.previewRect = { x: 610, y: 140, w: W - 640, h: H - 500, id };
+    this.previewRect = { x: 612, y: 150, w: W - 644, h: H - 510, id };
+    g.clearRect(612, 150, W - 644, H - 510);                                 // a window onto the 3D view of the ship
   },
   drawSystem(g, W, H) {
     const s = sys();
@@ -578,7 +562,7 @@ States.docked = {
     const r = world.renderer, dpr = r.getPixelRatio();
     const x = R.x * scale, y = (H - R.y - R.h) * scale, w = R.w * scale, h = R.h * scale;
     r.setScissorTest(true); r.setScissor(x / dpr, y / dpr, w / dpr, h / dpr); r.setViewport(x / dpr, y / dpr, w / dpr, h / dpr);
-    r.autoClear = false; r.clearDepth();
+    r.autoClear = false; r.setClearColor(0x030a18); r.clear();
     r.render(pv.scene, pv.cam);
     r.setScissorTest(false); r.setViewport(0, 0, r.domElement.width / dpr, r.domElement.height / dpr); r.autoClear = true;
   },
@@ -633,7 +617,7 @@ States.gameover = {
     { label: "RELOAD LAST DOCKING SAVE", hidden: () => !hasSave("career"), action: () => { if (load("career")) M.dockAt(true); } },
     { label: "END CAREER (HIGHSCORE)", action: () => M.endCareer("died") },
   ], 470, 460),
-  enter(arg) { this.t = 0; this.reason = arg || ""; XA.Main.setCursor(true); A.playSong("void"); },
+  enter(arg) { this.t = 0; this.reason = arg || ""; XA.Main.setCursor(true); A.playSong("gameover"); },
   input(dt, W) { if (this.t > 1) menuInput(this.menu, W); },
   update(dt) { this.t += dt; const w = M.world; if (w.camera.parent === w.scene) w.camera.rotateY(dt * 0.02); },
   draw(g, W, H) {
@@ -653,9 +637,9 @@ States.highscores = {
   t: 0, mark: -1,
   enter(arg) { this.t = 0; this.mark = arg && arg.mark !== undefined ? arg.mark : -1; A.playSong("title"); XA.Main.setCursor(true); },
   input() { if (this.t > 0.4 && (I.hit("confirm") || I.hit("back") || I.mouse.clicked)) { A.sfx("menuBack"); M.setState("title"); } },
-  update(dt) { this.t += dt; States.title.update(dt); },
+  update(dt) { this.t += dt; },
   draw(g, W, H) {
-    g.fillStyle = "rgba(2,4,10,0.6)"; g.fillRect(0, 0, W, H);
+    titleArt(g, W, H, 0.6);
     glowText(g, "HALL OF LEGENDS", W / 2, 80, 44, "#9ad8ff");
     panel(g, W / 2 - 420, 130, 840, 500);
     text(g, "RANK", W / 2 - 360, 160, 14, "#7aa8c8", "center", FONT, 700); text(g, "COMMANDER", W / 2 - 300, 160, 14, "#7aa8c8", "left", FONT, 700); text(g, "RATING", W / 2 + 90, 160, 14, "#7aa8c8", "center", FONT, 700); text(g, "SCORE", W / 2 + 380, 160, 14, "#7aa8c8", "right", FONT, 700);
@@ -668,7 +652,7 @@ States.highscores = {
     });
     text(g, "Press any button", W / 2, H - 40, 16, "#7aa8c8", "center");
   },
-  uses3D: true,
+  uses3D: false,
 };
 
 /* ---------- Name entry for the highscore ---------- */
@@ -715,7 +699,7 @@ States.nameentry = {
   },
   update(dt) { this.t += dt; },
   draw(g, W, H) {
-    g.fillStyle = "rgba(2,4,10,0.75)"; g.fillRect(0, 0, W, H);
+    titleArt(g, W, H, 0.75);
     glowText(g, "NEW HIGHSCORE", W / 2, 80, 44, "#ffd040");
     text(g, `Rank ${this.rank + 1} with ${U.fmt(G.cmdr.score)} points`, W / 2, 135, 22, "#ffffff", "center");
     text(g, "Enter your name for the Hall of Legends – or skip it.", W / 2, 168, 18, "#9ac8e8", "center");
@@ -730,7 +714,7 @@ States.nameentry = {
     });
     text(g, "Type with the keyboard · Enter saves · Esc skips · Gamepad: A types, B deletes, Start saves", W / 2, H - 30, 16, "#7aa8c8", "center");
   },
-  uses3D: true,
+  uses3D: false,
 };
 
 /* ---------- Options ---------- */
@@ -747,14 +731,14 @@ States.options = {
   enter(arg) { this.t = 0; this.back = (arg && arg.back) || "title"; this.menu.sel = 0; },
   leave() { if (this.back === "flight") M.setState("flight", { resume: true }); else M.setState(this.back); },
   input(dt, W) { if (I.hit("back")) { A.sfx("menuBack"); this.leave(); return; } menuInput(this.menu, W); },
-  update(dt) { this.t += dt; if (this.back === "title") States.title.update(dt); },
+  update(dt) { this.t += dt; },
   draw(g, W, H) {
-    g.fillStyle = "rgba(2,4,10,0.65)"; g.fillRect(0, 0, W, H);
+    if (this.back === "flight") { g.fillStyle = "rgba(2,4,10,0.65)"; g.fillRect(0, 0, W, H); } else titleArt(g, W, H, 0.65);
     glowText(g, "OPTIONS", W / 2, 120, 44, "#9ad8ff");
     menuDraw(g, this.menu, W, this.t);
     text(g, "Left / right changes a value · Esc goes back", W / 2, H - 40, 16, "#7aa8c8", "center");
   },
-  uses3D: true,
+  uses3D: () => States.options.back === "flight",
 };
 
 /* ---------- Controls ---------- */
@@ -762,9 +746,9 @@ States.controls = {
   t: 0, back: "title",
   enter(arg) { this.t = 0; this.back = (arg && arg.back) || "title"; },
   input() { if (this.t > 0.2 && (I.hit("back") || I.hit("confirm") || I.mouse.clicked || I.padHit(0))) { A.sfx("menuBack"); if (this.back === "flight") M.setState("flight", { resume: true }); else M.setState(this.back); } },
-  update(dt) { this.t += dt; if (this.back === "title") States.title.update(dt); },
+  update(dt) { this.t += dt; },
   draw(g, W, H) {
-    g.fillStyle = "rgba(2,4,10,0.82)"; g.fillRect(0, 0, W, H);
+    if (this.back === "flight") { g.fillStyle = "rgba(2,4,10,0.82)"; g.fillRect(0, 0, W, H); } else titleArt(g, W, H, 0.82);
     glowText(g, "CONTROLS", W / 2, 50, 36, "#9ad8ff");
     const colW = Math.min(420, (W - 80) / 3), x0 = (W - colW * 3) / 2;
     const cols = [
@@ -780,5 +764,5 @@ States.controls = {
     });
     wrap(g, "Docking by hand: fly to the station, line up with the glowing slot on the hub, roll with the station's spin and fly in slowly. Or buy a docking computer. Hyperspace: open the star map (Tab), pick a system in range, close the map and press H. Fly away from the station before using the jump drive (J).", 40, H - 72, W - 80, 22, 16, "#bfe6ff");
   },
-  uses3D: true,
+  uses3D: () => States.controls.back === "flight",
 };
