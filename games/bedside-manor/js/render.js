@@ -281,7 +281,7 @@
     if ((p.pose === "lie" || p.pose === "in") && p.useObj) {
       const o = Sim.objById(p.useObj), d = o && OBJ[o.type];
       if (p.pose === "lie" && d && d.liePx && F[`${p.spr}_fl`]) { const [x, y] = seatAt(o, d.liePx); return { x, y, o, lying: true, rot: (d.lieRot || 0) * Math.PI / 180 }; }
-      if (d && d.sitPx) { const [x, y] = seatAt(o, d.sitPx); return { x, y, o }; }
+      if (d && d.sitPx) { const [x, y] = seatAt(o, d.sitPx); const k = `${p.spr}_fs`, h = F[k] && HIPS[k] ? HIPS[k][1] - F[k][6] : 50; return { x, y, o, scale: d.inScale ? Math.min(d.inScale, d.inTop / h) : 1 }; }
     }
     return null;
   }
@@ -290,7 +290,8 @@
   function personDraw(c, p, t, z, sel) {
     let [x, y] = R.toScreen(p.x, p.y);
     const pose = p.pose;
-    const sp = seatPoint(p);
+    const sp = seatPoint(p), mach = sp && p.pose === "in" ? anim.get(sp.o.id) : null;
+    if (sp && sp.scale) z *= sp.scale;   // behind the glass of a machine
     let flip = p.flip;
     // the receptionist stands right at the inner edge of the counter (her tile is the one behind it)
     // she walks in and out of it
@@ -314,17 +315,31 @@
     let sx = 1, ox = 0, oy = 0;
     if (dd && dd.fx === "wobble") { sx = 1 + Math.sin(t * 9 + p.id) * 0.06; ox = Math.sin(t * 9 + p.id) * 1.5 * z; }
     if (dd && dd.fx === "note" && !pose) oy = -Math.abs(Math.sin(t * 7 + p.id)) * 5 * z;
+    // squeezed by the Snoot Shrinker: a shudder and a stretch
+    let sy = 1;
+    if (mach && sp.o.type === "shrinker") { const g = grip(mach); ox += Math.sin(t * 60) * 0.7 * g * z; sy = 1 + 0.05 * g; sx *= 1 - 0.03 * g; }
     const f = F[key];
     if (!f) return;
-    c.save(); c.translate(x + ox, y + oy); c.scale((flip ? -1 : 1) * sx * z, z);
+    c.save(); c.translate(x + ox, y + oy); c.scale((flip ? -1 : 1) * sx * z, sy * z);
     if (sp && sp.rot) c.rotate(sp.rot);
     if (atlas) c.drawImage(pages[f[0]], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]);
     c.restore();
     // signs and marks belong to the head; of a lying person it is at the upper end of the picture
     let fh = -f[6];
-    const turned = (px, py) => { const r = (sp && sp.rot) || 0, c1 = Math.cos(r), s1 = Math.sin(r); return [x + ox + (flip ? -1 : 1) * (px * c1 - py * s1) * z, y + oy + (px * s1 + py * c1) * z]; };
+    const turned = (px, py) => { const r = (sp && sp.rot) || 0, c1 = Math.cos(r), s1 = Math.sin(r); return [x + ox + (flip ? -1 : 1) * (px * c1 - py * s1) * z, y + oy + (px * s1 + py * c1) * sy * z]; };
     const nose = NOSE[key] && turned(NOSE[key][0], NOSE[key][1]);
     if (sp && sp.lying) { [x, y] = turned(-20, f[6] + 20); fh = 20; }
+    if (nose) {
+      const e = EYES[p.spr] || [1, -3, 0.24];
+      p._nose = nose; p._eyes = turned(NOSE[key][0] + e[0], NOSE[key][1] + e[1]);
+    }
+    // the ailment gives way little by little while the machine works on it
+    if (dd) {
+      const r = mach && Sim.roomById(p.room), want = r && DIS[p.disease].cure === r.type ? 1 - 0.65 * Math.min(1, p.t / ROOMS[r.type].time) : p.state === "leaving" ? p._ns || 1 : 1;
+      p._ns = (p._ns || 1) + (want - (p._ns || 1)) * Math.min(1, frameDt * 5);
+    }
+    // everybody gets sunglasses in the sunlamp
+    if (mach && nose && sp.o.type === "sunlamp" && mach.run > 0) spr(c, "mc_shades", p._eyes[0], p._eyes[1] - 24 * (1 - mach.run) * z, z * (EYES[p.spr] || [0, 0, 0.24])[2], false, mach.run);
     if (dd && R.showFx) diseaseFx(c, p, dd, x + ox, y + oy, fh * z, t, z, sp && sp.lying ? (flip ? -1 : 1) : 0, nose);
     if (p.kind === "patient" && p.happy < 0.3 && p.state !== "home" && Math.floor(t * 2 + p.id) % 4 === 0) spr(c, "steam", x + 10 * z, y - fh * z - 4 * z, z * 0.8);
     if (p.kind === "patient" && p.cured && p.state === "home") spr(c, "heart", x, y - (fh + 10) * z - Math.sin(t * 4) * 2 * z, z * 0.8);
@@ -345,6 +360,8 @@
   }
   // the visible signs of each disease
   function diseaseFx(c, p, dd, x, y, hgt, t, z, lying = 0, nose = null) {
+    const ns = p._ns || 1, inside = p.pose === "in" && p.useObj && Sim.objById(p.useObj), booth = inside && inside.type === "sunlamp";
+    if (booth && (dd.fx === "cloud" || dd.fx === "fog")) return;   // driven out through the roof, see machFront
     const head = y - hgt + 8 * z, dir = lying || (p.flip ? 1 : -1), fwd = p.back && !lying ? 0 : 1;
     switch (dd.fx) {
       case "cloud": {
@@ -355,7 +372,11 @@
         break;
       }
       case "nose": {
-        if (nose) { c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = `rgba(255,90,90,${0.25 + 0.15 * Math.sin(t * 4 + p.id)})`; c.beginPath(); c.arc(nose[0], nose[1], 9 * z, 0, U.TAU); c.fill(); c.restore(); spr(c, "nose", nose[0], nose[1] + 4.2 * z, z * 0.75); }
+        if (nose) { c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = `rgba(255,90,90,${0.25 + 0.15 * Math.sin(t * 4 + p.id)})`; c.beginPath(); c.arc(nose[0], nose[1], 9 * z * ns, 0, U.TAU); c.fill(); c.restore();
+          // between the two gloves it gets narrow and long
+          const g = inside && anim.has(inside.id) ? grip(anim.get(inside.id)) : 0, f = F.nose, k = z * 0.75 * ns;
+          if (f && atlas) { c.save(); c.translate(nose[0], nose[1]); c.scale(k * (1 - 0.35 * g), k * (1 + 0.4 * g)); c.drawImage(pages[f[0]], f[1], f[2], f[3], f[4], f[5], f[6] + 5.6, f[7], f[8]); c.restore(); }
+        }
         break;
       }
       case "dots": {
@@ -389,6 +410,144 @@
     }
   }
 
+  /* ---------- machines at work ---------- */
+  // Each machine is drawn in layers (atlas3): the body, then the patient, then what is in front of the patient.
+  // All numbers are pixels of the painted machine; run goes from 0 to 1 when it starts up, ph is the time it has been running.
+  const anim = new Map();
+  // sunglasses for the patients: x and y from the nose, size
+  const EYES = { pat0: [2.5, -5, 0.29], pat1: [-2, -3, 0.27], pat2: [2.7, -4, 0.27], pat3: [-1.7, -2.5, 0.28], pat4: [2.3, -3.8, 0.27], pat5: [1.2, -2.8, 0.25], pat6: [0.8, -2.3, 0.2], pat7: [1, -2.3, 0.22], pat8: [0, -2.2, 0.22], pat9: [0.5, -3, 0.21] };
+  function machStep(o) {
+    let a = anim.get(o.id); if (!a) anim.set(o.id, a = { run: 0, ph: 0, q: null });
+    const S = Sim.S, r = o.room ? Sim.roomById(o.room) : null, st = r && r.staff ? S.people.find((q) => q.id === r.staff) : null;
+    a.q = S.people.find((q) => q.useObj === o.id && q.pose === "in") || null;
+    const on = a.q && !o.broken && st && st.state === "duty";
+    a.run = U.clamp(a.run + (on ? 2 : -1.6) * frameDt, 0, 1); a.ph += frameDt * a.run;
+    return a;
+  }
+  // the gloves of the Snoot Shrinker: 0 open, 1 squeezing
+  function grip(a) { const u = (a.ph * 0.72) % 1; return a.run * (u < 0.3 ? 0 : u < 0.42 ? (u - 0.3) / 0.12 : u < 0.8 ? 1 : u < 0.86 ? (0.86 - u) / 0.06 : 0); }
+  function machSpace(c, o, a, z, alpha) {
+    const f = F[OBJ[o.type].spr], [x, y] = objAnchor(o), j = Math.sin(a.ph * 15) * 0.008 * a.run;
+    c.save(); if (alpha !== 1) c.globalAlpha *= alpha;
+    c.translate(x, y); c.scale((o.turn ? -z : z) * (1 - j), z * (1 + j)); c.translate(f[5], f[6]); c.scale(f[7] / f[3], f[8] / f[4]);
+    return f;
+  }
+  function part(c, key, x, y, sx = 1, sy = sx, rot = 0, alpha = 1) {
+    const f = F[key]; if (!f || !atlas) return;
+    c.save(); c.translate(x, y); c.scale(sx, sy); if (rot) c.rotate(rot); if (alpha !== 1) c.globalAlpha *= alpha;
+    c.drawImage(pages[f[0]], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]); c.restore();
+  }
+  // a round thing seen at an angle keeps its outline while it turns
+  function turning(c, key, x, y, flat, rot) {
+    const f = F[key]; if (!f || !atlas) return;
+    c.save(); c.translate(x, y); c.scale(flat, 1); c.rotate(rot); c.scale(1 / flat, 1); c.drawImage(pages[f[0]], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]); c.restore();
+  }
+  function hand(c, x, y, flat, len, ang) {
+    c.save(); c.translate(x, y); c.scale(flat, 1); c.rotate(ang); c.strokeStyle = "#3a1812"; c.lineCap = "round";
+    c.lineWidth = 2.6; c.beginPath(); c.moveTo(-len * 0.55, 0); c.lineTo(len, 0); c.stroke(); c.fillStyle = "#3a1812"; c.beginPath(); c.arc(0, 0, 2.6, 0, U.TAU); c.fill(); c.restore();
+  }
+  function glow(c, x, y, rx, ry, col) { c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, U.TAU); c.fill(); c.restore(); }
+  function rod(c, x0, y0, x1, y1, w) {
+    c.lineCap = "round"; c.strokeStyle = "#2a120a"; c.lineWidth = w + 4; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+    c.strokeStyle = "#b9c0cc"; c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+    c.strokeStyle = "#f4f7fb"; c.lineWidth = w * 0.3; c.beginPath(); c.moveTo(x0, y0 - w * 0.2); c.lineTo(x1, y1 - w * 0.2); c.stroke();
+  }
+  const TUBES = [[52, 139, 195], [99.5, 136, 190], [134.5, 132, 160], [148.5, 132, 162], [164.5, 134, 216]];
+  function machBack(c, o, a, z, t, alpha) {
+    machSpace(c, o, a, z, alpha);
+    const run = a.run, ph = a.ph;
+    if (o.type === "sunlamp") {
+      part(c, "sun_base", 0, 0);
+      if (run > 0) for (let n = 0; n < 5; n++) {
+        const [x, y0, y1] = TUBES[n], b = 0.5 + 0.5 * Math.sin(ph * 10 - n * 1.25);
+        c.save(); c.globalCompositeOperation = "lighter"; c.lineCap = "round"; c.strokeStyle = `rgba(255,240,150,${0.3 * run * b})`; c.lineWidth = 15; c.beginPath(); c.moveTo(x, y0 + 5); c.lineTo(x, y1 - 5); c.stroke();
+        c.strokeStyle = `rgba(255,255,220,${0.6 * run * b})`; c.lineWidth = 7; c.beginPath(); c.moveTo(x, y0 + 3); c.lineTo(x, y1 - 3); c.stroke(); c.restore();
+      }
+    } else if (o.type === "shrinker") {
+      part(c, "shr_base", 0, 0);
+      const g = grip(a), w = ph * 2.6, dy = 5 * g;
+      turning(c, "shr_gear2", 198.8, 160.4, 0.83, -ph * 3.3); turning(c, "shr_gear1", 190.8, 122.4, 0.78, ph * 2.2);
+      // the hand wheel screws itself down with every squeeze
+      for (const [lw, col] of [[7.5, "#2a120a"], [4.2, "#e8a544"]]) {
+        c.strokeStyle = col; c.lineWidth = lw; c.lineCap = "butt";
+        for (let n = 0; n < 3; n++) { const q = w + 0.42 + n * U.TAU / 3; c.beginPath(); c.moveTo(105, 17 + dy); c.lineTo(105 + Math.cos(q) * 33, 17.5 + dy + Math.sin(q) * 13); c.stroke(); }
+      }
+      part(c, "shr_hub", 105, 17 + dy); part(c, "shr_rim", 105, 17 + dy);
+      hand(c, 21, 90.4, 0.82, 12, -0.8 + run * (0.9 * g + 1.3 + Math.sin(ph * 31) * 0.12)); hand(c, 18.6, 141.6, 0.86, 6.5, -0.75 + run * Math.sin(ph * 5) * 1.6);
+      if (run > 0) { glow(c, 144, 116.5, 11, 12, `rgba(255,90,190,${0.65 * run * g})`); glow(c, 144.5, 148.5, 11, 12, `rgba(170,255,60,${0.6 * run * (1 - g)})`); }
+    } else {
+      part(c, "sca_base", 0, 0);
+      // the wave on the screen runs along
+      c.strokeStyle = "#f0ec4e"; c.lineWidth = 1.8; c.lineCap = "round"; c.lineJoin = "round"; c.beginPath();
+      for (let n = 0; n <= 24; n++) { const x = 176.5 + n, w = Math.sin(n * 0.52 - ph * 11) * (6 + run * 2.5 * Math.sin(n * 1.7 + ph * 23)); if (n) c.lineTo(x, 171 + n * 0.28 - w * 0.95); else c.moveTo(x, 171 - w * 0.95); }
+      c.stroke();
+      hand(c, 41.6, 154.2, 0.84, 10.5, -0.82 + run * (1.2 + Math.sin(ph * 4) * 1.1 + Math.sin(ph * 33) * 0.1)); hand(c, 30.5, 191, 0.84, 7.5, -0.75 - run * ph * 2.2 % U.TAU);
+      if (run > 0) {
+        for (let n = 0; n < 3; n++) { const k = (ph * 1.1 + n / 3) % 1; glow(c, 28, 121 - k * 44, 15, 6, `rgba(230,150,255,${0.75 * run * Math.sin(k * Math.PI)})`); }
+        const b = 0.6 + 0.4 * Math.sin(ph * 17) * Math.sin(ph * 5.3);
+        c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = `rgba(255,190,110,${0.26 * run * b})`; c.beginPath(); c.moveTo(118, 92); c.lineTo(152, 101); c.lineTo(168, 205); c.lineTo(72, 205); c.closePath(); c.fill(); c.restore();
+        for (let n = 0; n < 6; n++) { const k = (ph * 0.8 + n * 0.37) % 1, m = Math.floor(ph * 0.8 + n * 0.37) * 7 + n; part(c, "mc_star", 72 + U.hash(m) * 120, 70 + U.hash(m + 50) * 90, 0.4 * Math.sin(k * Math.PI), undefined, k * 2, run); }
+        glow(c, 176, 199, 7, 7, `rgba(255,120,210,${run * (Math.sin(ph * 12) > 0 ? 0.6 : 0)})`); glow(c, 190.5, 203, 7, 7, `rgba(150,255,150,${run * (Math.sin(ph * 12) > 0 ? 0 : 0.6)})`);
+      }
+    }
+    c.restore();
+  }
+  function puffs(c, x, y, ph, run, n0, side) {
+    for (let n = 0; n < 3; n++) { const k = (ph * 0.8 + n / 3 + n0) % 1; c.fillStyle = `rgba(255,255,255,${0.75 * run * (1 - k)})`; c.beginPath(); c.arc(x + side * k * 14 + Math.sin(k * 7 + n * 2) * 4, y - k * 46, 5 + k * 11, 0, U.TAU); c.fill(); }
+  }
+  function machFront(c, o, a, z, t, alpha) {
+    const f = machSpace(c, o, a, z, alpha), run = a.run, ph = a.ph, p = a.q;
+    // where the nose of the patient is, in pixels of the machine
+    let nx = 100, ny = 110, ex = 100, ey = 104;
+    if (p && p._nose) {
+      const [ax, ay] = objAnchor(o), loc = (q) => [((q[0] - ax) / (o.turn ? -z : z) - f[5]) * f[3] / f[7], ((q[1] - ay) / z - f[6]) * f[4] / f[8]];
+      [nx, ny] = loc(p._nose); [ex, ey] = loc(p._eyes);
+    }
+    if (o.type === "sunlamp") {
+      part(c, "sun_front", 0, 0);
+      const dd = p && p.kind === "patient" ? DIS[p.disease] : null;
+      if (run > 0) { puffs(c, 40, 62, ph, run, 0, -1); puffs(c, 168, 62, ph, run, 0.17, 1); }
+      // the rain cloud is steamed out through the roof and gets smaller and smaller
+      if (dd && (dd.fx === "cloud" || dd.fx === "fog")) { const s = 1.5 * (p._ns || 1); part(c, "cloud", 170 + Math.sin(ph * 2.3) * 7, 34 + Math.sin(ph * 3.1) * 4, s, s * (1 + Math.sin(ph * 13) * 0.06 * run)); }
+      const s = 1 + run * (0.05 + 0.05 * Math.sin(ph * 6));
+      if (run > 0) { c.save(); c.globalCompositeOperation = "lighter"; part(c, "mc_glow", 95, 54.6, 1.75 * s, 1.75 * s, 0, 0.5 * run); c.restore(); }
+      part(c, "sun_rays", 95, 54.6, s, s, ph * 1.3);
+      // cool as a sun can be
+      const nod = Math.sin(ph * 6) * 0.12 * run;
+      c.save(); c.translate(95, 54.6); c.rotate(nod); part(c, "sun_face", 0, 0);
+      if (run > 0) part(c, "mc_shades", -1.5, -5 - 42 * (1 - run) * (1 - run), 0.92, 0.92, 0.11, Math.min(1, run * 2));
+      c.restore();
+    } else if (o.type === "shrinker" && run > 0) {
+      const g = grip(a), u = (ph * 0.72) % 1, ns = p ? p._ns || 1 : 1, half = 5 + 7.5 * ns * (1 - 0.35 * g), open = (1 - g) * 17;
+      for (const side of [-1, 1]) {
+        const from = side < 0 ? 58 : 141, tip = U.lerp(from, nx + side * (half + open), Math.min(1, run * 1.4)), gx = tip + side * 15;
+        rod(c, from, ny, side < 0 ? Math.max(from, gx - 8) : Math.min(from, gx + 8), ny, 5);
+        for (const [q, col] of [[6.5, "#2a120a"], [4.4, "#e8a544"]]) { c.fillStyle = col; c.beginPath(); c.ellipse(from, ny, q * 0.7 * Math.min(1, run * 2), q * Math.min(1, run * 2), 0, 0, U.TAU); c.fill(); }
+        part(c, "mc_glove", gx, ny, -side * 0.8 * run, 0.8 * run, side * 0.1 * Math.sin(ph * 40) * g);
+      }
+      // pop!
+      if (u > 0.84) { const k = (u - 0.84) / 0.16; for (let n = 0; n < 5; n++) { const q = -Math.PI / 2 + (n - 2) * 0.62; part(c, "mc_star", nx + Math.cos(q) * (14 + k * 34), ny + Math.sin(q) * (14 + k * 34), 0.8 * (1 - k * 0.5), undefined, k * 3, run * (1 - k)); } }
+      if (g > 0) { puffs(c, 48, 50, ph * 1.6, run * g, 0, -1); puffs(c, 154, 68, ph * 1.6, run * g, 0.2, 1); }
+    } else if (o.type === "scanner" && run > 0) {
+      // a lens comes down from the lamp and shows what is going on inside the head
+      const k = 1 - (1 - run) * (1 - run), x = U.lerp(134, ex + 3, k) + Math.sin(ph * 2.1) * 1.5, y = U.lerp(92, ey - 29, k), R0 = 29;
+      rod(c, 134, 92, x, y - 14, 4);
+      c.save(); c.translate(x, y); c.scale(0.74 * run, 0.74 * run); if (o.turn) c.scale(-1, 1);
+      const what = (Math.floor(ph / 2.2) + (p ? p.id : 0)) % 5, v = ph % 2.2;
+      c.fillStyle = ["#ffe9c4", "#c9d6e6", "#3b2f63", "#7fd4f2", "#55506e"][what]; c.beginPath(); c.arc(0, 0, R0, 0, U.TAU); c.fill();
+      if (what === 0) { part(c, "mc_wheel", 0, 0, 0.98, 0.98, ph * 7); part(c, Math.floor(ph * 11) % 2 ? "mc_ham1" : "mc_ham0", 0, 6 - Math.abs(Math.sin(ph * 17)) * 2, 0.86, 0.86, Math.sin(ph * 17) * 0.06); }
+      else if (what === 1) { turning(c, "shr_gear1", -8, 4, 0.8, ph * 3); turning(c, "shr_gear2", 14, -8, 0.8, -ph * 4.4); }
+      else if (what === 2) { const on = v > 0.9 && (v > 1.25 || Math.floor(v * 24) % 2); if (on) glow(c, 0, -5, 25, 25, "rgba(255,220,90,0.55)"); part(c, "mc_bulb", 0, 1, 0.95, 0.95, 0, on ? 1 : 0.4); }
+      else if (what === 3) {
+        const w = Math.sin(ph * 2.4), dir = Math.cos(ph * 2.4) >= 0 ? 1 : -1; c.fillStyle = "rgba(255,255,255,0.8)";
+        for (let n = 0; n < 4; n++) { const q = (ph * 0.7 + n / 4) % 1; c.beginPath(); c.arc(-14 + n * 9 + Math.sin(ph * 5 + n) * 2, 22 - q * 42, 1.6 + n % 2, 0, U.TAU); c.fill(); }
+        part(c, "mc_fish", w * 7, Math.sin(ph * 4) * 3, dir * 0.86, 0.86, Math.sin(ph * 14) * 0.08);
+      } else { part(c, "mc_web", 1, -1, 0.72); const q = 2 + Math.sin(ph * 3.4) * 9; c.strokeStyle = "#e9ecff"; c.lineWidth = 1.4; c.beginPath(); c.moveTo(3, -26); c.lineTo(3, q - 6); c.stroke(); part(c, "mc_spid", 3, q, 0.82, 0.82, Math.sin(ph * 6) * 0.12); }
+      part(c, "mc_lens", 0, 0); c.restore();
+    }
+    c.restore();
+  }
+
   /* ---------- furniture ---------- */
   function objKey(o) { const [fw, fh] = Sim.foot(o); return o.i + o.j + Math.max(fw, fh); }
   // things of the same depth: whatever stands beyond the near edge of a longer piece is drawn after it
@@ -409,7 +568,9 @@
     if (tint) { tileRect(c, o.i, o.j, fw, fh, tint); }
     // a cubicle in use has its door shut
     const inUse = o.type === "cubicle" && Sim.S.people.some((q) => q.useObj === o.id && q.pose === "in");
-    spr(c, inUse && F.cubicle_closed ? "cubicle_closed" : d.spr, x, y, z, o.turn, alpha);
+    const a = o.id && anim.get(o.id);
+    if (a && (a.ph > 0 || a.q)) machBack(c, o, a, z, t, alpha);
+    else spr(c, inUse && F.cubicle_closed ? "cubicle_closed" : d.spr, x, y, z, o.turn, alpha);
     if (o.broken || o.wear > 0.75) {
       // smoke from a worn or broken machine
       for (let n = 0; n < 3; n++) { const k = (t * 0.5 + n / 3) % 1; c.fillStyle = `rgba(${o.broken ? 70 : 140},${o.broken ? 70 : 140},${o.broken ? 70 : 140},${0.45 * (1 - k)})`; c.beginPath(); c.arc(x - 20 * z + n * 6 * z, y - (60 + k * 50) * z, (5 + k * 10) * z, 0, U.TAU); c.fill(); }
@@ -451,13 +612,14 @@
     for (const o of S.objs) {
       list.push({ k: objKey(o), kind: 1, o });
       const d = OBJ[o.type];
+      if (d.machine) { const a = machStep(o); if (a.ph > 0 || a.q) list.push({ k: objKey(o) + 0.012, kind: 5, o, a }); }
       if (d.chair) { const sp = Sim.spot(o, "s"); list.push({ k: tileKey(sp.x, sp.y) - 0.005, kind: 4, o, sp }); }
     }
     for (const l of S.litter) list.push({ k: l.i + l.j - 0.2, kind: 3, l });
     for (const p of S.people) {
       if (p.away) continue;
       let k = tileKey(p.x, p.y);
-      if (p.pose === "in" || p.pose === "lie") { const o = Sim.objById(p.useObj); if (o) k = objKey(o) + (OBJ[o.type].spr === "sunlamp" || o.type === "cubicle" ? -0.01 : 0.01); }
+      if (p.pose === "in" || p.pose === "lie") { const o = Sim.objById(p.useObj); if (o) k = objKey(o) + 0.01; }
       if (p.pose === "in" && p.useObj && Sim.objById(p.useObj) && Sim.objById(p.useObj).type === "cubicle") continue;
       if (p.sitting && p.waitAt && p.waitAt.obj) { const o = Sim.objById(p.waitAt.obj); if (o) k = objKey(o) + 0.02; }
       if (p.state === "rest" && p.pose === "sit") { const o = p.restAt && Sim.objById(+String(p.restAt.k).split(":")[0]); if (o) k = objKey(o) + 0.02; }
@@ -499,6 +661,7 @@
         } else spr(c, "can", x, y, z * 0.9);
       }
       else if (it.kind === 4) { const [x, y] = R.toScreen(it.sp.x, it.sp.y); spr(c, OBJ[it.o.type].chair, x, y, z, it.o.turn, opt.fade && opt.fade(it.o) ? 0.45 : 1); }
+      else if (it.kind === 5) machFront(c, it.o, it.a, z, t, opt.fade && opt.fade(it.o) ? 0.45 : 1);
       else { const p = it.p; p.moving = !!p.path || !!p.stepOff; personDraw(c, p, t, z, opt.sel === p); }
     }
     if (opt.over) opt.over(c);
