@@ -339,7 +339,7 @@
       else list.push(it);
     }
     const di = doorInner(r);
-    for (let attempt = 0; attempt < 6; attempt++) {
+    for (let attempt = 0; attempt < 16; attempt++) {
       const placed = [];
       let fail = false;
       for (const type of list) {
@@ -371,6 +371,8 @@
   // the floor in front of something people sit or lie on stays free, so they can always get up again
   function fronts(o) {
     const d = OBJ[o.type], [fw, fh] = foot(o), out = [];
+    // the chair behind a desk stands on the line between two tiles: both stay clear
+    if (d.chair) { if (o.turn) for (let y = o.j; y < o.j + fh; y++) out.push([o.i - 1, y]); else for (let x = o.i; x < o.i + fw; x++) out.push([x, o.j - 1]); }
     const onIt = d.seats || ["p", "s"].some((w) => { const s = spot(o, w); return s && s.on; });
     if (!onIt) return out;
     if (o.turn) for (let y = o.j; y < o.j + fh; y++) out.push([o.i + fw, y]);
@@ -1500,9 +1502,33 @@
     o.room = Int16Array.from(o.room); o.block = Int32Array.from(o.block);
     S = Sim.S = o; S.mapVer++; defaults(S);
     for (const p of S.people) { p.path = null; p.goingIn = false; p.goingDesk = false; p.working = false; }
-    fixOldDesks();
+    fixOldDesks(); fixOldAreas();
     return S;
   };
+  // games saved before the privacy screen and the table got their larger floor areas: they move to the nearest place in
+  // their room where they fit; a piece that finds none is paid back
+  function fixOldAreas() {
+    for (const o of S.objs.filter((q) => q.room && q.type !== "reception")) {
+      const [fw, fh] = foot(o), r = roomById(o.room);
+      let held = 0;
+      for (let k = 0; k < S.block.length; k++) if (S.block[k] === o.id) held++;
+      if (held === fw * fh || !r) continue;
+      removeObj(o);
+      const cands = [];
+      for (const turn of [o.turn, !o.turn]) for (let j = r.j0; j < r.j0 + r.h; j++) for (let i = r.i0; i < r.i0 + r.w; i++) {
+        const w = turn ? OBJ[o.type].fh : OBJ[o.type].fw, h = turn ? OBJ[o.type].fw : OBJ[o.type].fh;
+        if (i + w <= r.i0 + r.w && j + h <= r.j0 + r.h) cands.push({ i, j, turn, score: Math.abs(i - o.i) + Math.abs(j - o.j) + (turn !== o.turn ? 0.5 : 0) });
+      }
+      cands.sort((a, b) => a.score - b.score);
+      const placed = cands.some((c) => {
+        if (!tryPlace(r, o.type, c, doorInner(r))) return false;
+        const n = S.objs[S.objs.length - 1];
+        if (roomUsable(r)) { n.extra = o.extra; return true; }
+        removeObj(n); return false;
+      });
+      if (!placed) { S.money += OBJ[o.type].cost || 0; news(`The ${OBJ[o.type].name} no longer fits its room and was paid back.`); }
+    }
+  }
   // games saved before the reception desk got its square floor area: the desk moves onto a 2 x 2 spot next to where it stood
   function fixOldDesks() {
     for (const o of S.objs.filter((q) => q.type === "reception")) {
