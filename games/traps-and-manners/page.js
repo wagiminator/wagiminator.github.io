@@ -69,11 +69,11 @@ const tamPage = (() => {
     const packed = first.value && first.value[0] === 0x1f && first.value[1] === 0x8b;      // some servers unpack .gz themselves
     return new Response(packed ? body.pipeThrough(new DecompressionStream("gzip")) : body, { headers: { "Content-Type": type } });
   }
-  const LINES = ["Die Einladungen werden verschickt …", "Der Butler poliert das Silber …", "Die Damen pudern sich die Nase …", "Der Champagner wird kalt gestellt …", "Jemand streut Murmeln auf das Parkett …", "Die Kutschen fahren vor …"];
+  const LINES = ["The invitations are being sent out …", "The butler is polishing the silver …", "Noses are being powdered …", "The champagne is on ice …", "Somebody is spreading marbles on the parquet …", "The carriages are arriving …"];
   function progress(a, b) {
     if (!b) return;
     const p = Math.min(1, a / b); $("bar").firstElementChild.style.width = p * 100 + "%"; $("bar").setAttribute("aria-valuenow", Math.round(p * 100));
-    $("say").textContent = p >= 1 ? "Die Tür geht auf …" : LINES[Math.floor(p * LINES.length)];
+    $("say").textContent = p >= 1 ? "The door opens …" : LINES[Math.floor(p * LINES.length)];
   }
   function fail(text) { $("cover").classList.remove("gone"); $("cover").classList.add("bad"); $("say").textContent = text; }
   function ready() { $("cover").classList.add("gone"); setTimeout(() => $("cover").classList.contains("bad") || $("cover").remove(), 700); $("canvas").focus(); }
@@ -81,11 +81,11 @@ const tamPage = (() => {
   function start(sizes) {
     if (matchMedia("(hover: none) and (pointer: coarse)").matches) $("hint").hidden = false;
     if (!window.WebAssembly || !window.DecompressionStream || typeof Engine === "undefined" || Engine.getMissingFeatures({ threads: false }).length) {
-      fail("Dieser Browser kann das Spiel nicht starten. Es braucht WebGL 2 und eine aktuelle Fassung von Chrome, Edge, Firefox oder Safari."); return;
+      fail("This browser cannot start the game. It needs WebGL 2 and a current version of Chrome, Edge, Firefox or Safari."); return;
     }
     window.fetch = (u, o) => typeof u === "string" && u in sizes ? unpack(u) : plain(u, o);
     const engine = new Engine({ args: [], canvas: $("canvas"), canvasResizePolicy: 2, executable: "engine/godot", mainPack: "data/game.pck", fileSizes: sizes, focusCanvas: true, experimentalVK: false, ensureCrossOriginIsolationHeaders: false, gdextensionLibs: [] });
-    engine.startGame({ onProgress: progress }).catch(e => { console.error(e); fail("Das Fest ist leider ausgefallen: Das Spiel konnte nicht geladen werden. Bitte lade die Seite neu."); });
+    engine.startGame({ onProgress: progress }).catch(e => { console.error(e); fail("The party had to be cancelled: the game could not be loaded. Please reload the page."); });
   }
 
   const api = { start, ready, music: (n, f) => { music(n, f); }, volume, full, onfull: null, onaway: null, query: () => location.search.slice(1) };

@@ -79,7 +79,7 @@ games/
   mossling-march/       Mossling March (Lemmings-style puzzle game)
   mole-mayhem/          Mole Mayhem (turn-based artillery game)
   pearl-panic/          Pearl Panic (marble-shooting puzzle game)
-  traps-and-manners/    Traps & Manners (3D comedy of thieves and traps, in German)
+  traps-and-manners/    Traps & Manners (3D comedy of thieves and traps)
   woolly-wallop/        Woolly Wallop (slingshot physics game; not listed on the start page any more)
   starlane-command/     Starlane Command (real-time fleet command game)
   starhaul/             Starhaul (3D space trading and combat game)
@@ -796,13 +796,13 @@ Code: `js/levels.js` (track shapes, worlds, levels), `js/game.js` (chains, shots
 
 ### Traps & Manners
 
-3D comedy of thieves and traps for one or two players, the browser edition of the native game from the [PC-Games repository](https://github.com/wagiminator/PC-Games), in German only. A badger and a stoat plunder the same party on the same evening: search the furniture, hide the loot in the laundry hampers, leave surprises for the rival and keep your countenance in front of the guests.
+3D comedy of thieves and traps for one or two players, the browser edition of the native game from the [PC-Games repository](https://github.com/wagiminator/PC-Games). A badger and a stoat plunder the same party on the same evening: search the furniture, hide the loot in the laundry hampers, leave surprises for the rival and keep your countenance in front of the guests.
 
 - Eleven traps for furniture, doors and floors that push the victim from one into the next; long chains pay best.
 - Guests, a butler and good manners: bows, slaps without witnesses, poisonous compliments with them, and a bar of suspicion.
 - Four places (manor, ship, museum, train), five events, a treasure at eleven and a morning paper with the photos of the night.
 - Two players on one screen with a split view, or alone against a rival with three levels; a season of four evenings and a rehearsal.
-- Spoken German butler and thieves, six pieces of music, keyboard, mouse and gamepad controls, fullscreen (F11).
+- Spoken butler and thieves, six pieces of music, keyboard, mouse and gamepad controls, fullscreen (F11).
 
 Code: made with Godot 4.6.2 and exported for the web (WebGL 2, single-threaded); `page.js` (loading, music, full screen), `engine/` and `data/` (engine and game, compressed), `source/` (changes to the native game and the build script); see `games/traps-and-manners/README.md`.
 
