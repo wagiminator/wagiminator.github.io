@@ -164,7 +164,7 @@
         rows.forEach(([a, b], i) => { bodyText(ctx, a, x + 28, 190 + i * 32, 20, th.keyCol || "#ffe070", "left"); bodyText(ctx, b, x + cw - 28, 190 + i * 32, 20, "#ffffff", "right"); });
       });
       panel(ctx, 48, 526, W - 96, 136);
-      wrap(ctx, th.howto, 72, 556, W - 144, 26, 20, "#ffffff");
+      wrap(ctx, th.howto, 72, 550, W - 144, 22, 17, "#ffffff");
       bodyText(ctx, "Press any button", W / 2, 694, 20, th.soft);
     },
   };

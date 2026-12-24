@@ -353,6 +353,11 @@
             const need = d.use && d.use.s && (turn ? d.use.s[0][1] : d.use.s[0][1]) < 0 ? 1 : 0;   // a seat behind the desk
             let score = Math.abs(back - need) * 10 + side * 0.6 + (attempt ? Math.random() * attempt * 4 : 0);
             if (type === def.main) score -= 3;
+            // pupils sit along the west wall, not under the nose of the teacher
+            if (type === "schoolchair") {
+              const b = placed.find((o) => OBJ[o.type].use && OBJ[o.type].use.s), t = b && spot(b, "s"), near = t && Math.max(Math.abs(Math.floor(t.x) - i), Math.abs(Math.floor(t.y) - j)) < 2;
+              score = (turn ? i - r.i0 : 30 + j - r.j0) * 4 + (turn ? j - r.j0 : i - r.i0) + (near ? 22 : 0) + (attempt ? Math.random() * attempt * 4 : 0);
+            }
             cands.push({ i, j, turn, score });
           }
         }

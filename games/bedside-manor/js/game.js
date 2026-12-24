@@ -200,7 +200,7 @@
       c.fillStyle = "rgba(18,30,46,0.88)"; c.beginPath(); c.roundRect(r0.x - 6, r0.y - 6, r1.x + r1.w - r0.x + 12, r0.h + 12, 12); c.fill();
       if (pages() > 1) {
         const px = itemRect(PER - 1).x + 110;
-        btn(c, px, r0.y, 30, "›", () => turnPage(1), "rgba(59,179,168,0.9)", 44); btn(c, px, r0.y + 48, 30, "‹", () => turnPage(-1), "rgba(255,255,255,0.18)", 44);
+        btn(c, px, r0.y, 30, "›", () => turnPage(1), "rgba(59,179,168,0.9)", 44); btn(c, px, r0.y + 48, 30, "‹", () => turnPage(-1), "rgba(40,66,88,0.95)", 44);
         bodyText(c, `Page ${page + 1} of ${pages()}`, px + 26, r0.y - 14, 13, "#ffffff", "right");
       }
       its.forEach((it, n) => {
@@ -426,7 +426,7 @@
       list.forEach((cd, n) => {
         const cx = x + 40 + n * 266, cy = y + 120;
         c.fillStyle = "rgba(255,255,255,0.08)"; c.beginPath(); c.roundRect(cx, cy, 250, 300, 12); c.fill();
-        R.icon(c, `${cd.spr}_fi`, cx + 125, cy + 72, 120);
+        R.icon(c, `${cd.spr}_fi`, cx + 125, cy + 62, 104);
         bodyText(c, cd.name, cx + 125, cy + 150, 18, "#ffffff", "center", 230);
         if (cd.role === "doctor") bodyText(c, Sim.rank(cd), cx + 125, cy + 128, 14, PINK);
         bodyText(c, stars(cd.skill), cx + 125, cy + 176, 20, GOLD);
@@ -894,7 +894,7 @@
       drawSteps(c); drawGoals(c);
       buttons = [];
       drawTop(c, this.t); drawBar(c, this.t); drawPanel(c);
-      if (paused && !modal) { txt(c, "PAUSED", W / 2, TOP + 40, 34, "#ffffff"); }
+      if (paused && !modal) { txt(c, "PAUSED", W / 2, TOP + 74, 34, "#ffffff"); }
       if (toastMsg) { const a = Math.min(1, (2.6 - toastMsg.t) * 2), ty = building() ? H - BAR - 230 : H - BAR - 150; c.globalAlpha = a; panel(c, W / 2 - 220, ty, 440, 44); bodyText(c, toastMsg.s, W / 2, ty + 22, 18, "#ffffff", "center", 420); c.globalAlpha = 1; }
       drawModal(c, this.t);
       if (G.cheat) { c.fillStyle = "#ffd040"; c.beginPath(); c.arc(W - 8, 8, 4, 0, U.TAU); c.fill(); }
