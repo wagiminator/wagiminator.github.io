@@ -73,11 +73,12 @@ games/
   dino-haven/           Dino Haven (dinosaur park builder)
   deep-time-hunter/     Deep Time Hunter (3D dinosaur hunting game)
   helix-diver/          Helix Diver (shoot 'em up inside the human body)
+  break-turn/           Break Turn (3D dogfights of the Second World War)
   bedside-manor/        Bedside Manor (hospital management game)
   alien-armada/         Alien Armada (alien-invasion shooter)
   feather-frenzy/       Feather Frenzy (grouse-shooting arcade game)
   mossling-march/       Mossling March (Lemmings-style puzzle game)
-  mole-mayhem/          Mole Mayhem (turn-based artillery game)
+  mole-mayhem/          Mole Mayhem (turn-based artillery game; not listed on the start page any more)
   pearl-panic/          Pearl Panic (marble-shooting puzzle game)
   traps-and-manners/    Traps & Manners (3D comedy of thieves and traps)
   woolly-wallop/        Woolly Wallop (slingshot physics game; not listed on the start page any more)
@@ -717,6 +718,18 @@ Side-scrolling shoot 'em up in the spirit of D.N.A. Warrior (1989): a submarine 
 - Supply capsule between the stages with four sub classes, weapons and nanobots to place freely around the hull; an ending with pictures, voices and credits.
 
 See `games/helix-diver/README.md`.
+
+### Break Turn
+
+Arcade dogfights of the Second World War in 3D, the browser edition of the native game from the [PC-Games repository](https://github.com/wagiminator/PC-Games). No story, no missions, no take-off: choose nation, aircraft, enemies, wingmen, landscape and time of day, and the fight begins.
+
+- 25 aircraft from five nations with their own speed, thrust, turning, roll, firepower and toughness; any nation can fight any other.
+- Cockpit view with an instrument board of its own for every aircraft, and a chase view with a large gun sight.
+- One to twelve enemies, up to eleven wingmen that take orders, four levels; after being shot down you carry on in the aircraft of a wingman.
+- Channel coast, Norwegian fjords and the Ardennes in winter at four times of day.
+- Radio calls in the language of each nation with English subtitles, five pieces of music, mouse, keyboard and gamepad controls, fullscreen (F11).
+
+Code: made with Godot 4.6.2 and exported for the web (WebGL 2, single-threaded); `page.js` (loading, music, full screen, mouse), `engine/` and `data/` (engine, game and one file per aircraft, nation and landscape, compressed), `source/` (changes to the native game and the build script); see `games/break-turn/README.md`.
 
 ### Bedside Manor
 

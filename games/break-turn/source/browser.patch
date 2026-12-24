@@ -1,0 +1,466 @@
+--- a/scripts/battle.gd
++++ b/scripts/battle.gd
+@@ -43,10 +43,10 @@
+ 	player = _add(Data.P[me][G.craft[me]], 0, c + Vector3(0, alt, 0), d, 0.6)
+ 	player.human = true; player.pilot = null; player.agile = 1.0
+ 	for i in G.wings:
+-		var s := 1.0 if i % 2 == 0 else -1.0; var k := i / 2 + 1; _add(Data.P[me][G.craft[me]] if i < 3 or r.randf() < 0.4 else Data.P[me][r.randi() % 5], 0, player.position + side * s * k * 46.0 - d * k * 38.0 + Vector3(0, r.randf_range(-8, 12), 0), d, 0.5)
++		var s := 1.0 if i % 2 == 0 else -1.0; var k := i / 2 + 1; _add(Data.P[me][G.main.own[i + 1]], 0, player.position + side * s * k * 46.0 - d * k * 38.0 + Vector3(0, r.randf_range(-8, 12), 0), d, 0.5)
+ 	var ec := d * 1500.0; var ea := maxf(alt + r.randf_range(-150, 250), world.ground(ec.x, ec.z) + 500)
+ 	for i in G.enemies:
+-		var s := 1.0 if i % 2 == 0 else -1.0; var k := (i + 1) / 2; var t: int = G.foe if G.foe >= 0 else [0, 1, 0, 1, 2, 0, 3, 1, 4][r.randi() % 9]
++		var s := 1.0 if i % 2 == 0 else -1.0; var k := (i + 1) / 2; var t: int = G.main.foes[i]
+ 		_add(Data.P[them][t], 1, ec + Vector3(0, ea, 0) + side * s * k * 55.0 + d * k * 45.0 + Vector3(0, r.randf_range(-30, 40), 0), -d, SKILL[G.level] * r.randf_range(0.8, 1.15))
+ 	for p in planes: if p.pilot: p.pilot.pick()
+ 	next_target()
+--- a/scripts/global.gd
++++ b/scripts/global.gd
+@@ -1,6 +1,6 @@
+ extends Node
+-# settings, texts in two languages, sounds, input map
+-var CFG := _cfg_path()      # settings; portable version: next to the program
++# settings, texts, sounds, input map (browser edition)
++const CFG := "user://settings.cfg"      # the browser keeps it (IndexedDB)
+ var de := false             # English only; the German texts stay in the code for later
+ var quality := -1            # 0 low, 1 medium, 2 high, 3 ultra; -1 = not chosen yet
+ var res_scale := 0.0         # 0 = automatic
+@@ -8,8 +8,7 @@
+ var vol_sfx := 0.9
+ var sens := 1.0
+ var invert := false
+-var fullscreen := true
+-var vsync := true
++var fullscreen := false
+ var show_fps := false
+ var level := 1              # 0 easy, 1 normal, 2 hard, 3 ace
+ var nation := "de"
+@@ -23,14 +22,16 @@
+ var view := 0               # 0 chase camera, 1 cockpit
+ var assist := true          # pulls up before the ground
+ var voices := true
+-var renderer := ""           # chosen in the settings: "gl" = OpenGL, "vk" = Vulkan; empty = as in project.godot (Linux OpenGL, others Vulkan)
+ var args := {}
+ var world: Node3D
+ var main: Node3D
+ var pad := false              # last input came from a gamepad
+-var _music := [null, null]
+-var _mi := 0
++var js: JavaScriptObject       # the page: music, full screen, mouse, files (page.js)
++var _cb := []                  # callbacks for the page
+ var _song := ""
++var _mvol := -1.0
++var _packs := {}               # files of aircraft, nations and landscapes: name -> 0 asked for, 1 here, -1 failed
++signal packed
+ var _pool3: Array[AudioStreamPlayer3D] = []
+ var _pool2: Array[AudioStreamPlayer] = []
+ var _snd := {}
+@@ -41,38 +42,23 @@
+ 
+ func _ready() -> void:
+ 	process_mode = Node.PROCESS_MODE_ALWAYS
+-	for a in OS.get_cmdline_user_args():
+-		var kv := a.trim_prefix("--").split("=")
+-		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
++	js = JavaScriptBridge.get_interface("btPage")
++	if js:
++		for q in [["onfull", _full_changed], ["onaway", _away], ["onsong", _song_over], ["onpack", _pack_here]]: var c := JavaScriptBridge.create_callback(q[1]); _cb.append(c); js[q[0]] = c
+ 	load_cfg(); _fix()
+-	if args.has("lang"): de = args["lang"] == "de"
+-	if args.has("quality"): quality = int(args["quality"])
+-	if args.has("scale"): res_scale = float(args["scale"])
+ 	_buses(); _inputs()
+-	if (renderer == "gl" and not is_gl() or renderer == "vk" and is_gl()) and not args.has("shot") and not args.has("test") and not args.has("again"): relaunch(renderer == "gl"); return
+-	for i in 2:
+-		var m := AudioStreamPlayer.new(); m.bus = "Music"; m.volume_db = -60; add_child(m); _music[i] = m
+ 	for i in 10:
+ 		var p := AudioStreamPlayer.new(); p.bus = "SFX"; add_child(p); _pool2.append(p)
+ 
+ func _buses() -> void:
+-	for n in ["Music", "SFX", "World"]:
+-		var i := AudioServer.bus_count; AudioServer.add_bus(i); AudioServer.set_bus_name(i, n)
+-		AudioServer.set_bus_send(i, "Master" if n != "World" else "SFX")
+-	var lp := AudioEffectLowPassFilter.new(); lp.cutoff_hz = 600; lp.resonance = 0.6
+-	var wi := AudioServer.get_bus_index("World")
+-	AudioServer.add_bus_effect(wi, lp); AudioServer.set_bus_effect_enabled(wi, 0, false)
+-	var rv := AudioEffectReverb.new(); rv.room_size = 0.75; rv.wet = 0.25; rv.damping = 0.4
+-	AudioServer.add_bus_effect(wi, rv); AudioServer.set_bus_effect_enabled(wi, 1, false)
++	var l := ["SFX", "World"]; AudioServer.bus_count = 3            # all at once: add_bus() mixes up the order in the browser
++	for i in 2: AudioServer.set_bus_name(i + 1, l[i]); AudioServer.set_bus_send(i + 1, "Master" if i == 0 else "SFX")
+ 	volumes()
+ 
+ func volumes() -> void:
+-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(max(vol_music * 0.7, 0.0001)))
++	if absf(vol_music - _mvol) > 0.001: _mvol = vol_music; if js: js.volume(vol_music * 0.7)
+ 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), linear_to_db(max(vol_sfx, 0.0001)))
+ 
+-func underwater(on: bool) -> void: AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("World"), 0, on)
+-func echo(on: bool) -> void: AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("World"), 1, on)
+-
+ func _key(a: String, keys: Array, btns: Array = [], mouse: Array = []) -> void:
+ 	if not InputMap.has_action(a): InputMap.add_action(a, 0.3)
+ 	for k in keys:
+@@ -90,7 +76,7 @@
+ 	_key("st_l", [KEY_LEFT]); _key("st_r", [KEY_RIGHT]); _key("st_u", [KEY_UP]); _key("st_d", [KEY_DOWN])
+ 	_axis("lk_l", JOY_AXIS_RIGHT_X, -1); _axis("lk_r", JOY_AXIS_RIGHT_X, 1); _axis("lk_u", JOY_AXIS_RIGHT_Y, -1); _axis("lk_d", JOY_AXIS_RIGHT_Y, 1)
+ 	_key("boost", [KEY_W, KEY_SHIFT], [JOY_BUTTON_A])
+-	_key("brake", [KEY_S, KEY_CTRL], [JOY_BUTTON_B])
++	_key("brake", [KEY_S], [JOY_BUTTON_B])
+ 	_key("roll_l", [KEY_A], [JOY_BUTTON_LEFT_SHOULDER])
+ 	_key("roll_r", [KEY_D], [JOY_BUTTON_RIGHT_SHOULDER])
+ 	_key("fire", [KEY_SPACE], [], [MOUSE_BUTTON_LEFT]); _axis("fire", JOY_AXIS_TRIGGER_RIGHT, 1)
+@@ -111,63 +97,60 @@
+ 	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.4): pad = true
+ 	elif e is InputEventKey or e is InputEventMouseButton: pad = false
+ 	if e.is_action_pressed("fps"): show_fps = not show_fps
+-	if e.is_action_pressed("full"): fullscreen = not fullscreen; window(); save_cfg()
++	if e.is_action_pressed("full"): fullscreen = not fullscreen; window()
+ 
+ func is_gl() -> bool: return RenderingServer.get_current_rendering_method() == "gl_compatibility"
+-func switch_renderer() -> void: renderer = "vk" if is_gl() else "gl"; save_cfg(); relaunch(not is_gl())
+-func relaunch(gl: bool) -> void:
+-	var a := PackedStringArray(["--rendering-method", "gl_compatibility" if gl else "forward_plus"])
+-	if not OS.has_feature("template"): a.append_array(["--path", ProjectSettings.globalize_path("res://")])
+-	a.append_array(["--", "--again"]); OS.create_process(OS.get_executable_path(), a)      # again: whatever comes up now is taken; get_tree().quit()
+-
+ func key(a: String) -> String:
+ 	var k := {"fire": ["Linke Maustaste", "RT"] if de else ["left mouse button", "RT"], "rocket": ["Rechte Maustaste", "LT"] if de else ["right mouse button", "LT"], "boost": ["W", "A"], "brake": ["S", "B"], "roll": ["A / D", "LB / RB"], "target": ["T", "Y"], "track": ["E", "X"], "view": ["V", "RS"], "cover": ["1", "D-Pad ↓"], "attack": ["2", "D-Pad ↑"], "pause": ["Esc", "Start"]}
+ 	return k[a][1 if pad else 0]
+ 
+-func window() -> void:
+-	if args.has("shot") or args.has("test"): return
+-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+-
+-# At the start: many window managers drop the request while the window is just being opened. So ask only when it is there, look whether it worked, ask again.
+-func first_window(tries := 2) -> void:
+-	if args.has("shot") or args.has("test"): return
+-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+-	if not fullscreen: return
+-	for i in 6: await get_tree().process_frame
+-	for k in tries:
+-		if _is_full(): return
+-		if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED); await get_tree().create_timer(0.1 + 0.1 * k).timeout
+-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+-		for i in 8:
+-			await get_tree().create_timer(0.06).timeout
+-			if _is_full(): break
+-func _is_full() -> bool:
+-	var s := DisplayServer.screen_get_size(DisplayServer.window_get_current_screen()); var w := DisplayServer.window_get_size(); return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN and w.x >= s.x - 2 and w.y >= s.y - 2
+-func _cfg_path() -> String:
+-	var d := OS.get_executable_path().get_base_dir()
+-	if OS.has_feature("template") and FileAccess.file_exists(d.path_join("portable.txt")):
+-		var p := d.path_join("BreakTurn-Data")
+-		if DirAccess.make_dir_recursive_absolute(p) == OK: return p.path_join("settings.cfg")
+-	return "user://settings.cfg"
++# ---------- full screen, mouse: the browser may take both back at any time
++func window() -> void: if js: js.full(fullscreen)
++func _full_changed(a: Array) -> void:
++	var was := fullscreen; fullscreen = bool(a[0])
++	if main == null or was == fullscreen: return
++	if not fullscreen: main.pause()
++	if main.menu.page == "settings": main.menu.settings(main.menu.back)
++	elif main.menu.page == "title": main.menu.title_page()
++func _away(_a: Array) -> void: if main: main.pause()
++func grab(on: bool) -> void:      # the mouse belongs to the aircraft
++	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
++	if js: js.grab(on)
++
++# ---------- files that come when they are needed
++func want(l: Array) -> void:
++	for n: String in l:
++		if _packs.get(n, -1) >= 0: continue
++		if js: _packs[n] = 0; js.pack(n)
++		else: _packs[n] = 1
++func _pack_here(a: Array) -> void:
++	var n := str(a[0]); _packs[n] = 1 if bool(a[1]) and ProjectSettings.load_resource_pack("/packs/%s.pck" % n, false) else -1; packed.emit()
++func have(l: Array) -> bool: return l.all(func(n: String) -> bool: return _packs.get(n, -1) == 1)
++func need(l: Array, show: Callable) -> bool:      # waits for them; false: could not be loaded
++	want(l)
++	while not have(l):
++		if l.any(func(n: String) -> bool: return _packs.get(n, -1) == -1): return false
++		show.call(js.loaded(",".join(l))); await get_tree().process_frame
++	return true
++
+ func load_cfg() -> void:
+ 	var c := ConfigFile.new()
+ 	if c.load(CFG) != OK: return
+-	for k in ["quality", "res_scale", "vol_music", "vol_sfx", "sens", "invert", "fullscreen", "vsync", "renderer", "show_fps", "level", "nation", "against", "craft", "foe", "enemies", "wings", "place", "hour", "view", "assist", "voices"]: set(k, c.get_value("s", k, get(k)))
++	for k in ["quality", "res_scale", "vol_music", "vol_sfx", "sens", "invert", "show_fps", "level", "nation", "against", "craft", "foe", "enemies", "wings", "place", "hour", "view", "assist", "voices"]: set(k, c.get_value("s", k, get(k)))
+ func _fix() -> void:      # settings of an older version know fewer nations
+ 	for n: String in Data.NATIONS: if not craft.has(n): craft[n] = 0
+ 	if against == nation or not against in Data.NATIONS: against = Data.nstep(nation, 1)
+ func save_cfg() -> void:
+-	if args.has("test") or args.has("shot"): return
+ 	var c := ConfigFile.new()
+-	for k in ["quality", "res_scale", "vol_music", "vol_sfx", "sens", "invert", "fullscreen", "vsync", "renderer", "show_fps", "level", "nation", "against", "craft", "foe", "enemies", "wings", "place", "hour", "view", "assist", "voices"]: c.set_value("s", k, get(k))
++	for k in ["quality", "res_scale", "vol_music", "vol_sfx", "sens", "invert", "show_fps", "level", "nation", "against", "craft", "foe", "enemies", "wings", "place", "hour", "view", "assist", "voices"]: c.set_value("s", k, get(k))
+ 	c.save(CFG)
+ 
+ # ---------- sound ----------
+ func stream(n: String) -> AudioStream:
+ 	if not _snd.has(n):
+ 		var p := "res://assets/audio/%s.ogg" % n
+-		_snd[n] = load(p) if ResourceLoader.exists(p) else null
++		if not ResourceLoader.exists(p): return null
++		_snd[n] = load(p)
+ 	return _snd[n]
+ func sfx(n: String, vol := 0.0, pitch := 1.0) -> void:
+ 	var s := stream(n)
+@@ -186,13 +169,8 @@
+ func reset_world() -> void: _pool3.clear(); _loops.clear()
+ func music(n: String, fade := 2.0) -> void:
+ 	if n == _song: return
+-	_song = n; var old: AudioStreamPlayer = _music[_mi]; _mi = 1 - _mi; var nw: AudioStreamPlayer = _music[_mi]
+-	var s := stream(n) if n != "" else null
+-	if s is AudioStreamOggVorbis: s.loop = not n.begins_with("b")
+-	var t := create_tween().set_parallel()
+-	t.tween_property(old, "volume_db", -60.0, fade).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+-	if s: nw.stream = s; nw.volume_db = -40; nw.play(); t.tween_property(nw, "volume_db", 0.0, fade * 0.6)
+-	else: nw.stop()
++	_song = n
++	if js: js.music(n, fade, not n.begins_with("b"))
+ func loop(n: String, vol: float, bus := "World") -> void:   # looping bed; vol in dB, below -50 is silent
+ 	if not _loops.has(n):
+ 		var s := stream(n)
+@@ -207,5 +185,4 @@
+ 		_list = ["b1", "b2", "b3", "b4"]; _list.shuffle()
+ 		if _list[0] == _song: _list.reverse()
+ 	music(_list.pop_front(), 1.0)
+-func _process(_dt: float) -> void:
+-	if _song.begins_with("b") and _music[_mi] and _music[_mi].stream and _music[_mi].get_playback_position() > _music[_mi].stream.get_length() - 2.5: battle_music()
++func _song_over(_a: Array) -> void: if _song.begins_with("b"): battle_music()
+--- a/scripts/main.gd
++++ b/scripts/main.gd
+@@ -20,10 +20,11 @@
+ func _ready() -> void:
+ 	G.main = self; process_mode = Node.PROCESS_MODE_ALWAYS; menu = Menu.new(); add_child(menu); hud = Hud.new(); add_child(hud); hud.visible = false
+ 	_cover = ColorRect.new(); _cover.color = Color(0.03, 0.05, 0.07); _cover.set_anchors_preset(Control.PRESET_FULL_RECT); _cover.visible = false; menu.add_child(_cover)
+-	if G.quality < 0: G.quality = {RenderingDevice.DEVICE_TYPE_DISCRETE_GPU: 2, RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU: 1}.get(RenderingServer.get_video_adapter_type(), 1)
++	if G.quality < 0: G.quality = 1
+ 	_stage(); apply_gfx()
+-	if G.args.has("shot") or G.args.has("test"): add_child((load("res://dev/bot.gd") as GDScript).new()); return
+-	menu.title_page(); G.music("menu"); await G.first_window(); G.first_window(1)
++	menu.title_page(); G.music("menu")
++	for i in 3: await get_tree().process_frame
++	if G.js: G.js.ready()
+ 
+ # ---------- the aircraft on show
+ func _stage() -> void:
+@@ -33,10 +34,12 @@
+ 	var k := DirectionalLight3D.new(); k.rotation_degrees = Vector3(-38, -40, 0); k.light_color = Color(1, 0.93, 0.82); k.light_energy = 1.25; k.shadow_enabled = true; k.directional_shadow_max_distance = 60; stage.add_child(k); var r := DirectionalLight3D.new(); r.rotation_degrees = Vector3(20, 150, 0); r.light_color = Color(0.6, 0.75, 1.0); r.light_energy = 0.5; stage.add_child(r)
+ 	_model = Node3D.new(); stage.add_child(_model); _scam = Camera3D.new(); _scam.fov = 38; _scam.far = 500; stage.add_child(_scam); _scam.current = true
+ func show_craft() -> void:
+-	_stage_on(true); var d: Dictionary = Data.P[G.nation][G.craft[G.nation]]
++	_idle = 0.0; _stage_on(true); var d: Dictionary = Data.P[G.nation][G.craft[G.nation]]
+ 	if _shown == d.id: return
+ 	_shown = d.id
+ 	for c in _model.get_children(): c.queue_free()
++	if not G.have(["a_" + d.id]):      # comes on stage as soon as it is here
++		if not await G.need(["a_" + d.id], func(_x: float) -> void: pass) or _shown != d.id: _shown = "" if _shown == d.id else _shown; return
+ 	var b := MeshInstance3D.new(); b.mesh = Plane3._mesh(d.id); b.rotation.y = PI; var m := ShaderMaterial.new(); m.shader = load("res://shaders/paint.gdshader"); m.set_shader_parameter("a", load("res://assets/models/%s_a.png" % d.id)); m.set_shader_parameter("orm", load("res://assets/models/%s_orm.png" % d.id)); b.material_override = m; _model.add_child(b); var M := Data.meta(d.id)
+ 	for x in M.props: var q := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2.ONE * float(x[3]) * 2; q.mesh = qm; q.position = Data.v3(x); var pm := ShaderMaterial.new(); pm.shader = load("res://shaders/prop.gdshader"); pm.set_shader_parameter("blades", float(x[4])); q.material_override = pm; q.set_meta("prop", pm); _model.add_child(q)
+ 	var s := maxf(M.span, M.length * 1.15); _scam.position = Vector3(-s * 0.40, s * 0.34, s * 1.75); _scam.look_at_from_position(stage.position + _scam.position, stage.position + Vector3(-s * 0.40, s * 0.02, 0))
+@@ -51,6 +54,11 @@
+ 	for c in _cover.get_children(): c.queue_free()
+ 	var l := menu.label(World.PLACES[G.place][1 if G.de else 2], 46, Hud.CREAM, Menu.FT); l.set_anchors_preset(Control.PRESET_FULL_RECT); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; _cover.add_child(l); var t := menu.label(G.T("Motoren an …", "Engines on …"), 22, Hud.AMBER); t.set_anchors_preset(Control.PRESET_FULL_RECT); t.offset_top = 90; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; _cover.add_child(t)
+ 	G.battle_music(); await get_tree().process_frame; await get_tree().process_frame
++	draw_lots(); var need := lots()
++	if not G.have(need):
++		if not await G.need(need, func(x: float) -> void: t.text = "Fetching the aircraft …  %d %%" % roundi(x * 100)):
++			t.text = "The aircraft could not be loaded. Please check the connection."; await get_tree().create_timer(3.0).timeout; _cover.visible = false; to_menu(true); return
++		t.text = "Engines on …"; await get_tree().process_frame; await get_tree().process_frame
+ 	if battle: battle.queue_free(); battle = null
+ 	if cam: cam.queue_free(); cam = null
+ 	var key := "%d %d %d" % [G.place, G.hour, G.quality]
+@@ -60,15 +68,31 @@
+ 	else: _stage_env(false); world.visible = true
+ 	_stage_on(false); battle = Battle.new(); world.add_child(battle); battle.setup(world); cam = Cam.new(); cam.battle = battle; world.add_child(cam); cam.current = true; cam.attach(battle.player); hud.start(battle, cam); world.follow(battle.player.position, 0.0); cam.follow(0.016)
+ 	await get_tree().process_frame; _cover.visible = false; hud.visible = true; state = "fight"
+-	if not _testing(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+-func _testing() -> bool: return G.args.has("shot") or G.args.has("test")
++	if not _testing(): G.grab(true)
++func _testing() -> bool: return G.args.has("test")
++# who flies: drawn before the files are fetched, so that only those come that are needed
++var own: Array = []
++var foes: Array = []
++func draw_lots() -> void:
++	own = [G.craft[G.nation]]; foes = []
++	for i in G.wings: own.append(own[0] if i < 3 or randf() < 0.4 else randi() % 5)
++	for i in G.enemies: foes.append(G.foe if G.foe >= 0 else [0, 1, 0, 1, 2, 0, 3, 1, 4][randi() % 9])
++func lots() -> Array:
++	var l := place_files() + ["n_" + G.nation]
++	for q in [[own, G.nation], [foes, G.against]]:
++		for i: int in q[0]:
++			var n: String = "a_" + Data.P[q[1]][i].id
++			if not n in l: l.append(n)
++	return l
++var _idle := 0.0
++func place_files() -> Array: return [["w_kanal", "w_land"], ["w_fjord", "w_land"], ["w_winter"]][G.place]
+ var _senv: Environment
+ func _stage_env(on: bool) -> void:      # only one environment may be active
+ 	var w: WorldEnvironment = stage.get_node("Env")
+ 	if _senv == null: _senv = w.environment
+ 	w.environment = _senv if on else null
+ func to_menu(choose: bool) -> void:
+-	state = "menu"; get_tree().paused = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; hud.visible = false; hud.battle = null
++	state = "menu"; get_tree().paused = false; G.grab(false); hud.visible = false; hud.battle = null
+ 	if battle: battle.queue_free(); battle = null
+ 	if cam: cam.queue_free(); cam = null
+ 	if world: world.queue_free(); world = null; _wkey = ""
+@@ -77,11 +101,11 @@
+ 	else: menu.title_page()
+ func pause() -> void:
+ 	if state != "fight": return
+-	state = "pause"; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _quiet(true); menu.pause_page()
++	state = "pause"; G.grab(false); _quiet(true); menu.pause_page()
+ func unpause() -> void:
+ 	if state != "pause": return
+ 	menu.close(); state = "fight"; _quiet(false)
+-	if not _testing(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
++	if not _testing(): G.grab(true)
+ func _quiet(q: bool) -> void: AudioServer.set_bus_mute(AudioServer.get_bus_index("World"), q)
+ func view_changed() -> void: if cam and cam.pit: cam.set_view(G.view == 1)
+ func _unhandled_input(e: InputEvent) -> void:
+@@ -90,10 +114,15 @@
+ 
+ func _process(dt: float) -> void:
+ 	if state == "menu" and menu.page == "setup":
++		_idle += dt
++		if _idle > 1.2 and _idle < 99:      # a moment without a change: fetch what will most likely be needed
++			_idle = 99; var l := place_files() + ["n_" + G.nation, "a_" + Data.P[G.nation][G.craft[G.nation]].id]
++			for i: int in ([0, 1] if G.foe < 0 else [G.foe]): l.append("a_" + Data.P[G.against][i].id)
++			G.want(l)
+ 		_model.rotation.y += dt * 0.35; _model.rotation.z = sin(Time.get_ticks_msec() * 0.0006) * 0.10
+ 		for c in _model.get_children(): if c.has_meta("prop"): c.get_meta("prop").set_shader_parameter("spin", Time.get_ticks_msec() * 0.031)
+ 	if state == "fight" or state == "end": tick(dt)
+-	_adapt(dt)
++	_adapt(dt); get_viewport().disable_3d = state == "menu" and menu.page != "setup" and Engine.get_process_frames() > 8      # behind the title picture nothing has to be drawn
+ func tick(dt: float) -> void:
+ 	dt = minf(dt, 0.1); var n := maxi(1, ceili(dt / 0.0201)); var h := dt / n
+ 	if state == "fight": cam.control(dt)
+@@ -105,14 +134,16 @@
+ 	for p in battle.planes: p.draw(dt)
+ 	battle.fx.draw(dt); hud.update(dt); G.loop("wind", -16.0 + 14.0 * clampf(battle.player.speed / battle.player.vmax - 0.5, 0, 0.7) if battle.player.alive and cam.cockpit else -26.0)
+ 	if battle.over != "" and state == "fight" and battle.over_t > (4.5 if battle.over == "won" else 3.5):
+-		state = "end"; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; hud.visible = false; G.music("menu", 3.0); menu.end_page(battle)
++		state = "end"; G.grab(false); hud.visible = false; G.music("menu", 3.0); menu.end_page(battle)
+ 
+ # ---------- picture quality
+ func apply_gfx() -> void:
+ 	dyn = 1.0; _scale(); get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][G.quality]
+ 	if world: world.quality()
+ func _scale() -> void:
+-	var s: float = G.res_scale if G.res_scale > 0 else dyn * [0.77, 1.0, 1.0, 1.0][G.quality]; get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if G.is_gl() or s >= 0.99 else Viewport.SCALING_3D_MODE_FSR; get_viewport().scaling_3d_scale = s
++	var px := Vector2(get_window().size); var most: float = [1.2e6, 2.4e6, 4.2e6, 9.0e6][G.quality]      # very fine screens: the 3D picture need not have every pixel
++	var s: float = G.res_scale if G.res_scale > 0 else dyn * [0.77, 1.0, 1.0, 1.0][G.quality] * minf(1.0, sqrt(most / maxf(px.x * px.y, 1.0)))
++	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if G.is_gl() or s >= 0.99 else Viewport.SCALING_3D_MODE_FSR; get_viewport().scaling_3d_scale = s
+ func _adapt(dt: float) -> void:      # automatic resolution: down below 48 pictures per second, up again above 57
+ 	if G.res_scale > 0 or state != "fight" or _testing(): return
+ 	_dt_avg = lerpf(_dt_avg, dt, 0.04); _dy += dt
+--- a/scripts/menu.gd
++++ b/scripts/menu.gd
+@@ -30,11 +30,11 @@
+ func shade(x0: float, x1: float, a: float) -> void:      # dark band for text on a picture
+ 	var g := TextureRect.new(); var gr := Gradient.new(); gr.set_color(0, Color(0.02, 0.05, 0.08, a)); gr.set_color(1, Color(0.02, 0.05, 0.08, 0)); var gt := GradientTexture2D.new(); gt.gradient = gr; g.texture = gt; g.anchor_left = x0; g.anchor_right = x1; g.anchor_bottom = 1; g.stretch_mode = TextureRect.STRETCH_SCALE; g.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(g)
+ func picture() -> void:
+-	var t := TextureRect.new(); t.texture = load("res://assets/ui/title.jpg"); t.set_anchors_preset(Control.PRESET_FULL_RECT); t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(t)
++	var t := TextureRect.new(); t.texture = load("res://assets/ui/title.webp"); t.set_anchors_preset(Control.PRESET_FULL_RECT); t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(t)
+ 
+ func title_page() -> void:
+ 	_new("title", 0.0); picture(); shade(0.0, 0.62, 0.72); put(label("BREAK TURN", 88, Hud.CREAM, FT), 56, 40); put(label(T("Luftkämpfe des Zweiten Weltkriegs", "Air combat of the Second World War"), 25, Hud.AMBER), 62, 146)
+-	var v := column(46, 214, 380); var f := button(T("Gefecht", "Dogfight"), func() -> void: _row = 0; setup()); v.add_child(f); v.add_child(button(T("Einstellungen", "Settings"), func() -> void: _row = 0; settings(title_page))); v.add_child(button(T("Steuerung", "Controls"), func() -> void: controls(title_page))); v.add_child(button(T("Beenden", "Quit"), func() -> void: get_tree().quit())); f.grab_focus()
++	var v := column(46, 214, 380); var f := button(T("Gefecht", "Dogfight"), func() -> void: _row = 0; setup()); v.add_child(f); v.add_child(button(T("Einstellungen", "Settings"), func() -> void: _row = 0; settings(title_page))); v.add_child(button(T("Steuerung", "Controls"), func() -> void: controls(title_page))); v.add_child(button("Fullscreen off" if G.fullscreen else "Fullscreen", func() -> void: G.fullscreen = not G.fullscreen; G.window())); f.grab_focus()
+ 	var w := put(label("v" + ProjectSettings.get_setting("application/config/version") + "   ·   CC-BY-SA 3.0  wagiminator.github.io", 16, Color(Hud.CREAM, 0.75)), 62, 684)
+ 	w.set_meta("free", true)
+ 
+@@ -91,9 +91,7 @@
+ 		[T("Funksprüche", "Radio voices"), yn.call(G.voices), func(_d: int) -> void: G.voices = not G.voices],
+ 		[T("Grafikqualität", "Graphics quality"), Q[G.quality][0 if G.de else 1], func(d: int) -> void: G.quality = wrapi(G.quality + d, 0, 4); G.res_scale = 0.0; G.main.apply_gfx()],
+ 		[T("Auflösung der 3D-Szene", "3D resolution"), T("Automatisch", "Automatic") if G.res_scale == 0.0 else pc.call(G.res_scale), func(d: int) -> void: var l := [0.0, 0.5, 0.6, 0.67, 0.77, 0.88, 1.0]; G.res_scale = l[wrapi(l.find(G.res_scale) + d, 0, l.size())]; G.main.apply_gfx()],
+-		[T("Grafikschnittstelle (startet neu)", "Graphics interface (restarts)"), "OpenGL" if G.is_gl() else "Vulkan", func(_d: int) -> void: G.switch_renderer(), "restart"],
+ 		[T("Vollbild", "Fullscreen"), yn.call(G.fullscreen), func(_d: int) -> void: G.fullscreen = not G.fullscreen; G.window()],
+-		[T("Bildsynchronisation", "Vertical sync"), yn.call(G.vsync), func(_d: int) -> void: G.vsync = not G.vsync; G.window()],
+ 		[T("Bildrate anzeigen", "Show frame rate"), yn.call(G.show_fps), func(_d: int) -> void: G.show_fps = not G.show_fps]]
+ 	var v := rows(list, 48, 88, 780, 37, 21, func() -> void: settings(ret)); v.add_child(button(T("Zurück", "Back"), func() -> void: _row = 0; ret.call(), 22))
+ func controls(ret: Callable) -> void:
+@@ -105,7 +103,7 @@
+ 		[T("Lenken: das Flugzeug fliegt zum Kreis", "Steer: the aircraft follows the circle"), T("Maus oder Pfeiltasten", "Mouse or arrow keys"), T("Linker Stick", "Left stick")],
+ 		[T("Bordwaffen", "Guns"), T("Linke Maustaste, Leertaste", "Left mouse button, Space"), "RT"],
+ 		[T("Raketen (nur manche Muster)", "Rockets (some aircraft)"), T("Rechte Maustaste, F", "Right mouse button, F"), "LT"],
+-		["Boost", T("W, Umschalt", "W, Shift"), "A"], [T("Bremsen, enger kurven", "Brake, turn tighter"), T("S, Strg", "S, Ctrl"), "B"],
++		["Boost", T("W, Umschalt", "W, Shift"), "A"], [T("Bremsen, enger kurven", "Brake, turn tighter"), "S", "B"],
+ 		[T("Ausweichrolle links / rechts", "Evasive roll left / right"), "A / D", "LB / RB"],
+ 		[T("Cockpit / Verfolgeransicht", "Cockpit / chase view"), "V, C", T("Rechten Stick drücken", "Press right stick")],
+ 		[T("Nächstes Ziel", "Next target"), T("T, Tabulator", "T, Tab"), "Y"], [T("Ziel im Blick behalten (halten)", "Keep eyes on target (hold)"), T("E, mittlere Maustaste", "E, middle mouse button"), "X"],
+--- a/scripts/world.gd
++++ b/scripts/world.gd
+@@ -27,7 +27,6 @@
+ var _hd: PackedByteArray         # hedges of the field tile, 512²
+ var _jobs := {}
+ var _tree: Array[ArrayMesh] = []
+-var _tq: Array = []
+ var tree_r := 1700.0
+ var hor := Color.WHITE
+ var hmat: ShaderMaterial
+@@ -48,7 +47,7 @@
+ 	env = Environment.new(); env.background_mode = Environment.BG_SKY; var sk := Sky.new(); sky_mat = ShaderMaterial.new(); sky_mat.shader = load("res://shaders/sky.gdshader")
+ 	for q in [["top", L[3]], ["mid", L[4]], ["hor", L[5]], ["sun", L[1]], ["sdir", L[0]], ["cirrus", L[9]], ["noise", load("res://assets/tex/detail.png")]]: sky_mat.set_shader_parameter(q[0], q[1])
+ 	sk.sky_material = sky_mat; sk.radiance_size = Sky.RADIANCE_SIZE_64; sk.process_mode = Sky.PROCESS_MODE_QUALITY; env.sky = sk
+-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_energy = L[6] * (1.0 if not G.is_gl() else 1.05); env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_white = 1.6; env.tonemap_exposure = 1.0
++	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_energy = L[6] * 1.35; env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_white = 1.9; env.tonemap_exposure = 0.9
+ 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_light_color = L[5]; env.fog_light_energy = 1.0; env.fog_depth_begin = 600.0; env.fog_depth_end = 26000.0 if hour != 3 else 17000.0; env.fog_depth_curve = 1.1; env.fog_density = 1.0; env.fog_sky_affect = 0.0; env.fog_sun_scatter = 0.12
+ 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
+ 	sun = DirectionalLight3D.new(); sun.light_color = L[1]; sun.light_energy = L[2]; add_child(sun); sun.look_at_from_position(Vector3.ZERO, -(L[0] as Vector3)); sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 90.0; sun.shadow_bias = 0.04; sun.shadow_normal_bias = 1.0; sun.directional_shadow_pancake_size = 0.0
+@@ -171,17 +170,24 @@
+ 	if tree_r <= 0: return
+ 	if e.y - ground(e.x, e.z) > tree_r:
+ 		for k in cells: for n in cells[k]: n.queue_free()
+-		cells.clear(); _tq.clear(); return
++		cells.clear(); _jobs.clear(); return
+ 	var want := {}; var a := int(floorf((e.x - tree_r + S / 2) / 1000)); var b := int(floorf((e.x + tree_r + S / 2) / 1000)); var c := int(floorf((e.z - tree_r + S / 2) / 1000)); var d := int(floorf((e.z + tree_r + S / 2) / 1000))
+ 	for j in range(maxi(c, 0), mini(d, 23) + 1): for i in range(maxi(a, 0), mini(b, 23) + 1): want[j * 24 + i] = true
+ 	for k in cells.keys(): if not want.has(k): for n in cells[k]: n.queue_free()
+ 	for k in cells.keys(): if not want.has(k): cells.erase(k)
+-	for k in want: if not cells.has(k) and not _jobs.has(k) and _jobs.size() < 3: _jobs[k] = WorkerThreadPool.add_task(_plant.bind(k))      # planted beside the game
++	for k in want: if not cells.has(k) and not _jobs.has(k): _jobs[k] = _plant(k)
++	for k in _jobs.keys(): if not want.has(k): _jobs.erase(k)
++	var t0 := Time.get_ticks_usec()                      # planted beside the game: at most one and a half milliseconds per picture
++	while not _jobs.is_empty() and Time.get_ticks_usec() - t0 < 1500:
++		var k: int = _jobs.keys()[0]
++		if not _rows(k, _jobs[k]): _planted(k, _jobs[k].B)
+ # the trees of one square kilometre: always the same, from the control map and the hedges
+-func _plant(k: int) -> void:
+-	var r := RandomNumberGenerator.new(); r.seed = 9001 + k * 131; var fj := id == "fjord"; var con: float = 0.9 if fj else 0.8 if id == "winter" else 0.12; var st := 1 if G.quality >= 2 else 2; var B: Array = [PackedFloat32Array(), PackedFloat32Array()]
+-	var x0 := (k % 24) * 1000.0 - S / 2; var z0 := (k / 24) * 1000.0 - S / 2; var n := 48 if fj else 53; var d := 1000.0 / n; var W := 2048; var i := 0
+-	for a in n: for b in n:
++func _plant(k: int) -> Dictionary: var r := RandomNumberGenerator.new(); r.seed = 9001 + k * 131; return {"r": r, "a": 0, "i": 0, "B": [PackedFloat32Array(), PackedFloat32Array()]}
++func _rows(k: int, J: Dictionary) -> bool:      # one row of trees; false: the square is done
++	var r: RandomNumberGenerator = J.r; var fj := id == "fjord"; var con: float = 0.9 if fj else 0.8 if id == "winter" else 0.12; var st := 1 if G.quality >= 2 else 2
++	var x0 := (k % 24) * 1000.0 - S / 2; var z0 := (k / 24) * 1000.0 - S / 2; var n := 48 if fj else 53; var d := 1000.0 / n; var W := 2048; var i: int = J.i; var a: int = J.a; J.a = a + 1
++	if a >= n: return false
++	for b in n:
+ 		var x := x0 + (a + r.randf()) * d; var z := z0 + (b + r.randf()) * d; var c := (clampi(int((z / S + 0.5) * W), 0, W - 1) * W + clampi(int((x / S + 0.5) * W), 0, W - 1)) * 4; var die := r.randf(); var con_ := r.randf(); var s := r.randf_range(0.75, 1.35)
+ 		var f := _cd[c] / 255.0; var vl := _cd[c + 2] / 255.0; f = smoothstep(0.30, 0.62, f) * 0.95
+ 		if not fj: f = maxf(f, _hd[(int(fposmod(z, 6000.0) * 0.0853333) & 511) * 512 + (int(fposmod(x, 6000.0) * 0.0853333) & 511)] / 255.0 * 0.55 * (1.0 - vl) * (smoothstep(0.55, 0.9, _cd[c + 3] / 255.0) if id == "kanal" else 1.0))
+@@ -192,18 +198,14 @@
+ 		var y := height(x, z)
+ 		if y < 3.0: continue
+ 		if st == 2: s *= 1.3
+-		var an := s * 77.0; var co := cos(an) * s; var si := sin(an) * s; B[1 if con_ < con else 0].append_array(PackedFloat32Array([co, 0, si, x, 0, s, 0, y - 0.8, -si, 0, co, z]))
+-	_planted.call_deferred(k, B)
++		var an := s * 77.0; var co := cos(an) * s; var si := sin(an) * s; J.B[1 if con_ < con else 0].append_array(PackedFloat32Array([co, 0, si, x, 0, s, 0, y - 0.8, -si, 0, co, z]))
++	J.i = i; return true
+ func _planted(k: int, B: Array) -> void:
+-	if not _jobs.has(k): return
+-	WorkerThreadPool.wait_for_task_completion(_jobs[k]); _jobs.erase(k); var L: Array = []
++	_jobs.erase(k); var L: Array = []
+ 	for ty in 2:
+ 		if B[ty].is_empty(): continue
+ 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _tree[ty]; mm.instance_count = B[ty].size() / 12; mm.buffer = B[ty]; var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); L.append(mi)
+ 	cells[k] = L
+-func _exit_tree() -> void:
+-	for k in _jobs: WorkerThreadPool.wait_for_task_completion(_jobs[k])
+-	_jobs.clear()
+ 
+ func follow(e: Vector3, dt: float) -> void:
+ 	for l in rings.size():
