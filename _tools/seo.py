@@ -42,7 +42,7 @@ GENRE = {
     "alien-armada": "Shoot 'em up", "bedside-manor": "Business simulation", "bubble-puff": "Platformer", "deep-diner": "Arcade", "deep-time-hunter": "Hunting simulation", "dino-haven": "Construction and management simulation", "dreamhop": "Platformer",
     "feather-frenzy": "Shooting gallery", "garden-siege": "Tower defense", "helix-diver": "Shoot 'em up", "ironfall": "Run and gun", "kumite-crown": "Fighting", "mole-mayhem": "Artillery",
     "aviation-general": "Turn-based strategy", "mossling-march": "Puzzle", "pearl-panic": "Puzzle", "runway-rush": "Time management", "primordia": "Shoot 'em up", "primordia-2": "Shoot 'em up", "starhaul": "Space trading and combat",
-    "starlane-command": "Real-time strategy", "sunset-highway": "Racing", "woolly-wallop": "Physics puzzle", "x-abyss": "Shoot 'em up", "x-fathom": "Shoot 'em up",
+    "starlane-command": "Real-time strategy", "sunset-highway": "Racing", "traps-and-manners": "Party game", "woolly-wallop": "Physics puzzle", "x-abyss": "Shoot 'em up", "x-fathom": "Shoot 'em up",
 }
 
 
@@ -142,6 +142,7 @@ def main():
             title = html.unescape(re.search(r"<title>(.*?)</title>", text).group(1))
             short = title.split(" – ")[0]
             desc = meta(text, "description")
+            lang = re.search(r'<html lang="([\w-]+)"', text).group(1)
             url = f"{SITE}{kind}/{name}/"
             img = image(f"assets/share/{kind}/{name}.jpg")
             crumbs = {
@@ -163,7 +164,7 @@ def main():
                     "@context": "https://schema.org", "@type": "VideoGame", "name": short, "url": url, "description": desc,
                     "genre": GENRE.get(name, "Arcade"), "gamePlatform": "Web browser", "playMode": "SinglePlayer",
                     "applicationCategory": "Game", "operatingSystem": "Any", "isAccessibleForFree": True, "offers": free,
-                    "author": AUTHOR, "inLanguage": "en",
+                    "author": AUTHOR, "inLanguage": lang,
                 }
             if img:
                 ld["image"] = img
