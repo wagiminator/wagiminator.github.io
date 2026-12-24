@@ -15,6 +15,7 @@
   const click = () => I.hit("confirm") || I.hit("jump") || I.mouse.clicked;
 
   /* ---------- Transition: an iris that closes and opens ---------- */
+  XA.UI.soundOff = (g) => txt(g, "SOUND OFF · M turns it on", W - 16, H - 18, 18, "#fff6b0", "right");
   const iris = (XA.UI.iris = { t: 1, dir: 1, x: W / 2, y: H / 2, cb: null });
   const change = (state, arg, x = W / 2, y = H / 2) => { if (iris.cb) return; iris.dir = -1; iris.x = x; iris.y = y; iris.cb = () => go(state, arg); };
   XA.UI.iris.update = (dt) => { iris.t = clamp(iris.t + iris.dir * dt * 2.6, 0, 1); if (iris.t <= 0 && iris.cb) { const f = iris.cb; iris.cb = null; f(); iris.dir = iris.hold ? 0 : 1; if (!iris.hold) { iris.x = W / 2; iris.y = H / 2; } } };
