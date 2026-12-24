@@ -570,7 +570,21 @@ class Game {
     this.clock.update();
     const raw = this.clock.getDelta();
     this.measure(raw);
+    this.keepAwake(raw);
     this.frame(Math.min(0.05, raw));
+  }
+  // the screen stays on during the hunt and while walking through the lodge (a gamepad does not count as activity); not in menus
+  keepAwake(dt) {
+    if (this.awakeT > 0) { this.awakeT -= dt; return; }
+    if (!navigator.wakeLock || this.awakeBusy) return;
+    const want = !document.hidden && (this.state === "hunt" || this.state === "leaving" || this.state === "lodge" && !this.panelOpen);
+    if (want && !this.awake) {
+      this.awakeBusy = true;
+      navigator.wakeLock.request("screen").then((l) => {
+        this.awake = l; this.awakeBusy = false;
+        l.addEventListener("release", () => { if (this.awake === l) this.awake = null; });
+      }).catch(() => { this.awakeBusy = false; this.awakeT = 5; });
+    } else if (!want && this.awake) { const l = this.awake; this.awake = null; l.release().catch(() => {}); }
   }
   // frames per second; lower the graphics level when the hunt runs too slowly
   measure(dt) {
