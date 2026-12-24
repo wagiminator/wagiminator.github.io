@@ -8,6 +8,7 @@
   const DAY = (Sim.DAY = 10), MONTH = (Sim.MONTH = 30);
   const THRESH = (Sim.THRESH = 0.8);
   let S = null;
+  const WHO = ["p", "s", "s2"];          // who uses a piece of furniture: patient, staff, second member of staff
   Sim.MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   /* ---------- map ---------- */
@@ -149,7 +150,7 @@
     for (const t of keyTiles()) if (f[idx(t.i, t.j)] < 0) return false;
     for (const o of S.objs) {
       if (o.room) continue;
-      for (const who of ["p", "s"]) { const s = spot(o, who); if (s && f[idx(Math.floor(s.x), Math.floor(s.y))] < 0) return false; }
+      for (const who of WHO) { const s = spot(o, who); if (s && f[idx(Math.floor(s.x), Math.floor(s.y))] < 0) return false; }
       for (const s of seats(o)) { /* seats are on the bench itself */ }
     }
     return true;
@@ -183,19 +184,19 @@
       if (x > i && !OPEN[eV(x, y)]) return { ok: false, why: "A wall is in the way" };
       if (y > j && !OPEN[eH(x, y)]) return { ok: false, why: "A wall is in the way" };
     }
-    for (const who of ["p", "s"]) {
+    for (const who of WHO) {
       const s = spot({ type, i, j, turn }, who);
       if (s && !s.on && (!inMap(Math.floor(s.x), Math.floor(s.y)) || !S.inside[idx(Math.floor(s.x), Math.floor(s.y))] || S.room[idx(Math.floor(s.x), Math.floor(s.y))] !== (r ? r.id : 0) || S.block[idx(Math.floor(s.x), Math.floor(s.y))])) return { ok: false, why: "Leave room in front of it" };
     }
     for (const [x, y] of fronts({ type, i, j, turn })) if (!inMap(x, y) || S.room[idx(x, y)] !== (r ? r.id : 0) || S.block[idx(x, y)]) return { ok: false, why: "Leave room in front of it" };
-    for (const who of ["p", "s"]) {
+    for (const who of WHO) {
       const s = spot({ type, i, j, turn }, who);
       if (s && !s.on && keyTiles().some((t) => t.i === Math.floor(s.x) && t.j === Math.floor(s.y))) return { ok: false, why: "Keep doorways clear" };
     }
     if (r) {
       // nothing may stand where the room's own furniture is used
       for (const o2 of Sim.roomObjs(r)) {
-        for (const who of ["p", "s"]) { const s2 = spot(o2, who); if (s2 && !s2.on && Math.floor(s2.x) >= i && Math.floor(s2.x) < i + fw && Math.floor(s2.y) >= j && Math.floor(s2.y) < j + fh) return { ok: false, why: "Leave room around the furniture" }; }
+        for (const who of WHO) { const s2 = spot(o2, who); if (s2 && !s2.on && Math.floor(s2.x) >= i && Math.floor(s2.x) < i + fw && Math.floor(s2.y) >= j && Math.floor(s2.y) < j + fh) return { ok: false, why: "Leave room around the furniture" }; }
         for (const [x, y] of fronts(o2)) if (x >= i && x < i + fw && y >= j && y < j + fh) return { ok: false, why: "Leave room around the furniture" };
       }
     }
@@ -335,7 +336,7 @@
     const def = ROOMS[r.type];
     let list = given ? given.slice() : [];
     if (!given) for (const it of def.items) {
-      if (it.endsWith("*")) { const t = it.slice(0, -1), n = Math.max(2, r.w - 1); for (let k = 0; k < Math.min(n, 5); k++) list.push(t); }
+      if (it.endsWith("*")) { const t = it.slice(0, -1), a = r.w * r.h, n = t === "bed" ? Math.max(2, Math.floor((a - 12) / 7)) : t === "schoolchair" ? Math.max(2, Math.floor((a - 11) / 5)) : Math.max(2, r.w - 1); for (let k = 0; k < Math.min(n, 5); k++) list.push(t); }
       else list.push(it);
     }
     const di = doorInner(r);
@@ -387,7 +388,7 @@
     }
     const o = { type, i: c.i, j: c.j, turn: c.turn };
     for (const [x, y] of fronts(o)) if (x >= r.i0 + r.w || y >= r.j0 + r.h || S.block[idx(x, y)]) return false;
-    for (const who of ["p", "s"]) {
+    for (const who of WHO) {
       const s = spot(o, who); if (!s) continue;
       const si = Math.floor(s.x), sj = Math.floor(s.y);
       if (s.on) continue;
@@ -397,7 +398,7 @@
     }
     addObj(type, c.i, c.j, c.turn, r.id);
     // a use spot of an earlier object must not be covered
-    for (const o2 of S.objs) if (o2.room === r.id) for (const who of ["p", "s"]) {
+    for (const o2 of S.objs) if (o2.room === r.id) for (const who of WHO) {
       const s = spot(o2, who); if (!s || s.on) continue;
       const id = S.block[idx(Math.floor(s.x), Math.floor(s.y))];
       if (id && id !== o2.id) { removeObj(S.objs[S.objs.length - 1]); return false; }
@@ -410,7 +411,7 @@
   }
   function roomUsable(r) {
     const f = field(idx(r.door.i, r.door.j));
-    for (const o of S.objs) if (o.room === r.id) for (const who of ["p", "s"]) {
+    for (const o of S.objs) if (o.room === r.id) for (const who of WHO) {
       const s = spot(o, who); if (!s) continue;
       const k = idx(Math.floor(s.x), Math.floor(s.y));
       if (s.on) { const [fw, fh] = foot(o); let any = false; for (let y = o.j - 1; y <= o.j + fh; y++) for (let x = o.i - 1; x <= o.i + fw; x++) if (inMap(x, y) && S.room[idx(x, y)] === r.id && f[idx(x, y)] >= 0) any = true; if (!any) return false; }
@@ -445,23 +446,23 @@
     const d = D.STAFF[role], out = [];
     for (let n = 0; n < 3; n++) {
       const skill = U.randi(1, role === "doctor" || role === "nurse" ? 5 : 3);
-      const psych = role === "doctor" && Math.random() < 0.35;
-      const wage = Math.round((d.wage[0] + (d.wage[1] - d.wage[0]) * ((skill - 1) / 4) * U.rand(0.85, 1.1) + (psych ? 250 : 0)) / 10) * 10;
+      const psych = role === "doctor" && Math.random() < 0.3, surgeon = role === "doctor" && Math.random() < 0.3;
+      const wage = Math.round((d.wage[0] + (d.wage[1] - d.wage[0]) * ((skill - 1) / 4) * U.rand(0.85, 1.1) + (psych ? 250 : 0) + (surgeon ? 300 : 0)) / 10) * 10;
       const spr = U.pick(d.sprites);
-      out.push({ role, name: rname(spr), skill, psych, wage, spr });
+      out.push({ role, name: rname(spr), skill, psych, surgeon, wage, spr });
     }
     return out;
   };
   Sim.hire = function (c) {
-    const p = { id: S.nextId++, kind: "staff", role: c.role, name: c.name, skill: c.skill, psych: c.psych, wage: c.wage, spr: c.spr,
+    const p = { id: S.nextId++, kind: "staff", role: c.role, name: c.name, skill: c.skill, psych: c.psych, surgeon: !!c.surgeon, wage: c.wage, spr: c.spr,
       x: S.spawn.i + 0.5, y: S.spawn.j + 0.5, dir: 0, flip: false, path: null, state: "idle", job: 0, fatigue: 0, t: 0, walk: 0, speed: D.STAFF[c.role].speed, hired: S.day, morale: 0.8 };
     S.people.push(p);
     const list = S.cands[c.role]; const k = list.indexOf(c); if (k >= 0) list.splice(k, 1);
     return p;
   };
   Sim.fire = function (p) {
-    if (p.job) { const r = roomById(p.job); if (r && r.staff === p.id) r.staff = 0; const o = objById(p.job); if (o && o.staff === p.id) o.staff = 0; }
-    p.job = 0; p.state = "leave"; p.fired = true; p.path = null;
+    if (p.job) { const r = roomById(p.job); if (r && r.staff === p.id) r.staff = 0; if (r && r.staff2 === p.id) r.staff2 = 0; const o = objById(p.job); if (o && o.staff === p.id) o.staff = 0; }
+    dropRest(p); p.job = 0; p.state = "leave"; p.fired = true; p.path = null;
   };
 
   // ailments that have turned up so far
@@ -472,7 +473,7 @@
     const spr = U.pick(D.PATIENT_SPRITES);
     const p = { id: S.nextId++, kind: "patient", name: rname(spr), spr, disease: dk,
       x: S.spawn.i + 0.5, y: S.spawn.j + 0.2 + Math.random() * 0.6, dir: 0, flip: false, path: null,
-      state: "toReception", room: 0, cert: 0, health: 1, happy: 0.85 + Math.random() * 0.15, thirst: Math.random() * 0.4, bladder: Math.random() * 0.3,
+      state: "toReception", room: 0, cert: 0, health: 1, happy: 0.85 + Math.random() * 0.15, thirst: Math.random() * 0.4, bladder: Math.random() * 0.3, hunger: Math.random() * 0.35,
       seen: {}, gpVisits: 0, waitDays: 0, t: 0, walk: 0, speed: 1.6 + Math.random() * 0.3, arrived: S.day, paid: 0, need: null, queueRoom: 0, seat: null };
     S.people.push(p);
     S.stats.arrived++;
@@ -497,6 +498,9 @@
     }
     return null;
   }
+  // long corridors make for brisk steps: in the big buildings everybody walks a little faster
+  const hurry = () => 1 + U.clamp((S.bld.i1 - S.bld.i0 - 30) / 60, 0, 0.6);
+  const SLOW = { jellyknees: 0.75, permafrost: 0.72, rusty: 0.78, monday: 0.75, dizzy: 0.85 };
   function goTo(p, x, y) {
     p.goal = { x, y }; p.path = true;
   }
@@ -544,8 +548,8 @@
       void cx; void cy;
     }
     const dx = tx - p.x, dy = ty - p.y, l = Math.hypot(dx, dy);
-    let sp = p.speed * (p.kind === "staff" ? 1 - 0.35 * p.fatigue : p.disease === "jellyknees" ? 0.75 : 1);
-    const st = sp * dt;
+    let sp = p.speed * (p.kind === "staff" ? 1 - 0.35 * p.fatigue : p.kind === "patient" && SLOW[p.disease] ? SLOW[p.disease] : 1);
+    const st = sp * dt * hurry();
     if (l <= st) {
       p.x = tx; p.y = ty;
       if (ci === gi && cj === gj && Math.abs(p.x - g.x) < 0.01 && Math.abs(p.y - g.y) < 0.01) { p.path = null; return true; }
@@ -577,11 +581,31 @@
   function hasRoom(type) { return S.rooms.some((r) => r.type === type && !r.building); }
   function roomReady(r) {
     const def = ROOMS[r.type];
-    if (r.patient && r.type !== "toilets") return false;
+    if (r.patient && !def.multi) return false;
     if (def.machine) { const m = mainObj(r); if (!m || m.broken) return false; }
-    if (!def.staff) return true;
-    const s = r.staff && S.people.find((q) => q.id === r.staff);
-    return !!(s && s.state === "duty");
+    return staffReady(r);
+  }
+  // everybody the room needs is there: both surgeons at the table, the cook at the counter, the nurse anywhere on her ward
+  function staffReady(r) {
+    const def = ROOMS[r.type]; if (!def.staff) return true;
+    const s = r.staff && personById(r.staff); if (!s) return false;
+    if (r.type === "ward") return (s.state === "duty" || s.state === "toJob") && S.room[idx(Math.floor(s.x), Math.floor(s.y))] === r.id;
+    if (s.state !== "duty") return false;
+    if (r.type === "canteen") { const m = mainObj(r), c = m && spot(m, "s"); return !!c && Math.abs(s.x - c.x) + Math.abs(s.y - c.y) < 0.2; }
+    if (def.staffN === 2) { const s2 = r.staff2 && personById(r.staff2); return !!(s2 && s2.state === "duty"); }
+    return true;
+  }
+  Sim.staffReady = staffReady;
+  const personById = (id) => S.people.find((q) => q.id === id);
+  // which special training a room asks for
+  const fitFor = (def, q) => (!def.psych || q.psych) && (!def.surgeon || q.surgeon) && (!def.teacher || q.skill >= 5);
+  const special = (def) => def.psych || def.surgeon || def.teacher;
+  // the theatre and the training room only keep staff while there is something to do
+  function wantsStaff(r) {
+    const def = ROOMS[r.type];
+    if (r.type === "theatre") return !!(r.queue.length || r.patient || S.people.some((q) => q.kind === "patient" && q.state === "inRoom" && q.rested === undefined && DIS[q.disease].op && roomById(q.room) && roomById(q.room).type === "ward" && q.t > ROOMS.ward.time * 0.6));
+    if (def.kind === "class") return S.people.some((q) => q.state === "class");
+    return true;
   }
   function joinQueue(p, type, front) {
     const rs = roomsOf(type);
@@ -590,7 +614,7 @@
     let best = null, bs = 1e9;
     for (const r of rs) {
       const staffed = !ROOMS[type].staff || r.staff ? 0 : 30;
-      const sc = r.queue.length * 3 + staffed + dist(p, r.door.i, r.door.j) * 0.05;
+      const sc = r.queue.length * 3 + staffed + Math.min(300, dist(p, r.door.i, r.door.j)) * 0.12;
       if (sc < bs) { bs = sc; best = r; }
     }
     // emergencies and patients the player moved up go to the front (behind others who were moved up)
@@ -651,7 +675,7 @@
     const c = cands[0] || { i: ti, j: tj };
     return { x: c.i + 0.2 + Math.random() * 0.6, y: c.j + 0.2 + Math.random() * 0.6, seat: null };
   }
-  function freeSeat(p) { if (p.waitAt && p.waitAt.seat && S.seatTaken[p.waitAt.seat] === p.id) delete S.seatTaken[p.waitAt.seat]; p.sitting = false; }
+  function freeSeat(p) { if (p.waitAt && p.waitAt.seat && S.seatTaken[p.waitAt.seat] === p.id) delete S.seatTaken[p.waitAt.seat]; if (p.eat) { if (S.seatTaken[p.eat.k] === p.id) delete S.seatTaken[p.eat.k]; p.eat = null; } p.sitting = false; }
   // give up the waiting place: free the seat and stand up
   function dropWait(p) { freeSeat(p); p.waitAt = null; p.onSeat = false; if (p.pose === "sit") p.pose = null; }
 
@@ -664,21 +688,26 @@
     for (const r of S.rooms) { if (r.patient === p.id) r.patient = 0; if (r.users.includes(p.id)) r.users = r.users.filter((u) => u !== p.id); }
     p.atDesk = false; p.goingDesk = false; p.called = false; p.goingIn = false; p.errand = null;
     if (p.room) { const r = roomById(p.room); if (r) { if (r.patient === p.id) r.patient = 0; r.users = r.users.filter((u) => u !== p.id); } p.room = 0; }
-    p.state = "home"; p.angry = !!angry; p.why = why; p.path = null; p.useObj = 0; p.sitting = false; p.pose = null;
+    p.bookObj = 0; p.state = "home"; p.angry = !!angry; p.why = why; p.path = null; p.useObj = 0; p.sitting = false; p.pose = null;
   }
+  // operations: first a rest on the ward, then the theatre
+  function cureRoom(p) { const dd = DIS[p.disease]; return dd.op && !p.rested ? "ward" : dd.cure; }
+  Sim.cureRoom = cureRoom;
   function nextStep(p) {
     // where does the patient go next?
     const dd = DIS[p.disease];
     if (p.cert >= THRESH) {
       p.known = true;
-      if (joinQueue(p, dd.cure)) { p.need = null; return; }
-      p.state = "needRoom"; p.need = dd.cure; p.needSince = S.day;
-      news(`A patient with ${dd.name} needs a ${ROOMS[dd.cure].name}.`, "need");
+      const to = cureRoom(p);
+      if (joinQueue(p, to)) { p.need = null; return; }
+      p.state = "needRoom"; p.need = to; p.needSince = S.day;
+      news(`A patient with ${dd.name} needs a ${ROOMS[to].name}.`, "need");
       pa("needRoom");
       return;
     }
     // further diagnosis: a diagnosis room not yet used, else the GP once more
-    const diags = ["scope", "exam"].filter((t) => hasRoom(t) && !p.seen[t]);
+    const load = (t) => Math.min(...roomsOf(t).map((r) => r.queue.length + (r.staff ? 0 : 6))) * 0.12 - ROOMS[t].diag;
+    const diags = ["scope", "xray", "cardio", "exam"].filter((t) => hasRoom(t) && !p.seen[t]).sort((a, b) => load(a) - load(b));
     if (diags.length && joinQueue(p, diags[0])) return;
     if (p.gpVisits < 3 && joinQueue(p, "gp")) return;
     // no more ideas: guess the cure if the doctors are sure enough (the hospital policy), otherwise send the patient home
@@ -687,16 +716,22 @@
       sendHome(p, "not diagnosed", true); return;
     }
     p.known = true;
-    if (joinQueue(p, dd.cure)) return;
-    p.state = "needRoom"; p.need = dd.cure; p.needSince = S.day;
+    const to = cureRoom(p);
+    if (joinQueue(p, to)) return;
+    p.state = "needRoom"; p.need = to; p.needSince = S.day;
   }
 
   // extra furniture helps a little (each kind counts at most twice)
   function perk(r, flag) { if (!r) return 0; let n = 0; for (const o of S.objs) if (o.room === r.id && OBJ[o.type][flag]) n++; return Math.min(2, n); }
   Sim.perk = perk;
+  const DIAGFEE = (Sim.DIAGFEE = { exam: 120, cardio: 160, xray: 220, scope: 300 });
+  // what a cure costs: the general price level times the price set for this ailment in the casebook
+  Sim.price = (dk) => S.prices[dk] || 1;
+  Sim.cureFee = (dk) => fee(DIS[dk].fee * Sim.price(dk));
+  function note(dk, k) { const b = S.book[dk] || (S.book[dk] = { c: 0, f: 0 }); b[k]++; }
   function treat(p, r) {
     const def = ROOMS[r.type], dd = DIS[p.disease];
-    const st = r.staff ? S.people.find((q) => q.id === r.staff) : null, skill = st ? st.skill : 3;
+    const st = r.staff ? personById(r.staff) : null, st2 = r.staff2 ? personById(r.staff2) : null, skill = st ? (st2 ? (st.skill + st2.skill) / 2 : st.skill) : 3;
     if (def.kind === "gp") {
       p.gpVisits++;
       p.cert = Math.min(1, p.cert + (0.45 + skill * 0.05) * (1 - dd.diff * 0.4) * (1 + 0.08 * perk(r, "smart") + S.research.diag) / p.gpVisits ** 0.4);
@@ -704,7 +739,7 @@
       p.seen.gp = true;
     } else if (def.kind === "diag") {
       p.cert = Math.min(1, p.cert + def.diag * (0.75 + skill * 0.08) * (1 - dd.diff * 0.3) * (1 + 0.08 * perk(r, "smart") + S.research.diag));
-      payFee(p, fee(r.type === "scope" ? 300 : 120));
+      payFee(p, fee(DIAGFEE[r.type]));
       p.seen[r.type] = true;
       if (def.machine) wearOut(r);
     } else if (def.kind === "cure") {
@@ -712,9 +747,13 @@
       if (dd.cure !== r.type) { failCure(p, "the wrong treatment"); return; }
       const chance = 0.5 + 0.38 * p.cert + skill * 0.035 + 0.03 * perk(r, "clean") + S.research.cure;
       if (Math.random() < chance) {
-        const f = fee(dd.fee); earn(f, "treatment"); fxText(p.x, p.y, "+$" + U.fmt(f), "#ffe070");
+        const f = Sim.cureFee(p.disease), lvl = S.charge * Sim.price(p.disease);
+        // a bill far above the usual price is not always paid
+        if (lvl > 1.5 && Math.random() < (lvl - 1.5) * 0.5) { fxText(p.x, p.y, "No way!", "#ff9a8a"); news(`${p.name} is cured, but refuses to pay $${U.fmt(f)}.`, "bad"); repAdd(-4); }
+        else { earn(f, "treatment"); fxText(p.x, p.y, "+$" + U.fmt(f), "#ffe070"); }
+        note(p.disease, "c");
         // high prices make people grumble about the bill, low ones make them sing the hospital's praises
-        S.stats.cured++; S.month.cured++; repAdd((6 + p.happy * 4) * U.clamp(1.6 - 0.6 * S.charge, 0.3, 1.4) * DF().rep);
+        S.stats.cured++; S.month.cured++; repAdd((6 + p.happy * 4) * U.clamp(1.6 - 0.6 * lvl, 0.3, 1.4) * DF().rep);
         if (p.emergency && S.emerg) S.emerg.cured++;
         if (p.infected) { p.infected = false; if (S.epi) S.epi.cured++; }
         p.cured = true; if (Sim.onCure) Sim.onCure(p, r);
@@ -722,11 +761,17 @@
         if (S.stats.cured % 10 === 0) pa("cured");
       } else failCure(p, "the treatment did not work");
       return;
+    } else if (def.kind === "ward") {
+      p.rested = true; p.happy = Math.min(1, p.happy + 0.1); p.health = Math.min(1, p.health + 0.3); payFee(p, fee(150));
     } else if (def.kind === "need") {
       p.bladder = 0; p.happy = Math.min(1, p.happy + 0.05);
     }
     // back out of the room, then on
     p.room = 0;
+    onward(p);
+  }
+  // back into the queue one had left for the loo or the cafeteria, or to the next room
+  function onward(p) {
     if (p.queueBack) { const qb = p.queueBack; p.queueBack = null; const r2 = roomById(qb); if (r2) { r2.queue.splice(Math.min(r2.queue.length, 1), 0, p.id); p.queueRoom = r2.id; p.state = "queue"; dropWait(p); return; } }
     nextStep(p);
   }
@@ -735,7 +780,7 @@
     if (S.charge > 1.2) p.happy = Math.max(0, p.happy - (S.charge - 1.2) * 0.12);
   }
   function failCure(p, why) {
-    S.stats.failed++; repAdd(-10);
+    S.stats.failed++; repAdd(-10); note(p.disease, "f");
     news(`${p.name} went home – ${why}.`, "bad");
     sendHome(p, why, true);
   }
@@ -743,29 +788,37 @@
   Sim.repAdd = repAdd;
   function wearOut(r) {
     const m = mainObj(r); if (!m) return;
-    m.wear = Math.min(1, m.wear + 0.07 + Math.random() * 0.03);
+    m.uses = (m.uses || 0) + 1;       // old machines wear out faster and faster
+    m.wear = Math.min(1, m.wear + (0.07 + Math.random() * 0.03) * (1 + Math.min(1.5, m.uses * 0.012)));
     if (m.wear >= 1 && !m.broken) { m.broken = true; news(`The ${ROOMS[r.type].name} has broken down!`, "bad"); pa("breakdown"); }
   }
+
+  Sim.replaceCost = (r) => Math.round(ROOMS[r.type].cost * 0.45 / 50) * 50;
+  Sim.replaceMachine = function (r) { const m = mainObj(r); if (!m) return false; pay(Sim.replaceCost(r), "build"); m.uses = 0; m.wear = 0; m.broken = false; m.call = false; return true; };
+  Sim.callHandyman = function (r) { const m = mainObj(r); if (!m) return false; m.call = true; return S.people.some((q) => q.role === "handyman" && q.state !== "leave"); };
 
   function patientUpdate(p, dt) {
     const days = dt / DAY;
     const dd = DIS[p.disease];
     // needs and mood
     if (p.state !== "home" && p.state !== "inRoom") {
-      p.thirst = Math.min(1, p.thirst + days * 0.22);
-      p.bladder = Math.min(1, p.bladder + days * 0.1);
-      if (p.state !== "toReception") p.health = Math.max(0, p.health - days * 0.045);
+      p.thirst = Math.min(1, p.thirst + days * 0.17);
+      p.bladder = Math.min(1, p.bladder + days * 0.075);
+      p.hunger = Math.min(1, (p.hunger || 0) + days * 0.055);
+      if (p.state !== "toReception") p.health = Math.max(0, p.health - days * 0.034);
       let mood = -0.015;
       if (p.state === "queue" || p.state === "needRoom" || p.state === "regWait") {
-        mood -= p.sitting ? 0.008 : 0.03;
+        // on the way to somewhere is not waiting
+        const under = p.path && !(p.waitAt && p.waitAt.door);
+        mood -= p.sitting ? 0.008 : under ? 0.012 : 0.03;
         // nobody waits for ever: after a while (a bit longer with a seat) one gives up
-        p.waitDays = (p.waitDays || 0) + days * (p.sitting ? 0.8 : 1);
+        p.waitDays = (p.waitDays || 0) + days * (p.sitting ? 0.8 : under ? 0.35 : 1);
         if (!p.patience) p.patience = (9 + Math.random() * 5) * DF().patience * (p.emergency ? 3 : 1);
         if (p.waitDays > p.patience && !p.called) { S.stats.left++; repAdd(-5); news(`${p.name} was tired of waiting and went home.`, "bad"); sendHome(p, "fed up", true); return; }
-        mood -= p.thirst > 0.8 ? 0.03 : 0; mood -= p.bladder > 0.9 ? 0.05 : 0;
+        mood -= p.thirst > 0.8 ? 0.03 : 0; mood -= p.bladder > 0.9 ? 0.05 : 0; mood -= p.hunger > 0.9 ? 0.03 : 0;
       } else if (p.state === "inRoom") p.waitDays = 0;
       if (p.state === "inRoom") mood += 0.02 * perk(roomById(p.room), "cosy");
-      mood += S.near(p, "plant") * 0.012 + S.near(p, "magazines") * 0.02 + S.near(p, "radiator") * 0.008 - S.litterNear(p) * 0.02;
+      mood += S.near(p, "plant") * 0.012 + S.near(p, "magazines") * 0.02 + S.near(p, "radiator") * 0.008 + S.near(p, "aquarium") * 0.016 + S.near(p, "jukebox") * 0.02 - S.litterNear(p) * 0.02;
       // winter: a radiator nearby keeps people happy, a cold corridor does not
       if (winter()) mood += S.near(p, "radiator") ? 0.01 : -0.012;
       // very unhappy or very ill people are sick on the floor now and then
@@ -824,19 +877,25 @@
         if (!r) { p.state = "decide"; break; }
         // little errands while waiting
         if (!p.errand && !p.called && p.thirst > 0.7 && S.objs.some((o) => o.type === "drinks" || o.type === "cooler")) { p.errand = "drink"; dropWait(p); p.path = null; }
-        if (!p.errand && !p.called && p.bladder > 0.85 && hasRoom("toilets") && r.type !== "toilets") { p.queueBack = r.id; leaveQueue(p); dropWait(p); joinQueue(p, "toilets"); break; }
-        if (p.errand === "drink") { if (drinkErrand(p, dt)) { p.errand = null; dropWait(p); } break; }
+        if (!p.errand && !p.called && p.bladder > 0.85 && hasRoom("toilets") && r.type !== "toilets") { if (r.type !== "canteen") p.queueBack = r.id; leaveQueue(p); dropWait(p); joinQueue(p, "toilets"); break; }
+        // hungry: a hot meal if there is a cook, otherwise a snack from the machine
+        if (!p.errand && !p.called && p.hunger > 0.7 && !p.queueBack && r.type !== "toilets" && r.type !== "canteen") {
+          const c = roomsOf("canteen").find((q) => q.staff && q.queue.length < 7);
+          if (c) { p.queueBack = r.id; leaveQueue(p); dropWait(p); joinQueue(p, "canteen"); break; }
+          if (S.objs.some((o) => o.type === "snacks")) { p.errand = "snack"; dropWait(p); p.path = null; }
+        }
+        if (p.errand) { if (drinkErrand(p, dt)) { p.errand = null; dropWait(p); } break; }
         if (p.called) {
           const m = callSpot(r, p);
           if (!p.goingIn) { dropWait(p); goTo(p, m.x, m.y); p.goingIn = true; }
-          if (stepWalk(p, dt)) { p.goingIn = false; p.called = false; p.state = "inRoom"; p.room = r.id; p.t = 0; p.pose = m.pose; p.useObj = m.obj; if (m.face) face(p, m.face.x, m.face.y); }
+          if (stepWalk(p, dt)) { p.goingIn = false; p.called = false; p.state = "inRoom"; p.room = r.id; p.t = 0; p.pose = m.pose; p.useObj = m.obj; p.bookObj = 0; if (m.face) face(p, m.face.x, m.face.y); }
           break;
         }
         // the next in line waits right at the door, so the room is never idle for long
-        const head = r.queue[0] === p.id && r.type !== "toilets";
+        const pos = r.queue.indexOf(p.id), head = pos >= 0 && pos < (r.type === "toilets" ? 3 : 1);
         if (head && !(p.waitAt && p.waitAt.door)) {
           const f = doorFront(r);
-          freeSeat(p); p.waitAt = { x: f.i + 0.5 + U.rand(-0.15, 0.15), y: f.j + 0.5 + U.rand(-0.15, 0.15), door: true }; goTo(p, p.waitAt.x, p.waitAt.y); p.onSeat = false; p.pose = null;
+          freeSeat(p); p.waitAt = { x: f.i + 0.5 + U.rand(-0.15, 0.15) * (pos ? 2 : 1), y: f.j + 0.5 + U.rand(-0.15, 0.15) * (pos ? 2 : 1), door: true }; goTo(p, p.waitAt.x, p.waitAt.y); p.onSeat = false; p.pose = null;
         }
         if (!head && p.waitAt && p.waitAt.door) dropWait(p);
         if (!p.waitAt) { const f = doorFront(r); p.waitAt = waitSpot(p, f.i, f.j); goTo(p, p.waitAt.front ? p.waitAt.front.x : p.waitAt.x, p.waitAt.front ? p.waitAt.front.y : p.waitAt.y); }
@@ -848,14 +907,15 @@
         const r = roomById(p.room);
         if (!r) { p.state = "decide"; p.pose = null; break; }
         const def = ROOMS[r.type];
-        const st = def.staff ? S.people.find((q) => q.id === r.staff) : null;
-        if (def.staff && (!st || st.state !== "duty")) { p.t = Math.max(0, p.t - dt * 0.2); break; }   // waits for the doctor to come back
+        const st = def.staff ? personById(r.staff) : null;
+        if (def.staff && (!st || !staffReady(r))) { p.t = Math.max(0, p.t - dt * 0.2); break; }   // waits for the doctor to come back
         const speed = st ? (0.75 + st.skill * 0.08) * (1 - 0.4 * st.fatigue) : 1;
         p.t += dt * speed;
         if (st) st.fatigue = Math.min(1, st.fatigue + dt * 0.004);
         if (p.t >= def.time * (1 - 0.08 * perk(r, "tidy"))) {
           p.t = 0;
-          if (r.type === "toilets") r.users = r.users.filter((u) => u !== p.id); else r.patient = 0;
+          if (def.kind === "food") { r.patient = 0; p.pose = null; p.useObj = 0; serve(p, r); break; }
+          if (def.multi) r.users = r.users.filter((u) => u !== p.id); else r.patient = 0;
           // done: get off the furniture (a short step, not a jump) and walk out through the door; the result counts there
           const on = objById(S.block[idx(Math.floor(p.x), Math.floor(p.y))] || 0);
           p.pose = null; p.useObj = 0; p.state = "leaving"; p.path = null;
@@ -883,6 +943,7 @@
         if (!p.path || stepWalk(p, dt)) { p.path = null; p.state = "inRoom"; treat(p, r); }
         break;
       }
+      case "eating": eatUpdate(p, dt); break;
       case "needRoom": {
         if (hasRoom(p.need)) { if (p.need === "gp") { joinQueue(p, "gp"); } else nextStep(p); break; }
         if (!p.waitAt) { p.waitAt = waitSpot(p, S.ent.i, S.ent.j - 2); goTo(p, p.waitAt.front ? p.waitAt.front.x : p.waitAt.x, p.waitAt.front ? p.waitAt.front.y : p.waitAt.y); }
@@ -911,11 +972,37 @@
       } else if (!p.idleT || (p.idleT -= dt) < 0) { p.idleT = 2 + Math.random() * 4; if (Math.random() < 0.3) { p.flip = !p.flip; } }
     } else { p.onSeat = false; if (p.pose === "sit") p.pose = null; }
   }
+  // the cafeteria: pay at the counter, take the plate to a free seat, eat, go
+  function serve(p, r) {
+    const v = fee(35 * (1 + 0.2 * perk(r, "sweet")));
+    earn(v, "food"); fxText(p.x, p.y, "+$" + U.fmt(v), "#9fe08a"); if (Sim.onDrink) Sim.onDrink(p);
+    p.hunger = 0; p.happy = Math.min(1, p.happy + 0.1); p.health = Math.min(1, p.health + 0.05); p.meal = U.randi(0, 2);
+    p.state = "eating"; p.path = null; p.t = 0; p.eat = null; p.sitting = false;
+    for (const o of Sim.roomObjs(r)) if (OBJ[o.type].front && !p.eat) for (const q of seats(o)) {
+      const k = o.id + ":" + q.n; if (S.seatTaken[k]) continue;
+      const f = seatFront(o, q); S.seatTaken[k] = p.id; p.eat = { k, obj: o.id, x: f.x, y: f.y, turn: o.turn }; goTo(p, f.x, f.y); break;
+    }
+  }
+  // the free floor in front of a seat
+  function seatFront(o, s) { const [fw, fh] = foot(o); return o.turn ? { x: o.i + fw + 0.5, y: Math.floor(s.y) + 0.5 } : { x: Math.floor(s.x) + 0.5, y: o.j + fh + 0.5 }; }
+  function eatUpdate(p, dt) {
+    const r = roomById(p.room); if (!r) { freeSeat(p); p.pose = null; onward(p); return; }
+    if (p.eat && !objById(p.eat.obj)) { p.eat = null; p.sitting = false; p.pose = null; p.path = null; }
+    if (p.eat) {
+      if (!p.sitting) { if (stepWalk(p, dt)) { p.sitting = true; p.pose = "sit"; p.back = false; p.flip = !!p.eat.turn; p.t = 0; } return; }
+      p.t += dt; if (p.t < 7) return;
+      freeSeat(p); p.pose = null; p.path = null; p.happy = Math.min(1, p.happy + 0.05);
+    }
+    const di = doorInner(r);
+    if (!p.path && (Math.floor(p.x) !== di.i || Math.floor(p.y) !== di.j)) goTo(p, di.i + 0.5, di.j + 0.5);
+    if (!p.path || stepWalk(p, dt)) { p.path = null; p.room = 0; onward(p); }
+  }
   // the spot inside the room where the patient is treated
   function callSpot(r, p) {
-    if (r.type === "toilets") {
-      const free = Sim.roomObjs(r).filter((o) => o.type === "cubicle" && !S.people.some((q) => q !== p && q.useObj === o.id));
-      const o = free[0] || mainObj(r); const s = spot(o, "p"); return { x: s.x, y: s.y, pose: "in", obj: o.id };
+    const unit = ROOMS[r.type].multi;
+    if (unit) {
+      const free = Sim.roomObjs(r).filter((o) => o.type === unit && !S.people.some((q) => q !== p && (q.useObj === o.id || q.bookObj === o.id)));
+      const o = free[0] || mainObj(r); const s = spot(o, "p"); p.bookObj = o.id; return { x: s.x, y: s.y, pose: s.pose, obj: o.id };
     }
     const m = mainObj(r), s = spot(m, "p"), st = spot(m, "s");
     return { x: s.x, y: s.y, pose: s.pose, obj: m.id, face: st ? { x: st.x, y: st.y } : null };
@@ -923,7 +1010,8 @@
   function drinkErrand(p, dt) {
     if (!p.drinkObj) {
       let best = null, bd = 1e9;
-      for (const o of S.objs) if (o.type === "drinks" || o.type === "cooler") {
+      const snack = p.errand === "snack";
+      for (const o of S.objs) if (snack ? o.type === "snacks" : o.type === "drinks" || o.type === "cooler") {
         const s = spot(o, "p"), users = S.people.filter((q) => q !== p && q.drinkObj === o.id).length;
         const d = dist(p, Math.floor(s.x), Math.floor(s.y)) + users * 8; if (d < bd) { bd = d; best = o; }
       }
@@ -933,7 +1021,7 @@
     const o = objById(p.drinkObj); if (!o) { p.drinkObj = 0; return true; }
     const s = spot(o, "p");
     // somebody else is at the machine: wait a step back until it is free
-    const before = S.people.find((q) => q !== p && q.drinkObj === o.id && q.atMachine && q.errand === "drink" && q.state === "queue");
+    const before = S.people.find((q) => q !== p && q.drinkObj === o.id && q.atMachine && q.errand && q.state === "queue");
     if (before && !p.atMachine) {
       const bi = Math.floor(s.x) + (o.turn ? 1 : 0), bj = Math.floor(s.y) + (o.turn ? 0 : 1);
       if (!p.path && (Math.floor(p.x) !== bi || Math.floor(p.y) !== bj) && inMap(bi, bj) && !S.block[idx(bi, bj)]) goTo(p, bi + 0.5, bj + 0.5);
@@ -945,7 +1033,10 @@
     face(p, s.x, s.y - 1);
     p.drinkT += dt;
     if (p.drinkT > 1.2) {
-      p.thirst = 0; p.bladder = Math.min(1, p.bladder + 0.3); p.happy = Math.min(1, p.happy + 0.05);
+      if (o.type === "snacks") { p.hunger = Math.max(0, p.hunger - 0.6); p.thirst = Math.min(1, p.thirst + 0.1); }
+      else { p.thirst = 0; p.bladder = Math.min(1, p.bladder + 0.22); }
+      p.happy = Math.min(1, p.happy + 0.05);
+      if (o.type === "snacks") { earn(OBJ.snacks.price, "food"); fxText(p.x, p.y, "+$" + OBJ.snacks.price, "#9fe08a"); if (Sim.onDrink) Sim.onDrink(p); dropCan(p); }
       if (o.type === "drinks") { earn(OBJ.drinks.price, "drinks"); fxText(p.x, p.y, "+$20", "#9fe08a"); if (Sim.onDrink) Sim.onDrink(p); dropCan(p); }
       p.drinkObj = 0; p.atMachine = false;
       return true;
@@ -966,6 +1057,7 @@
       if (stepWalk(p, dt) || (Math.floor(p.x) === S.exit.i && Math.floor(p.y) === S.exit.j)) p.gone = true;
       return;
     }
+    if (p.state === "class") { classUpdate(p, dt); return; }
     // tired: off to the staff room (not in the middle of a treatment)
     const busy = p.job && (() => { const r = roomById(p.job); return r && r.patient && S.people.some((q) => q.id === r.patient && q.state === "inRoom"); })();
     if (p.state === "course") {
@@ -973,22 +1065,24 @@
       if (!p.away) { if (!p.path) goTo(p, S.exit.i + 0.5, S.exit.j + 0.5); if (stepWalk(p, dt) || (Math.floor(p.x) === S.exit.i && Math.floor(p.y) === S.exit.j)) { p.away = true; p.path = null; } return; }
       if (S.day >= p.courseUntil) {
         p.away = false; p.state = "idle"; p.x = S.spawn.i + 0.5; p.y = S.spawn.j + 0.5; p.fatigue = 0; p.morale = Math.min(1, (p.morale || 0.7) + 0.2);
-        if (p.course === "psych") { p.psych = true; news(`${p.name} is back from the course – a fully trained psychiatrist now.`, "good"); }
-        else { p.skill = Math.min(5, p.skill + 1); p.wage = Math.round(p.wage * 1.12 / 10) * 10; news(`${p.name} is back from the course – now ${Sim.rank(p)}, skill ${p.skill} of 5.`, "good"); }
+        learned(p, "is back from the course");
       }
       return;
     }
-    if (p.state !== "rest" && p.fatigue > 1 - S.policy.rest && hasRoom("staff") && !busy && !p.task) {
+    if (p.state !== "rest" && p.fatigue > 1 - S.policy.rest && (hasRoom("staff") || hasRoom("canteen")) && !busy && !p.task) {
       unassign(p); p.state = "rest"; p.restAt = null;
     }
     if (p.state === "rest") {
-      const sr = roomsOf("staff")[0];
-      if (!sr) { p.state = "idle"; return; }
+      // the staff room, or a table in the cafeteria when that is full (or there is none)
+      const all = roomsOf("staff").concat(roomsOf("canteen"));
+      if (!all.length) { dropRest(p); p.pose = null; p.state = "idle"; return; }
+      let sr = (p.restAt && roomById(p.restAt.r)) || all[0];
+      if (p.restAt && !roomById(p.restAt.r)) { dropRest(p); p.path = null; }
       if (!p.restAt) {
-        const sts = []; for (const o of Sim.roomObjs(sr)) for (const s of seats(o)) sts.push({ o, s });
+        const sts = []; for (const q of all) for (const o of Sim.roomObjs(q)) for (const s of seats(o)) sts.push({ o, s, r: q });
         const taken = new Set(S.people.filter((q) => q !== p && q.state === "rest" && q.restAt).map((q) => q.restAt.k));
-        const free = sts.find(({ o, s }) => !taken.has(o.id + ":" + s.n));
-        if (free) p.restAt = { x: free.s.x, y: free.s.y, k: free.o.id + ":" + free.s.n, sit: true, turn: free.o.turn };
+        const free = sts.find(({ o, s }) => !taken.has(o.id + ":" + s.n) && !S.seatTaken[o.id + ":" + s.n]);
+        if (free) { sr = free.r; p.restAt = { x: free.s.x, y: free.s.y, k: free.o.id + ":" + free.s.n, sit: true, turn: free.o.turn, r: sr.id }; if (sr.type === "canteen") { S.seatTaken[p.restAt.k] = p.id; p.meal = U.randi(0, 2); } }
         else {
           // no seat left: stand somewhere free in the room, not on top of somebody else
           const taken2 = S.people.filter((q) => q !== p && q.restAt && !q.restAt.sit).map((q) => Math.floor(q.restAt.x) + "," + Math.floor(q.restAt.y));
@@ -999,15 +1093,16 @@
             free2.push({ i, j });
           }
           const t = free2.length ? U.pick(free2) : { i: sr.door.i, j: sr.door.j };
-          p.restAt = { x: t.i + 0.5 + U.rand(-0.15, 0.15), y: t.j + 0.5 + U.rand(-0.15, 0.15), k: "floor" + p.id };
+          p.restAt = { x: t.i + 0.5 + U.rand(-0.15, 0.15), y: t.j + 0.5 + U.rand(-0.15, 0.15), k: "floor" + p.id, r: sr.id };
         }
-        if (p.restAt.sit) { const sofa2 = objById(+p.restAt.k.split(":")[0]); const [fw, fh] = foot(sofa2); goTo(p, sofa2.turn ? sofa2.i + fw + 0.5 : p.restAt.x, sofa2.turn ? p.restAt.y : sofa2.j + fh + 0.5); }
+        if (p.restAt.sit) { const f = seatFront(objById(+p.restAt.k.split(":")[0]), p.restAt); goTo(p, f.x, f.y); }
         else goTo(p, p.restAt.x, p.restAt.y);
       }
       if (p.path) { stepWalk(p, dt); p.pose = null; return; }
+      if (p.restAt.sit && !objById(+p.restAt.k.split(":")[0])) { dropRest(p); p.pose = null; return; }
       if (p.restAt.sit) { p.pose = "sit"; p.back = false; p.flip = !!p.restAt.turn; }
-      p.fatigue = Math.max(0, p.fatigue - dt * 0.06 * (1 + 0.35 * perk(sr, "perk") + 0.15 * perk(sr, "cosy")));
-      if (p.fatigue < 0.05) { p.state = "idle"; p.restAt = null; p.pose = null; }
+      p.fatigue = Math.max(0, p.fatigue - dt * 0.06 * (1 + 0.35 * perk(sr, "perk") + 0.15 * perk(sr, "cosy") + (sr.type === "canteen" ? 0.3 : 0)));
+      if (p.fatigue < 0.05) { p.state = "idle"; dropRest(p); p.pose = null; }
       return;
     }
     if (p.role === "handyman") { handyUpdate(p, dt); return; }
@@ -1015,10 +1110,10 @@
     if (p.job) {
       const r = p.role === "receptionist" ? null : roomById(p.job), desk = p.role === "receptionist" ? objById(p.job) : null;
       if (!r && !desk) { p.job = 0; p.state = "idle"; return; }
-      const sp = desk ? spot(desk, "s") : staffSpot(r);
+      const sp = desk ? spot(desk, "s") : staffSpot(r, p);
       if (p.state !== "duty") {
         if (!p.path) { goTo(p, sp.x, sp.y); p.state = "toJob"; }
-        if (stepWalk(p, dt)) { p.state = "duty"; p.pose = sp.pose === "sit" ? "sit" : null; p.sitObj = sp.pose === "sit" ? (desk ? desk.id : sp.obj) : 0; faceJob(p, r, desk); if (p.sitObj) { const so = objById(p.sitObj); if (so) { p.back = false; p.flip = !!so.turn; } } }
+        if (stepWalk(p, dt)) { p.state = "duty"; p.pose = sp.pose === "sit" ? "sit" : null; p.sitObj = sp.pose === "sit" ? (desk ? desk.id : sp.obj) : 0; if (sp.face) face(p, sp.face.x, sp.face.y); else faceJob(p, r, desk); if (p.sitObj) { const so = objById(p.sitObj); if (so) { p.back = false; p.flip = !!so.turn; } } }
         else p.pose = null;
       } else {
         p.fatigue = Math.min(1, p.fatigue + dt * (hasRoom("staff") ? 0.0035 : 0.0018));
@@ -1033,8 +1128,24 @@
     else stepWalk(p, dt);
     p.fatigue = Math.max(0, p.fatigue - dt * 0.002);
   }
-  function staffSpot(r) {
-    const m = mainObj(r), s = m && spot(m, "s");
+  function staffSpot(r, p) {
+    const m = mainObj(r);
+    // the nurse sits at her desk and goes round the beds in between
+    if (r.type === "ward") {
+      const desk = Sim.roomObjs(r).find((o) => o.type === "nursedesk"), beds = Sim.roomObjs(r).filter((o) => o.type === "bed" && S.people.some((q) => q.useObj === o.id));
+      const ph = Math.floor(S.day * DAY / 6 + r.id);
+      if (beds.length && ph % 2) { const o = beds[(ph >> 1) % beds.length], [fw, fh] = foot(o); return { x: o.i + (o.turn ? fw + 0.5 : 0.5), y: o.j + (o.turn ? 0.5 : fh + 0.5), pose: "stand", obj: o.id, face: { x: o.i + fw / 2, y: o.j + fh / 2 } }; }
+      if (desk) { const s = spot(desk, "s"); s.obj = desk.id; return s; }
+    }
+    // no customer at the counter: the cook goes and stirs the soup
+    if (r.type === "canteen" && !r.queue.length && !r.patient) {
+      const o = Sim.roomObjs(r).find((q) => q.type === "range");
+      if (o) { const s = spot(o, "s"); s.obj = o.id; s.face = { x: o.i + 0.5, y: o.j + 0.5 }; return s; }
+    }
+    // the teacher writes something on the board and turns round to explain it
+    if (r.type === "training" && m) { const s = spot(m, "s"), wr = Math.floor(S.day * DAY / 4) % 2; s.obj = m.id; const [fw, fh] = foot(m), dx = m.turn ? 1 : 0; s.face = wr ? { x: m.i + fw / 2, y: m.j + fh / 2 } : { x: s.x + dx, y: s.y + 1 - dx }; if (p.state === "duty") face(p, s.face.x, s.face.y); return s; }
+    if (p && r.staff2 === p.id && m && OBJ[m.type].use.s2) { const s = spot(m, "s2"); s.obj = m.id; return s; }
+    const s = m && spot(m, "s");
     if (s) { s.obj = m.id; return s; }
     const a = Sim.roomObjs(r).find((o) => OBJ[o.type].use && OBJ[o.type].use.s);
     if (a) { const s2 = spot(a, "s"); s2.obj = a.id; return s2; }
@@ -1048,11 +1159,47 @@
   }
   function unassign(p) {
     if (!p.job) return;
-    const r = roomById(p.job); if (r && r.staff === p.id) r.staff = 0;
+    const r = roomById(p.job); if (r && r.staff === p.id) r.staff = 0; if (r && r.staff2 === p.id) r.staff2 = 0;
     const o = objById(p.job); if (o && o.staff === p.id) o.staff = 0;
     p.job = 0; p.path = null; p.pose = null;
   }
   Sim.unassign = unassign;
+  // give up the seat or the place in the staff room
+  function dropRest(p) { if (p.restAt && S.seatTaken[p.restAt.k] === p.id) delete S.seatTaken[p.restAt.k]; p.restAt = null; }
+  /* ---------- the training room: a consultant teaches, everybody else listens ---------- */
+  const LESSON = { skill: 9, psych: 13, surgeon: 13 };
+  function learned(p, how) {
+    const she = p.course;
+    if (she === "psych") { p.psych = true; p.wage += 150; news(`${p.name} ${how} – a fully trained psychiatrist now.`, "good"); }
+    else if (she === "surgeon") { p.surgeon = true; p.wage += 200; news(`${p.name} ${how} – a surgeon with a steady hand now.`, "good"); }
+    else { p.skill = Math.min(5, p.skill + 1); p.wage = Math.round(p.wage * 1.12 / 10) * 10; news(`${p.name} ${how} – now ${Sim.rank(p)}, skill ${p.skill} of 5.`, "good"); }
+    p.course = null;
+  }
+  const studentSeats = () => { const out = []; for (const r of roomsOf("training")) for (const o of Sim.roomObjs(r)) if (o.type === "schoolchair") out.push({ r, o }); return out; };
+  Sim.freeDesks = () => studentSeats().filter(({ o }) => !S.people.some((q) => q.state === "class" && q.classObj === o.id)).length;
+  Sim.canClass = (p, kind) => Sim.canCourse(p, kind) && p.state !== "class" && hasRoom("training");
+  Sim.sendClass = function (p, kind) {
+    const f = studentSeats().find(({ o }) => !S.people.some((q) => q.state === "class" && q.classObj === o.id));
+    if (!f || !Sim.canClass(p, kind)) return false;
+    unassign(p); dropRest(p); p.state = "class"; p.course = kind; p.learn = 0; p.classObj = f.o.id; p.path = null; p.pose = null; p.task = null;
+    return true;
+  };
+  Sim.leaveClass = function (p) { p.state = "idle"; p.classObj = 0; p.pose = null; p.path = null; p.course = null; };
+  function classUpdate(p, dt) {
+    const o = objById(p.classObj), r = o && roomById(o.room);
+    if (!o || !r) { Sim.leaveClass(p); return; }
+    if (p.pose !== "sit") {
+      const f = seatFront(o, seats(o)[0]);
+      if (!p.path) goTo(p, f.x, f.y);
+      if (stepWalk(p, dt)) { p.pose = "sit"; p.back = false; p.flip = !!o.turn; }
+      return;
+    }
+    const t = r.staff && personById(r.staff);
+    p.fatigue = Math.max(0, p.fatigue - dt * 0.004);
+    if (!t || t.state !== "duty") return;
+    p.learn += dt / DAY * (1 + 0.1 * perk(r, "smart")) / LESSON[p.course || "skill"];
+    if (p.learn >= 1) { learned(p, "has finished the class"); p.morale = Math.min(1, (p.morale || 0.7) + 0.1); Sim.leaveClass(p); }
+  }
   // somebody already stands or sits on this tile (people on the move do not count)
   function occupied(i, j, me) {
     for (const q of S.people) if (q !== me && !q.path && Math.floor(q.x) === i && Math.floor(q.y) === j && q.state !== "home") return true;
@@ -1072,34 +1219,42 @@
   }
   // every second: free staff take free jobs
   function assignJobs() {
-    const free = (role, psych) => S.people.filter((q) => q.kind === "staff" && q.role === role && !q.job && q.state !== "rest" && q.state !== "leave" && q.state !== "course" && (!psych || q.psych) && q.fatigue < 1 - S.policy.rest);
-    const order = ["gp", "pharmacy", "psych", "sunlamp", "shrinker", "scope", "exam", "research"];
-    const rooms = S.rooms.filter((r) => ROOMS[r.type].staff && !r.staff && !r.building).sort((a, b) => (a.type === "research") - (b.type === "research") || b.queue.length - a.queue.length || order.indexOf(a.type) - order.indexOf(b.type));
-    for (const r of rooms) {
+    const free = (role, def) => S.people.filter((q) => q.kind === "staff" && q.role === role && !q.job && q.state !== "rest" && q.state !== "leave" && q.state !== "course" && q.state !== "class" && (!def || fitFor(def, q)) && q.fatigue < 1 - S.policy.rest);
+    const order = ["gp", "pharmacy", "theatre", "ward", "psych", "sunlamp", "shrinker", "toaster", "spa", "washer", "magnet", "painter", "scope", "xray", "cardio", "exam", "canteen", "training", "research"];
+    // the theatre and the training room let their people go when nothing is left to do
+    for (const r of S.rooms) if ((r.type === "theatre" || r.type === "training") && (r.staff || r.staff2)) {
+      if (wantsStaff(r)) { r.idle = 0; continue; }
+      if ((r.idle = (r.idle || 0) + 0.5) > 6) { r.idle = 0; for (const id of [r.staff, r.staff2]) { const q = id && personById(id); if (q) { unassign(q); q.state = "idle"; } } r.staff = r.staff2 = 0; }
+    }
+    const open = (r) => (ROOMS[r.type].staffN === 2 ? !r.staff || !r.staff2 : !r.staff) && !r.building && ROOMS[r.type].staff && wantsStaff(r);
+    const rooms = S.rooms.filter(open).sort((a, b) => (a.type === "research") - (b.type === "research") || (special(ROOMS[b.type]) ? 1 : 0) - (special(ROOMS[a.type]) ? 1 : 0) || b.queue.length - a.queue.length || order.indexOf(a.type) - order.indexOf(b.type));
+    for (const r of rooms) for (let n = 0; n < (ROOMS[r.type].staffN || 1); n++) {
+      if (r.staff && (ROOMS[r.type].staffN !== 2 || r.staff2)) break;
       const def = ROOMS[r.type];
-      let cands = free(def.staff, def.psych);
-      // keep the psychiatrists for psychiatry if a psychiatry room is waiting
-      if (!def.psych && def.staff === "doctor" && S.rooms.some((q) => q.type === "psych" && !q.staff)) { const non = cands.filter((q) => !q.psych); if (non.length) cands = non; }
-      if (!cands.length) continue;
+      let cands = free(def.staff, def);
+      // keep the specialists for the rooms that need them, as long as such a room is waiting
+      if (!special(def) && def.staff === "doctor") { const wait = S.rooms.filter((q) => special(ROOMS[q.type]) && open(q)); if (wait.length) { const non = cands.filter((q) => !wait.some((w) => fitFor(ROOMS[w.type], q))); if (non.length) cands = non; } }
+      if (!cands.length) break;
       cands.sort((a, b) => dist(a, r.door.i, r.door.j) - dist(b, r.door.i, r.door.j));
-      const s = cands[0]; s.job = r.id; s.state = "toJob"; s.path = null; r.staff = s.id;
+      const s = cands[0]; s.job = r.id; s.state = "toJob"; s.path = null; if (r.staff) r.staff2 = s.id; else r.staff = s.id;
     }
     for (const desk of S.objs.filter((o) => o.type === "reception" && !o.staff)) {
       const c = free("receptionist"); if (!c.length) continue;
       c[0].job = desk.id; c[0].state = "toJob"; c[0].path = null; desk.staff = c[0].id;
     }
-    // a psychiatrist in an ordinary room moves on when the psychiatry is empty
-    for (const r of S.rooms.filter((q) => q.type === "psych" && !q.staff && !q.building)) {
-      const s = S.people.find((q) => q.kind === "staff" && q.psych && q.job && roomById(q.job) && roomById(q.job).type !== "psych" && !roomById(q.job).patient);
+    // a specialist in an ordinary room moves on when the special room is empty
+    for (const r of S.rooms.filter((q) => special(ROOMS[q.type]) && open(q))) {
+      const s = S.people.find((q) => q.kind === "staff" && q.role === "doctor" && fitFor(ROOMS[r.type], q) && q.job && roomById(q.job) && !special(ROOMS[roomById(q.job).type]) && !roomById(q.job).patient);
       if (s) { unassign(s); }
+      else if (r.type === "theatre" && r.queue.length && S.people.filter((q) => q.surgeon && q.state !== "leave").length < 2) pa("surgeons");
     }
   }
   // call the next patient into every room that is ready
   function callPatients() {
     for (const r of S.rooms) {
       if (r.building || !r.queue.length || !roomReady(r)) continue;
-      if (r.type === "toilets") {
-        const cubes = Sim.roomObjs(r).filter((o) => o.type === "cubicle").length;
+      if (ROOMS[r.type].multi) {
+        const unit = ROOMS[r.type].multi, cubes = Sim.roomObjs(r).filter((o) => o.type === unit).length;
         if (r.users.length >= cubes) continue;
         const pid = r.queue.find((id) => { const q = S.people.find((x) => x.id === id); return q && !q.called && !q.errand; });
         if (!pid) continue;
@@ -1117,10 +1272,10 @@
       // the most urgent job nearby
       let best = null, bs = 1e9;
       for (const o of S.objs) {
-        if (OBJ[o.type].machine && o.wear > 0.55) { const s = (o.broken ? 0 : 30) + dist(p, o.i, o.j) * 0.3; if (s < bs) { bs = s; best = { kind: "fix", id: o.id }; } }
-        if (o.type === "plant" && o.water < 0.35) { const s = 40 + dist(p, o.i, o.j) * 0.3; if (s < bs) { bs = s; best = { kind: "water", id: o.id }; } }
+        if (OBJ[o.type].machine && (o.wear > 0.55 || o.call)) { const s = (o.call ? -200 : o.broken ? 0 : 30) - (p.focus === "fix" ? 60 : 0) + dist(p, o.i, o.j) * 0.3; if (s < bs) { bs = s; best = { kind: "fix", id: o.id }; } }
+        if (o.type === "plant" && o.water < 0.35) { const s = 40 - (p.focus === "water" ? 60 : 0) + dist(p, o.i, o.j) * 0.3; if (s < bs) { bs = s; best = { kind: "water", id: o.id }; } }
       }
-      for (const l of S.litter) { const s = 25 + dist(p, Math.floor(l.i), Math.floor(l.j)) * 0.3; if (s < bs) { bs = s; best = { kind: "litter", id: l.id }; } }
+      for (const l of S.litter) { const s = 25 - (p.focus === "litter" ? 60 : 0) + dist(p, Math.floor(l.i), Math.floor(l.j)) * 0.3; if (s < bs) { bs = s; best = { kind: "litter", id: l.id }; } }
       if (best && !S.people.some((q) => q !== p && q.task && q.task.id === best.id)) { p.task = best; p.path = null; p.t = 0; }
     }
     if (p.task) {
@@ -1131,7 +1286,7 @@
         const o = objById(t.id); if (!o) { p.task = null; return; }
         if (!p.path && !p.working) {
           // a free tile next to the piece, not where the doctor or the patient belong
-          const [fw, fh] = foot(o), sp = ["s", "p"].map((w) => spot(o, w)).filter(Boolean).map((q) => Math.floor(q.x) + "," + Math.floor(q.y));
+          const [fw, fh] = foot(o), sp = WHO.map((w) => spot(o, w)).filter(Boolean).map((q) => Math.floor(q.x) + "," + Math.floor(q.y));
           let bt = null, bd = 1e9;
           for (let j = o.j - 1; j <= o.j + fh; j++) for (let i = o.i - 1; i <= o.i + fw; i++) {
             const inside = i >= o.i && i < o.i + fw && j >= o.j && j < o.j + fh, corner = (i < o.i || i >= o.i + fw) && (j < o.j || j >= o.j + fh);
@@ -1148,7 +1303,7 @@
       p.t += dt; p.pose = null;
       if (p.t > (t.kind === "fix" ? 3 : 1.2)) {
         if (t.kind === "litter") S.litter = S.litter.filter((x) => x.id !== t.id);
-        else { const o = objById(t.id); if (o) { if (t.kind === "fix") { o.wear = 0; if (o.broken) news(`The ${ROOMS[roomById(o.room).type].name} is working again.`, "good"); o.broken = false; } else o.water = 1; } }
+        else { const o = objById(t.id); if (o) { if (t.kind === "fix") { o.wear = 0; o.call = false; if (o.broken) news(`The ${ROOMS[roomById(o.room).type].name} is working again.`, "good"); o.broken = false; } else o.water = 1; } }
         p.task = null; p.working = false; p.fatigue = Math.min(1, p.fatigue + 0.03);
       }
       return;
@@ -1165,7 +1320,7 @@
     return {
       sandbox: true, name: "Sandbox", money: D.SANDBOX.money[o.money], rep: D.SANDBOX.rep[o.rep], months: 0, loanMax: 100000, maxCollapse: 1e9,
       map: sz.map, crowd: sz.crowd, rate: D.SANDBOX.rate[o.patients], goals: null, bankrupt: !!o.bankrupt, noWinter: !o.winter,
-      rooms: D.ROOM_ORDER.slice(), locked: o.research ? ["scope", "psych", "sunlamp", "shrinker"] : [],
+      rooms: D.ROOM_ORDER.slice(), locked: o.research ? D.ROOM_ORDER.filter((k) => D.RESEARCH[k]) : [],
       diseases: all, unlock: o.ailments ? Object.fromEntries(all.map((k) => [k, 0])) : D.SANDBOX.unlock,
       events: { emergency: ev.emergency[o.emergency], vip: ev.vip[o.vip], epidemic: ev.epidemic[o.epidemic], quake: ev.quake[o.quake], demands: !!o.demands },
       intro: "Your own hospital, your own rules: no goals and no time limit. Build, experiment and see how big Bedside Manor can grow.",
@@ -1181,18 +1336,20 @@
     S.fax = S.fax || [];
     S.next = S.next || {};
     S.diff = S.diff || "normal";
-    for (const p of S.people || []) if (p.kind === "staff" && p.morale === undefined) p.morale = 0.75;
+    S.book = S.book || {}; S.prices = S.prices || {}; S.mice = S.mice || [];
+    for (const p of S.people || []) { if (p.kind === "staff" && p.morale === undefined) p.morale = 0.75; if (p.kind === "patient" && p.hunger === undefined) p.hunger = Math.random() * 0.4; }
+    if (S.cands) for (const r of Object.keys(D.STAFF)) if (!S.cands[r]) S.cands[r] = Sim.candidates(r);
   }
   Sim.rank = (p) => p.role !== "doctor" ? D.STAFF[p.role].name : p.skill >= 5 ? "Consultant" : p.skill >= 3 ? "Doctor" : "Junior Doctor";
   Sim.borrow = function (v) { const room = LV().loanMax - S.loan; v = Math.min(v, room); if (v <= 0) return 0; S.loan += v; earn(v, "loan"); return v; };
   Sim.repay = function (v) { v = Math.min(v, S.loan, Math.max(0, S.money)); if (v <= 0) return 0; S.loan -= v; pay(v, "repay"); return v; };
-  Sim.courseCost = (p, kind) => kind === "psych" ? 2500 : 600 * p.skill;
+  Sim.courseCost = (p, kind) => kind === "psych" ? 2500 : kind === "surgeon" ? 3000 : 600 * p.skill;
   Sim.canCourse = (p, kind) => (p.role === "doctor" || p.role === "nurse") && p.state !== "course" && !p.fired &&
-    (kind === "psych" ? p.role === "doctor" && !p.psych && p.skill >= 3 : p.skill < 5);
+    (kind === "psych" ? p.role === "doctor" && !p.psych && p.skill >= 3 : kind === "surgeon" ? p.role === "doctor" && !p.surgeon && p.skill >= 3 : p.skill < 5);
   Sim.sendCourse = function (p, kind) {
     if (!Sim.canCourse(p, kind)) return false;
     pay(Sim.courseCost(p, kind), "training");
-    unassign(p); p.state = "course"; p.course = kind; p.courseUntil = S.day + (kind === "psych" ? 12 : 8); p.path = null; p.pose = null; p.restAt = null;
+    unassign(p); dropRest(p); p.classObj = 0; p.state = "course"; p.course = kind; p.courseUntil = S.day + (kind === "skill" ? 8 : 12); p.path = null; p.pose = null; p.restAt = null;
     return true;
   };
 
@@ -1214,7 +1371,7 @@
   }
 
   /* ---------- staff morale and pay rises ---------- */
-  function fairWage(p) { const d = D.STAFF[p.role]; return d.wage[0] + (d.wage[1] - d.wage[0]) * ((p.skill - 1) / 4) + (p.psych ? 250 : 0); }
+  function fairWage(p) { const d = D.STAFF[p.role]; return d.wage[0] + (d.wage[1] - d.wage[0]) * ((p.skill - 1) / 4) + (p.psych ? 150 : 0) + (p.surgeon ? 150 : 0); }
   function morale() {
     const rest = hasRoom("staff");
     for (const p of S.people) {
@@ -1274,7 +1431,7 @@
   }
   // emergencies: a group of patients with one known ailment, a time limit and a bonus
   function offerEmergency() {
-    const ks = knownDiseases(), ok = ks.filter((k) => hasRoom(DIS[k].cure));
+    const ks = knownDiseases(), ok = ks.filter((k) => hasRoom(DIS[k].cure) && (!DIS[k].op || hasRoom("ward")));
     const dk = U.pick(ok.length ? ok : ks); if (!dk) return;
     const n = U.randi(3, 4 + Math.min(4, Math.floor(S.day / 90))), days = 7 + n, bonus = Math.round(DIS[dk].fee * n * 0.9 / 100) * 100;
     fax({ kind: "emergency", dis: dk, n, days, bonus, title: "EMERGENCY!", text: `A coach of ${n} day-trippers has come down with ${DIS[dk].name}. Can Bedside Manor take them? Cure them all within ${days} days and the county pays a bonus of $${U.fmt(bonus)}.` + (hasRoom(DIS[dk].cure) ? "" : ` You will need a ${ROOMS[DIS[dk].cure].name}!`), yes: "Bring them in", no: "Turn them away" });
@@ -1286,7 +1443,8 @@
       spawnPatient(f.dis);
       const p = S.people[S.people.length - 1];
       p.emergency = true; p.cert = 1; p.known = true; p.x = S.ent.i + 0.5 + U.rand(-0.4, 0.4); p.y = S.bld.j1 + 0.6 + k * 0.3;
-      if (!joinQueue(p, DIS[f.dis].cure, true)) { p.state = "needRoom"; p.need = DIS[f.dis].cure; p.needSince = S.day; }
+      const to = cureRoom(p);
+      if (!joinQueue(p, to, true)) { p.state = "needRoom"; p.need = to; p.needSince = S.day; }
     }
     news(`The emergency patients are here: ${f.n} cases of ${DIS[f.dis].name}.`, "need");
   }
@@ -1300,7 +1458,7 @@
   // a very important visitor walks round and gives the hospital marks
   function startVip() {
     const name = U.pick(D.VIPS);
-    const p = { id: S.nextId++, kind: "vip", name, spr: U.pick(["pat9", "pat6", "pat2"]), x: S.spawn.i + 0.5, y: S.spawn.j + 0.5, dir: 0, flip: false, path: null,
+    const p = { id: S.nextId++, kind: "vip", name, spr: U.pick(["pat9", "pat6", "pat2", "pat14", "pat10"]), x: S.spawn.i + 0.5, y: S.spawn.j + 0.5, dir: 0, flip: false, path: null,
       state: "visit", stops: [], t: 0, walk: 0, speed: 1.5, seen: { litter: 0, broken: 0, wilted: 0, queue: 0, mood: 0, rooms: 0, looks: 0 } };
     const rs = S.rooms.filter((r) => !r.building);
     for (const r of U.shuffle ? U.shuffle(rs.slice()) : rs.slice().sort(() => Math.random() - 0.5)) { if (p.stops.length >= 7) break; const f = doorFront(r); p.stops.push({ i: f.i, j: f.j, r: r.id }); }
@@ -1332,7 +1490,7 @@
   function vipVerdict(p) {
     const v = p.seen, plants = S.objs.filter((o) => o.type === "plant");
     const wilted = plants.filter((o) => o.water < 0.3).length;
-    let sc = 52 + v.rooms * 2 + v.looks * 2 + v.mood * 4 - v.litter * 3 - v.broken * 10 - v.queue * 2 - wilted * 4 + Math.min(8, plants.length) + Math.min(6, S.objs.filter((o) => o.type === "bench").length);
+    let sc = 52 + v.rooms * 2 + v.looks * 2 + v.mood * 4 - v.litter * 3 - v.broken * 10 - v.queue * 2 - wilted * 4 + Math.min(8, plants.length) + Math.min(6, S.objs.filter((o) => o.type === "bench").length) + Math.min(8, S.objs.filter((o) => o.type === "statue").length * 4) - (S.mice || []).length * 3;
     sc = Math.round(U.clamp(sc, 0, 100));
     const name = p.name; S.vip = null;
     let text;
@@ -1362,7 +1520,7 @@
       if (p.state === "inRoom") continue;
       for (const q of S.people) {
         if (q.kind !== "patient" || q.infected || q.emergency || q.state === "home" || q.state === "inRoom" || q.cured) continue;
-        if (Math.abs(q.x - p.x) + Math.abs(q.y - p.y) > 1.8 || Math.random() > 0.08) continue;
+        if (Math.abs(q.x - p.x) + Math.abs(q.y - p.y) > 1.8 || Math.random() > (near(q, "gel") ? 0.02 : 0.08)) continue;
         if (q.disease !== S.epi.dis) { leaveQueueSafe(q); q.disease = S.epi.dis; q.cert *= 0.5; q.known = false; }
         q.infected = true;
       }
@@ -1384,7 +1542,7 @@
       const r = roomById(o.room);
       if (o.broken || o.wear > 0.9) {
         // boom
-        removeObj(o); if (r) { r.building = true; for (const p of S.people) if (p.queueRoom === r.id || p.room === r.id) { if (p.state === "inRoom" || p.state === "leaving") { p.room = 0; p.pose = null; p.useObj = 0; } leaveQueue(p); if (p.kind === "patient" && p.state !== "home") p.state = "decide"; } r.patient = 0; r.users = []; if (r.staff) { const st = S.people.find((q) => q.id === r.staff); if (st) unassign(st); } }
+        removeObj(o); if (r) { r.building = true; for (const p of S.people) if (p.queueRoom === r.id || p.room === r.id) { if (p.state === "inRoom" || p.state === "leaving") { p.room = 0; p.pose = null; p.useObj = 0; } leaveQueue(p); if (p.kind === "patient" && p.state !== "home") p.state = "decide"; } r.patient = 0; r.users = []; for (const id of [r.staff, r.staff2]) { const st = id && personById(id); if (st) unassign(st); } }
         pay(Math.round(ROOMS[r ? r.type : "scope"].cost * 0.35), "build"); repAdd(-15);
         news(`The ${OBJ[o.type].name} exploded! The room needs a new one (furnish it again).`, "bad");
         if (Sim.onBoom) Sim.onBoom(o);
@@ -1438,6 +1596,7 @@
       while (S.spawnAcc >= 1) { S.spawnAcc -= 1; spawnPatient(); }
     }
     for (const p of S.people) { if (p.kind === "patient") patientUpdate(p, dt); else if (p.kind === "vip") vipUpdate(p, dt); else staffUpdate(p, dt); }
+    if (S.mice.length) miceUpdate(dt);
     if (S.epi) spread(dt);
     if (S.people.some((p) => p.gone)) {
       for (const p of S.people) if (p.gone) { if (p.kind === "patient") { leaveQueue(p); freeSeat(p); const k = S.regQueue.indexOf(p.id); if (k >= 0) S.regQueue.splice(k, 1); } }
@@ -1450,10 +1609,48 @@
       for (const o of S.objs) if (o.type === "plant") o.water = Math.max(0, o.water - 0.5 / DAY / 8);
       if (S.people.some((p) => p.kind === "patient" && p.state === "queue" && roomById(p.queueRoom) && roomById(p.queueRoom).type === "gp") && !S.people.some((q) => q.kind === "staff" && q.role === "doctor")) pa("needGP");
       if (S.litter.length > 6) pa("litter");
+      mice();
     }
     for (const n of S.news) n.t += dt;
     if (Math.floor(S.day) !== before) newDay();
   };
+  /* ---------- mice: where nobody cleans up, somebody moves in ---------- */
+  function mice() {
+    if (S.litter.length > 4 && S.mice.length < Math.min(5, S.litter.length / 4) && Math.random() < 0.03) { const l = U.pick(S.litter); S.mice.push({ id: S.nextId++, x: l.i, y: l.j, tx: l.i, ty: l.j, t: 0 }); if (S.mice.length === 1) news("A mouse! Somebody should sweep the corridors. (Click it to catch it.)", "bad"); }
+    if (!S.litter.length && S.mice.length && Math.random() < 0.05) S.mice.shift();
+  }
+  function miceUpdate(dt) {
+    for (const m of S.mice) {
+      m.t -= dt;
+      const dx = m.tx - m.x, dy = m.ty - m.y, l = Math.hypot(dx, dy), st = dt * 3.2;
+      if (l > st) { m.x += dx / l * st; m.y += dy / l * st; m.run = true; m.dx = dx; m.dy = dy; continue; }
+      m.x = m.tx; m.y = m.ty; m.run = false;
+      if (m.t > 0) continue;
+      // on to a neighbouring tile that is free
+      const i = Math.floor(m.x), j = Math.floor(m.y), [di, dj] = U.pick(DIRS); m.t = Math.random() < 0.4 ? 0.6 + Math.random() * 2 : 0;
+      if (canStep(i, j, di, dj) && S.inside[idx(i + di, j + dj)] && !S.block[idx(i + di, j + dj)]) { m.tx = i + di + U.rand(0.2, 0.8); m.ty = j + dj + U.rand(0.2, 0.8); }
+      else m.t = 0.1;
+    }
+  }
+  Sim.catchMouse = function (m) { S.mice = S.mice.filter((q) => q !== m); S.stats.mice = (S.stats.mice || 0) + 1; earn(10, "bonus"); fxText(m.x, m.y, "+$10", "#9fe08a"); };
+
+  /* ---------- once a year: the awards ---------- */
+  function awards() {
+    const st = S.stats, last = S.awardStats || { cured: 0, failed: 0, left: 0, collapsed: 0 }, y = { cured: st.cured - last.cured, failed: st.failed - last.failed, left: st.left - last.left, collapsed: st.collapsed - last.collapsed };
+    S.awardStats = { cured: st.cured, failed: st.failed, left: st.left, collapsed: st.collapsed };
+    const list = [], give = (name, money, rp) => { list.push(`${name}${money ? ` ($${U.fmt(money)})` : ""}`); if (money > 0) earn(money, "bonus"); repAdd(rp); };
+    const rate = y.cured / Math.max(1, y.cured + y.failed + y.left);
+    if (y.cured >= 100) give(`Busiest Bandagers: ${y.cured} patients cured`, 5000, 10);
+    if (rate > 0.85) give("The Golden Thermometer for the best cure rate", 6000, 15);
+    if (y.collapsed === 0) give("Nobody Fell Over medal", 3000, 10);
+    if (S.objs.filter((o) => o.type === "plant" && o.water > 0.3).length >= 12) give("Greenest Corridor", 2000, 5);
+    if (S.litter.length < 3 && !S.mice.length) give("Shiniest Floor", 2000, 5);
+    const team = S.people.filter((q) => q.kind === "staff" && q.state !== "leave");
+    if (team.length >= 8 && team.reduce((a, q) => a + (q.morale || 0), 0) / team.length > 0.7) give("Happiest Tea Breaks", 2500, 5);
+    if (y.collapsed > 8) { list.push("The Wooden Stretcher for the most collapsed patients"); repAdd(-15); }
+    fax({ kind: "info", title: "THE AWARDS OF THE YEAR", text: list.length ? `The county looks back on a year at your hospital. ${list.join("; ")}.` : "The county looks back on a year at your hospital – and politely looks away again. No awards this time.", yes: "Thank you!" });
+    pa("award");
+  }
   function newDay() {
     const d = Math.floor(S.day);
     // wages and upkeep are paid daily, the report comes monthly
@@ -1462,6 +1659,9 @@
     // heating in winter, interest on the loan
     if (winter()) pay(S.objs.filter((o) => o.type === "radiator").length * 15 / MONTH, "heating");
     if (S.loan > 0) pay(S.loan * 0.012 / MONTH, "interest");
+    const st = S.objs.filter((o) => o.type === "statue").length; if (st) repAdd(0.12 * Math.min(2, st));
+    // new applicants every ten days, as long as there is a free chair in the waiting room
+    if (d % 10 === 0 && d % MONTH) for (const r of Object.keys(D.STAFF)) S.cands[r] = (S.cands[r] || []).concat(Sim.candidates(r)).slice(0, 3);
     morale();
     events(d);
     checkGoals();
@@ -1473,6 +1673,7 @@
     S.month = { in: {}, out: {}, cured: 0 };
     for (const r of Object.keys(D.STAFF)) S.cands[r] = Sim.candidates(r);
     if (LV().events.demands) demands();
+    if (S.history.length % 12 === 0) awards();
     if (Sim.onMonth) Sim.onMonth(S.history[S.history.length - 1]);
     const L = LV();
     if (L.months && S.history.length >= L.months && !S.won && !S.endless) { S.lost = true; S.lostWhy = "The year is over and the goals were not reached."; if (Sim.onEnd) Sim.onEnd(false); }

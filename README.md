@@ -733,11 +733,11 @@ Code: made with Godot 4.6.2 and exported for the web (WebGL 2, single-threaded);
 
 ### Bedside Manor
 
-Isometric hospital management game in the spirit of Theme Hospital: three hospitals, each bigger and harder than the last, are turned into homes for the strangely ailing. Painted comic look; every doctor, nurse, receptionist and handyman visibly works, patients walk, sit and queue, with announcements over the tannoy.
+Isometric hospital management game in the spirit of Theme Hospital: seven hospitals, each bigger and harder than the last, are turned into homes for the strangely ailing. Painted comic look; every doctor, nurse, cook, receptionist and handyman visibly works, patients walk, sit, eat, sleep and queue, every machine has its own animation, with announcements over the tannoy.
 
-- Draw rooms and place their equipment yourself – desk, couch, scanner, cubicles – and decorate with plants, benches, radiators and drinks machines; GP's office, examination room, Brain-o-Scope, pharmacy, psychiatry, Sunlamp Studio, Snoot Shrinker, toilets, staff room and a Research Lab that invents locked rooms and better treatments.
-- Hire doctors, nurses, receptionists and handymen in several looks; they tire, lose morale, ask for pay rises, go on courses and rise from junior doctor to consultant. Bank loans, prices, a guessing and break policy.
-- Faxes bring emergencies, visiting dignitaries, epidemics to declare or cover up and earthquakes; twelve odd ailments from Polka Pox to Honking Hooter; three difficulty levels.
+- Draw rooms and place their equipment yourself – desk, couch, scanner, cubicles – and decorate with plants, benches, radiators and drinks machines; GP's office, examination room, Brain-o-Scope, pharmacy, psychiatry, Sunlamp Studio, Snoot Shrinker, Thaw-o-Matic, Bubble Spa, Spin Doctor, Gravity Lab, Repaint Shop, two more diagnosis machines, ward and operating theatre, cafeteria, training room, toilets, staff room and a Research Lab that invents locked rooms and better treatments – 21 kinds of rooms.
+- Hire doctors, surgeons, nurses, cooks, receptionists and handymen in several looks; they tire, lose morale, ask for pay rises, learn on courses or in class and rise from junior doctor to consultant. Bank loans, prices, a casebook with a price for every ailment, a guessing and break policy, yearly awards.
+- Faxes bring emergencies, visiting dignitaries, epidemics to declare or cover up and earthquakes; 31 odd ailments from Polka Pox to Swallowed Alarm Clock and Topsy-Turvy; three difficulty levels.
 - Sandbox mode with free choice of hospital size, starting money, patient stream, research and how often each kind of event happens.
 
 See `games/bedside-manor/README.md`.
