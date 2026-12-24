@@ -3,7 +3,7 @@
 
 (function (XA) {
   const Store = XA.Store;
-  const A = (XA.Audio = { ctx: null, muted: Store.get("muted", false), musicVol: Store.get("musicVol", 0.7), sfxVol: Store.get("sfxVol", 0.8), ready: false });
+  const A = (XA.Audio = { ctx: null, muted: Store.get("mute", false), musicVol: Store.get("musicVol", 0.7), sfxVol: Store.get("sfxVol", 0.8), ready: false });
   const bufs = {}, last = {};
   let noise = null;
   const VOICE = 1.5; // loudness of the story teller
@@ -17,7 +17,7 @@
   };
 
   A.init = function () {
-    if (A.ctx) { if (A.ctx.state === "suspended") A.ctx.resume(); return; }
+    if (A.ctx) { if (A.ctx.state !== "running") A.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const c = (A.ctx = new AC());
     A.master = c.createGain(); const lim = c.createDynamicsCompressor(); lim.threshold.value = -8; lim.ratio.value = 8; lim.attack.value = 0.003; lim.release.value = 0.18; A.master.connect(lim); lim.connect(c.destination);
@@ -30,9 +30,10 @@
     if (A.want) { const w = A.want; A.want = null; A.playSong(w); }
   };
   function vols() { if (!A.ctx) return; const m = A.muted ? 0 : 1; A.musicBus.gain.value = m * A.musicVol * (A.duck ? 0.45 : 0.85); A.sfxBus.gain.value = m * A.sfxVol * 1.1; }
-  A.setMusicVol = (v) => { A.musicVol = v; Store.set("musicVol", v); vols(); };
-  A.setSfxVol = (v) => { A.sfxVol = v; Store.set("sfxVol", v); vols(); };
-  A.toggleMute = () => { A.muted = !A.muted; Store.set("muted", A.muted); vols(); };
+  const unmute = () => { if (A.muted) A.toggleMute(); };
+  A.setMusicVol = (v) => { unmute(); A.musicVol = v; Store.set("musicVol", v); vols(); };
+  A.setSfxVol = (v) => { unmute(); A.sfxVol = v; Store.set("sfxVol", v); vols(); };
+  A.toggleMute = () => { A.muted = !A.muted; Store.set("mute", A.muted); vols(); };
   A.setDuck = (d) => { if (A.duck !== d) { A.duck = d; vols(); } };
 
   A.sfx = function (name, vol = 1, pan = 0) {

@@ -71,7 +71,7 @@
   window.addEventListener("blur", () => { if (Main.state === "play") States.play.pause(); });
 
   /* ---------- Secret ---------- */
-  let typedBuf = "";
+  let typedBuf = "", spelt = false; // spelt: the key of this picture was the last letter of the word
   const SECRET = [68, 65, 89, 68, 82, 69, 65, 77].map((c) => String.fromCharCode(c)).join("");
   const PADSEQ = ["p12", "p12", "p13", "p13", "p14", "p15", "p14", "p15", "p1", "p0"].join(",");
   function toggleSecret() {
@@ -80,16 +80,17 @@
     A.sfx(G.cheat ? "star" : "dark");
   }
   function checkSecret() {
+    spelt = false;
     if (Main.state === "nameentry") { typedBuf = ""; return; }
     for (const ch of I.typed) typedBuf = (typedBuf + ch.toUpperCase()).slice(-12);
-    if (typedBuf.endsWith(SECRET)) { typedBuf = ""; toggleSecret(); }
+    if (typedBuf.endsWith(SECRET)) { typedBuf = ""; spelt = true; toggleSecret(); }
     if (I.seq.length >= 10 && I.seq.slice(-10).join(",") === PADSEQ) { I.seq.length = 0; toggleSecret(); }
   }
 
   function globalKeys() {
     if (Main.state === "nameentry") return;
     if (I.pressed.has("KeyF")) Main.toggleFullscreen();
-    if (I.pressed.has("KeyM")) A.toggleMute();
+    if (I.pressed.has("KeyM") && !spelt) A.toggleMute();
   }
 
   /* ---------- Loop ---------- */
@@ -111,6 +112,7 @@
     ctx.imageSmoothingEnabled = true;
     cur.draw(ctx);
     XA.UI.iris.draw(ctx);
+    if (A.muted) XA.UI.soundOff(ctx);
     ctx.restore();
     if (Main.scanlines) drawScanlines();
   }
