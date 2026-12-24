@@ -1,107 +1,3 @@
---- a/scripts/main.gd
-+++ b/scripts/main.gd
-@@ -29,15 +29,18 @@
- 
- func _ready() -> void:
- 	G.main = self; G.world = self; process_mode = Node.PROCESS_MODE_ALWAYS
--	we = WorldEnvironment.new(); env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color(0.030, 0.020, 0.034); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.62, 0.55, 0.70); env.ambient_light_energy = 0.42; env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_exposure = 1.08; env.tonemap_white = 1.6; env.adjustment_enabled = true; env.adjustment_saturation = 1.08; env.adjustment_contrast = 1.04; we.environment = env; add_child(we)
-+	we = WorldEnvironment.new(); env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color(0.030, 0.020, 0.034); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.62, 0.55, 0.70); env.ambient_light_energy = 0.42; env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_exposure = 0.9; env.tonemap_white = 1.9; env.adjustment_enabled = true; env.adjustment_saturation = 1.08; env.adjustment_contrast = 1.0; we.environment = env; add_child(we)
- 	eye = Eye.new(); add_child(eye); eye.current = true; var L := CanvasLayer.new(); L.layer = 1; add_child(L)
- 	for i in 2: halves.append(_pane(L))
- 	var q := _pane(L); pip_box = q[0]; pip_vp = q[1]; pip_eye = q[2]; hud = Hud.new(); add_child(hud); hud.visible = false; menu = Menu.new(); add_child(menu)
- 	_cover = ColorRect.new(); _cover.color = Hud.DARK; _cover.set_anchors_preset(Control.PRESET_FULL_RECT); _cover.visible = false; menu.add_child(_cover)
--	if G.quality < 0: G.quality = {RenderingDevice.DEVICE_TYPE_DISCRETE_GPU: 2, RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU: 1}.get(RenderingServer.get_video_adapter_type(), 1)
-+	if G.quality < 0: G.quality = 1
- 	apply_gfx()
- 	if G.args.has("shot") or G.args.has("test"): add_child((load("res://dev/bot.gd") as GDScript).new()); return
--	start_demo(); menu.title_page(); G.music("m_title"); await G.first_window(); G.first_window(1)
-+	start_demo(); menu.title_page(); G.music("m_title");
-+	for i in 3: await get_tree().process_frame
-+	menu.still = true
-+	if G.js: G.js.ready()
- func _pane(L: CanvasLayer) -> Array:
- 	var b := TextureRect.new(); b.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; b.stretch_mode = TextureRect.STRETCH_SCALE; b.visible = false; b.mouse_filter = Control.MOUSE_FILTER_IGNORE; L.add_child(b); var v := SubViewport.new(); v.render_target_update_mode = SubViewport.UPDATE_DISABLED; v.handle_input_locally = false; v.gui_disable_input = true; b.add_child(v); b.texture = v.get_texture(); v.world_3d = get_viewport().world_3d; var e := Eye.new(); v.add_child(e); e.current = true; return [b, v, e]
- func slot(pid: int) -> int: return (pid if G.hero == 0 else 1 - pid) if G.players == 2 else 0     # which player (0, 1) steers this thief
-@@ -51,7 +54,7 @@
- func start_demo() -> void:
- 	_clear(); demo = true; G.hush(); party = Party.new(); add_child(party); var pl: Dictionary = Data.PLACES[randi() % Data.PLACES.size()]; party.setup(pl, 5.0, 1, [["glove", "pudding", "marbles", "spring"], ["soot", "zap", "glue", "mallet"]], [2, 2]); party.ears = func(_r: int) -> float: return -99.0
- 	eye.party = party; eye.who = party.thieves[randi() % 2]; pip_eye.party = party; _layout(); party.house.set_shadows(G.quality > 0); _demo_t = 0
--	for i in 60 * 25: party.tick(0.05) if i % 3 == 0 else null
-+	for i in 160: party.tick(0.1)
- func begin(teach := false) -> void:
- 	state = "load"; get_tree().paused = false; menu.close(); hud.visible = false; _cover.visible = true
- 	for k in _cover.get_children(): k.queue_free()
-@@ -115,7 +118,7 @@
- 		else: views = [{"eye": eye, "rect": Rect2(Vector2.ZERO, S), "size": func() -> Vector2: return Vector2(S), "who": [0, 1]}]
- 	for i in 2:
- 		var b: TextureRect = halves[i][0]; b.visible = split; b.position = Vector2(S.x / 2 * i, 0); b.size = Vector2(S.x / 2, S.y); _fit(halves[i][1], b.size); halves[i][1].render_target_update_mode = SubViewport.UPDATE_ALWAYS if split else SubViewport.UPDATE_DISABLED
--	get_viewport().disable_3d = split
-+	get_viewport().disable_3d = split or menu.still and menu.page == "title"
- 	var m := 0xFFFFF & ~(1 << 10) & ~(1 << 11); eye.cull_mask = m | ((1 << (10 + G.hero)) if G.players == 1 and not demo else 0); halves[0][2].cull_mask = m | (1 << (10 + G.hero)); halves[1][2].cull_mask = m | (1 << (11 - G.hero)); pip_eye.cull_mask = m
- 	pip_rect = Rect2(S.x - 360, 84, 340, 212); pip_box.position = pip_rect.position; pip_box.size = pip_rect.size; _fit(pip_vp, pip_rect.size); pip_box.visible = pip_on; pip_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if pip_on else SubViewport.UPDATE_DISABLED
- 	if pip_on: views.append({"eye": pip_eye, "rect": pip_rect, "size": func() -> Vector2: return Vector2(pip_vp.size), "who": [], "pip": true})
-@@ -202,12 +205,13 @@
- 
- # ---------- picture quality
- func apply_gfx() -> void:
--	dyn = 1.0; var hi := G.quality; env.glow_enabled = hi >= 1; env.glow_intensity = 0.5; env.glow_bloom = 0.06; env.glow_hdr_threshold = 1.05; env.ssao_enabled = hi >= 2 and not G.is_gl(); env.ssao_radius = 0.7; env.ssao_intensity = 1.6; env.ssil_enabled = hi >= 3 and not G.is_gl()
-+	dyn = 1.0; var hi := G.quality; env.glow_enabled = hi >= 1; env.glow_intensity = 0.5; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.05; env.ssao_enabled = hi >= 2 and not G.is_gl(); env.ssao_radius = 0.7; env.ssao_intensity = 1.6; env.ssil_enabled = hi >= 3 and not G.is_gl()
- 	for v in [get_viewport(), halves[0][1], halves[1][1], pip_vp]: v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][hi]; v.positional_shadow_atlas_size = [1024, 2048, 4096, 4096][hi]
- 	if party: party.house.set_shadows(hi > 0)
- 	_scale()
- func _scale() -> void:
--	var s: float = G.res_scale if G.res_scale > 0 else dyn * [0.75, 1.0, 1.0, 1.0][G.quality]
-+	var px := Vector2(get_window().size); var most: float = [1.2e6, 2.4e6, 4.2e6, 9.0e6][G.quality]      # very fine screens: the 3D picture need not have every pixel
-+	var s: float = G.res_scale if G.res_scale > 0 else dyn * [0.75, 1.0, 1.0, 1.0][G.quality] * minf(1.0, sqrt(most / maxf(px.x * px.y, 1.0)))
- 	for v in [get_viewport(), halves[0][1], halves[1][1], pip_vp]: v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if G.is_gl() or s >= 0.99 else Viewport.SCALING_3D_MODE_FSR; v.scaling_3d_scale = s
- func _adapt(dt: float) -> void:
- 	if G.res_scale > 0 or state != "play" or testing(): return
---- a/scripts/menu.gd
-+++ b/scripts/menu.gd
-@@ -1,6 +1,7 @@
- class_name Menu extends CanvasLayer
- # title, setup of the evening, trap bag, season, rules, settings, pause, newspaper
- var root: Control
-+var still := false            # the title page needs no 3D behind its picture, once the shaders are ready
- var page := ""
- var back := Callable()
- var _row := 0
-@@ -34,8 +35,10 @@
- 		var r := ColorRect.new(); r.color = Hud.GOLD; r.size = Vector2(w, 1.5); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; put(r, x, y + k)
- 
- func title_page() -> void:
--	_new("title", 0.0); shade(0.0, 0.66, 0.96); put(label("Traps", 92, Hud.GOLD, Hud.F0), 56, 18); put(label("& Manners", 74, Hud.CREAM, Hud.F0), 58, 112); rule(60, 206, 400); put(label("Two master thieves. One elegant party.", 22, Hud.CREAM), 60, 220)
--	var v := column(44, 268, 400, 2); var f := button("A single evening", func() -> void: _row = 0; setup()); v.add_child(f); v.add_child(button("The season", func() -> void: season_page())); v.add_child(button("Rehearsal", func() -> void: G.players = 1; G.main.begin(true))); v.add_child(button("House rules", func() -> void: rules(0))); v.add_child(button("Settings", func() -> void: _row = 0; settings(title_page))); v.add_child(button("Controls", func() -> void: controls(title_page))); v.add_child(button("Quit", func() -> void: get_tree().quit()))
-+	_new("title", 0.0)
-+	var t := TextureRect.new(); t.texture = load("res://assets/ui/title.webp"); t.set_anchors_preset(Control.PRESET_FULL_RECT); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(t)
-+	shade(0.0, 0.5, 0.7); put(label("Traps", 92, Hud.GOLD, Hud.F0), 56, 18); put(label("& Manners", 74, Hud.CREAM, Hud.F0), 58, 112); rule(60, 206, 400); put(label("Two master thieves. One elegant party.", 22, Hud.CREAM), 60, 220)
-+	var v := column(44, 268, 400, 2); var f := button("A single evening", func() -> void: _row = 0; setup()); v.add_child(f); v.add_child(button("The season", func() -> void: season_page())); v.add_child(button("Rehearsal", func() -> void: G.players = 1; G.main.begin(true))); v.add_child(button("House rules", func() -> void: rules(0))); v.add_child(button("Settings", func() -> void: _row = 0; settings(title_page))); v.add_child(button("Controls", func() -> void: controls(title_page))); v.add_child(button("Fullscreen off" if G.fullscreen else "Fullscreen", func() -> void: G.fullscreen = not G.fullscreen; G.window()))
- 	(v.get_child(2) if not G.taught else f).grab_focus()
- 	put(label("v" + ProjectSettings.get_setting("application/config/version") + "   ·   CC-BY-SA 3.0  wagiminator.github.io", 16, Color(Hud.CREAM, 0.8)), 62, 684)
- 
-@@ -127,21 +130,18 @@
- 	_new("settings", 0.80 if ret != title_page else 0.86); back = ret; put(label("Settings", 46, Hud.GOLD, Hud.F0), 60, 18); rule(64, 80, 780); var pc := func(x: float) -> String: return "%d %%" % roundi(x * 100)
- 	var yn := func(x: bool) -> String: return "On" if x else "Off"
- 	var list := [
--		["Language / Sprache", "Deutsch" if G.lang == "de" else "English", func(_d: int) -> void: G.lang = "en" if G.lang == "de" else "de"],
- 		["Music", pc.call(G.vol_music), func(d: int) -> void: G.vol_music = clampf(G.vol_music + d * 0.1, 0, 1); G.volumes(), "slide"],
- 		["Sound effects", pc.call(G.vol_sfx), func(d: int) -> void: G.vol_sfx = clampf(G.vol_sfx + d * 0.1, 0, 1); G.volumes(), "slide"],
- 		["The butler's voice", pc.call(G.vol_voice), func(d: int) -> void: G.vol_voice = clampf(G.vol_voice + d * 0.1, 0, 1); G.volumes(), "slide"],
- 		["Graphics quality", Q[G.quality], func(d: int) -> void: G.quality = wrapi(G.quality + d, 0, 4); G.res_scale = 0.0; G.main.apply_gfx()],
- 		["3D resolution", "Automatic" if G.res_scale == 0.0 else pc.call(G.res_scale), func(d: int) -> void: var l := [0.0, 0.5, 0.6, 0.67, 0.77, 0.88, 1.0]; G.res_scale = l[wrapi(l.find(G.res_scale) + d, 0, l.size())]; G.main.apply_gfx()],
--		["Graphics interface (restarts the game)", "OpenGL" if G.is_gl() else "Vulkan", func(_d: int) -> void: G.switch_renderer(), "restart"],
- 		["Fullscreen", yn.call(G.fullscreen), func(_d: int) -> void: G.fullscreen = not G.fullscreen; G.window()],
--		["Vertical sync", yn.call(G.vsync), func(_d: int) -> void: G.vsync = not G.vsync; G.window()],
- 		["Show frame rate", yn.call(G.show_fps), func(_d: int) -> void: G.show_fps = not G.show_fps]]
- 	var v := rows(list, 48, 98, 800, 44, 23, func() -> void: settings(ret)); v.add_child(button("Back", func() -> void: _row = 0; ret.call(), 23))
- func controls(ret: Callable) -> void:
- 	_new("controls", 0.86); back = ret; put(label("Controls", 46, Hud.GOLD, Hud.F0), 60, 18); rule(64, 80, 1130); var g := GridContainer.new(); g.columns = 4; g.add_theme_constant_override("h_separation", 34); g.add_theme_constant_override("v_separation", 9); put(g, 64, 98)
- 	for h in ["Action", "Keyboard left", "Keyboard right", "Gamepad"]: g.add_child(label(h, 20, Hud.GOLD, Hud.F1))
--	for r in [["Walk; walk into doors to pass", "W A S D", "Arrow keys", "Left stick, D-pad"], ["Use: search, hide loot, take, disarm (hold)", "E", "Enter", "A"], ["Set the chosen trap", "F", ".", "X"], ["Choose a trap", "Q / R", "M / ,", "LB / RB"], ["Manners: bow, compliment or slap", "Space", "-", "B"], ["Sneak: silent, shows traps (hold)", "Left Shift, Ctrl", "Right Shift", "LT / RT"], ["Use your item", "C", "L", "Y"], ["Pause", "Esc, P", "Esc, P", "Start"]]:
-+	for r in [["Walk; walk into doors to pass", "W A S D", "Arrow keys", "Left stick, D-pad"], ["Use: search, hide loot, take, disarm (hold)", "E", "Enter", "A"], ["Set the chosen trap", "F", ".", "X"], ["Choose a trap", "Q / R", "M / ,", "LB / RB"], ["Manners: bow, compliment or slap", "Space", "-", "B"], ["Sneak: silent, shows traps (hold)", "Left Shift", "Right Shift", "LT / RT"], ["Use your item", "C", "L", "Y"], ["Pause", "Esc, P", "Esc, P", "Start"]]:
- 		for i in 4: g.add_child(label(r[i], 20, Hud.CREAM if i > 0 else Color(Hud.CREAM, 0.85), Hud.F2 if i == 0 else Hud.F1))
- 	para("Alone: both halves of the keyboard work, and so does the mouse. Left button: use. Right button: set a trap. Wheel: choose a trap.\nTwo players: with two gamepads each has one. With one gamepad the other player gets the keyboard. Without any, you share it.", 19, Color(Hud.CREAM, 0.8), 64, 474, 1100)
- 	var v := column(48, 600, 300); var b := button("Back", ret, 24); v.add_child(b); b.grab_focus()
 --- a/scripts/global.gd
 +++ b/scripts/global.gd
 @@ -1,15 +1,13 @@
@@ -299,3 +195,118 @@
  	if _vq.is_empty(): return
  	_vq[0][1] -= dt
  	if _vq[0][1] <= 0 and (not _vp.playing or not said.begins_with("v_butler")):
+--- a/scripts/main.gd
++++ b/scripts/main.gd
+@@ -29,15 +29,18 @@
+ 
+ func _ready() -> void:
+ 	G.main = self; G.world = self; process_mode = Node.PROCESS_MODE_ALWAYS
+-	we = WorldEnvironment.new(); env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color(0.030, 0.020, 0.034); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.62, 0.55, 0.70); env.ambient_light_energy = 0.42; env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_exposure = 1.08; env.tonemap_white = 1.6; env.adjustment_enabled = true; env.adjustment_saturation = 1.08; env.adjustment_contrast = 1.04; we.environment = env; add_child(we)
++	we = WorldEnvironment.new(); env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color(0.030, 0.020, 0.034); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.62, 0.55, 0.70); env.ambient_light_energy = 0.42; env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_exposure = 0.9; env.tonemap_white = 1.9; env.adjustment_enabled = true; env.adjustment_saturation = 1.08; env.adjustment_contrast = 1.0; we.environment = env; add_child(we)
+ 	eye = Eye.new(); add_child(eye); eye.current = true; var L := CanvasLayer.new(); L.layer = 1; add_child(L)
+ 	for i in 2: halves.append(_pane(L))
+ 	var q := _pane(L); pip_box = q[0]; pip_vp = q[1]; pip_eye = q[2]; hud = Hud.new(); add_child(hud); hud.visible = false; menu = Menu.new(); add_child(menu)
+ 	_cover = ColorRect.new(); _cover.color = Hud.DARK; _cover.set_anchors_preset(Control.PRESET_FULL_RECT); _cover.visible = false; menu.add_child(_cover)
+-	if G.quality < 0: G.quality = {RenderingDevice.DEVICE_TYPE_DISCRETE_GPU: 2, RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU: 1}.get(RenderingServer.get_video_adapter_type(), 1)
++	if G.quality < 0: G.quality = 1
+ 	apply_gfx()
+ 	if G.args.has("shot") or G.args.has("test"): add_child((load("res://dev/bot.gd") as GDScript).new()); return
+-	start_demo(); menu.title_page(); G.music("m_title"); await G.first_window(); G.first_window(1)
++	start_demo(); menu.title_page(); G.music("m_title");
++	for i in 3: await get_tree().process_frame
++	menu.still = true
++	if G.js: G.js.ready()
+ func _pane(L: CanvasLayer) -> Array:
+ 	var b := TextureRect.new(); b.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; b.stretch_mode = TextureRect.STRETCH_SCALE; b.visible = false; b.mouse_filter = Control.MOUSE_FILTER_IGNORE; L.add_child(b); var v := SubViewport.new(); v.render_target_update_mode = SubViewport.UPDATE_DISABLED; v.handle_input_locally = false; v.gui_disable_input = true; b.add_child(v); b.texture = v.get_texture(); v.world_3d = get_viewport().world_3d; var e := Eye.new(); v.add_child(e); e.current = true; return [b, v, e]
+ func slot(pid: int) -> int: return (pid if G.hero == 0 else 1 - pid) if G.players == 2 else 0     # which player (0, 1) steers this thief
+@@ -51,7 +54,7 @@
+ func start_demo() -> void:
+ 	_clear(); demo = true; G.hush(); party = Party.new(); add_child(party); var pl: Dictionary = Data.PLACES[randi() % Data.PLACES.size()]; party.setup(pl, 5.0, 1, [["glove", "pudding", "marbles", "spring"], ["soot", "zap", "glue", "mallet"]], [2, 2]); party.ears = func(_r: int) -> float: return -99.0
+ 	eye.party = party; eye.who = party.thieves[randi() % 2]; pip_eye.party = party; _layout(); party.house.set_shadows(G.quality > 0); _demo_t = 0
+-	for i in 60 * 25: party.tick(0.05) if i % 3 == 0 else null
++	for i in 160: party.tick(0.1)
+ func begin(teach := false) -> void:
+ 	state = "load"; get_tree().paused = false; menu.close(); hud.visible = false; _cover.visible = true
+ 	for k in _cover.get_children(): k.queue_free()
+@@ -115,7 +118,7 @@
+ 		else: views = [{"eye": eye, "rect": Rect2(Vector2.ZERO, S), "size": func() -> Vector2: return Vector2(S), "who": [0, 1]}]
+ 	for i in 2:
+ 		var b: TextureRect = halves[i][0]; b.visible = split; b.position = Vector2(S.x / 2 * i, 0); b.size = Vector2(S.x / 2, S.y); _fit(halves[i][1], b.size); halves[i][1].render_target_update_mode = SubViewport.UPDATE_ALWAYS if split else SubViewport.UPDATE_DISABLED
+-	get_viewport().disable_3d = split
++	get_viewport().disable_3d = split or menu.still and menu.page == "title"
+ 	var m := 0xFFFFF & ~(1 << 10) & ~(1 << 11); eye.cull_mask = m | ((1 << (10 + G.hero)) if G.players == 1 and not demo else 0); halves[0][2].cull_mask = m | (1 << (10 + G.hero)); halves[1][2].cull_mask = m | (1 << (11 - G.hero)); pip_eye.cull_mask = m
+ 	pip_rect = Rect2(S.x - 360, 84, 340, 212); pip_box.position = pip_rect.position; pip_box.size = pip_rect.size; _fit(pip_vp, pip_rect.size); pip_box.visible = pip_on; pip_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if pip_on else SubViewport.UPDATE_DISABLED
+ 	if pip_on: views.append({"eye": pip_eye, "rect": pip_rect, "size": func() -> Vector2: return Vector2(pip_vp.size), "who": [], "pip": true})
+@@ -151,7 +154,10 @@
+ 	if shots.size() > 4: shots.pop_back()
+ 
+ # ---------- every picture
++var _awake := false
+ func _process(dt: float) -> void:
++	var on := state in ["load", "play"]      # no screen saver while playing
++	if on != _awake: _awake = on; if G.js: G.js.awake(on)
+ 	if party and state in ["play", "menu", "end"]: _step(minf(dt, 0.1))
+ 	_adapt(dt)
+ func _step(dt: float) -> void:
+@@ -202,12 +208,13 @@
+ 
+ # ---------- picture quality
+ func apply_gfx() -> void:
+-	dyn = 1.0; var hi := G.quality; env.glow_enabled = hi >= 1; env.glow_intensity = 0.5; env.glow_bloom = 0.06; env.glow_hdr_threshold = 1.05; env.ssao_enabled = hi >= 2 and not G.is_gl(); env.ssao_radius = 0.7; env.ssao_intensity = 1.6; env.ssil_enabled = hi >= 3 and not G.is_gl()
++	dyn = 1.0; var hi := G.quality; env.glow_enabled = hi >= 1; env.glow_intensity = 0.5; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.05; env.ssao_enabled = hi >= 2 and not G.is_gl(); env.ssao_radius = 0.7; env.ssao_intensity = 1.6; env.ssil_enabled = hi >= 3 and not G.is_gl()
+ 	for v in [get_viewport(), halves[0][1], halves[1][1], pip_vp]: v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][hi]; v.positional_shadow_atlas_size = [1024, 2048, 4096, 4096][hi]
+ 	if party: party.house.set_shadows(hi > 0)
+ 	_scale()
+ func _scale() -> void:
+-	var s: float = G.res_scale if G.res_scale > 0 else dyn * [0.75, 1.0, 1.0, 1.0][G.quality]
++	var px := Vector2(get_window().size); var most: float = [1.2e6, 2.4e6, 4.2e6, 9.0e6][G.quality]      # very fine screens: the 3D picture need not have every pixel
++	var s: float = G.res_scale if G.res_scale > 0 else dyn * [0.75, 1.0, 1.0, 1.0][G.quality] * minf(1.0, sqrt(most / maxf(px.x * px.y, 1.0)))
+ 	for v in [get_viewport(), halves[0][1], halves[1][1], pip_vp]: v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if G.is_gl() or s >= 0.99 else Viewport.SCALING_3D_MODE_FSR; v.scaling_3d_scale = s
+ func _adapt(dt: float) -> void:
+ 	if G.res_scale > 0 or state != "play" or testing(): return
+--- a/scripts/menu.gd
++++ b/scripts/menu.gd
+@@ -1,6 +1,7 @@
+ class_name Menu extends CanvasLayer
+ # title, setup of the evening, trap bag, season, rules, settings, pause, newspaper
+ var root: Control
++var still := false            # the title page needs no 3D behind its picture, once the shaders are ready
+ var page := ""
+ var back := Callable()
+ var _row := 0
+@@ -34,8 +35,10 @@
+ 		var r := ColorRect.new(); r.color = Hud.GOLD; r.size = Vector2(w, 1.5); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; put(r, x, y + k)
+ 
+ func title_page() -> void:
+-	_new("title", 0.0); shade(0.0, 0.66, 0.96); put(label("Traps", 92, Hud.GOLD, Hud.F0), 56, 18); put(label("& Manners", 74, Hud.CREAM, Hud.F0), 58, 112); rule(60, 206, 400); put(label("Two master thieves. One elegant party.", 22, Hud.CREAM), 60, 220)
+-	var v := column(44, 268, 400, 2); var f := button("A single evening", func() -> void: _row = 0; setup()); v.add_child(f); v.add_child(button("The season", func() -> void: season_page())); v.add_child(button("Rehearsal", func() -> void: G.players = 1; G.main.begin(true))); v.add_child(button("House rules", func() -> void: rules(0))); v.add_child(button("Settings", func() -> void: _row = 0; settings(title_page))); v.add_child(button("Controls", func() -> void: controls(title_page))); v.add_child(button("Quit", func() -> void: get_tree().quit()))
++	_new("title", 0.0)
++	var t := TextureRect.new(); t.texture = load("res://assets/ui/title.webp"); t.set_anchors_preset(Control.PRESET_FULL_RECT); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(t)
++	shade(0.0, 0.5, 0.7); put(label("Traps", 92, Hud.GOLD, Hud.F0), 56, 18); put(label("& Manners", 74, Hud.CREAM, Hud.F0), 58, 112); rule(60, 206, 400); put(label("Two master thieves. One elegant party.", 22, Hud.CREAM), 60, 220)
++	var v := column(44, 268, 400, 2); var f := button("A single evening", func() -> void: _row = 0; setup()); v.add_child(f); v.add_child(button("The season", func() -> void: season_page())); v.add_child(button("Rehearsal", func() -> void: G.players = 1; G.main.begin(true))); v.add_child(button("House rules", func() -> void: rules(0))); v.add_child(button("Settings", func() -> void: _row = 0; settings(title_page))); v.add_child(button("Controls", func() -> void: controls(title_page))); v.add_child(button("Fullscreen off" if G.fullscreen else "Fullscreen", func() -> void: G.fullscreen = not G.fullscreen; G.window()))
+ 	(v.get_child(2) if not G.taught else f).grab_focus()
+ 	put(label("v" + ProjectSettings.get_setting("application/config/version") + "   ·   CC-BY-SA 3.0  wagiminator.github.io", 16, Color(Hud.CREAM, 0.8)), 62, 684)
+ 
+@@ -127,21 +130,18 @@
+ 	_new("settings", 0.80 if ret != title_page else 0.86); back = ret; put(label("Settings", 46, Hud.GOLD, Hud.F0), 60, 18); rule(64, 80, 780); var pc := func(x: float) -> String: return "%d %%" % roundi(x * 100)
+ 	var yn := func(x: bool) -> String: return "On" if x else "Off"
+ 	var list := [
+-		["Language / Sprache", "Deutsch" if G.lang == "de" else "English", func(_d: int) -> void: G.lang = "en" if G.lang == "de" else "de"],
+ 		["Music", pc.call(G.vol_music), func(d: int) -> void: G.vol_music = clampf(G.vol_music + d * 0.1, 0, 1); G.volumes(), "slide"],
+ 		["Sound effects", pc.call(G.vol_sfx), func(d: int) -> void: G.vol_sfx = clampf(G.vol_sfx + d * 0.1, 0, 1); G.volumes(), "slide"],
+ 		["The butler's voice", pc.call(G.vol_voice), func(d: int) -> void: G.vol_voice = clampf(G.vol_voice + d * 0.1, 0, 1); G.volumes(), "slide"],
+ 		["Graphics quality", Q[G.quality], func(d: int) -> void: G.quality = wrapi(G.quality + d, 0, 4); G.res_scale = 0.0; G.main.apply_gfx()],
+ 		["3D resolution", "Automatic" if G.res_scale == 0.0 else pc.call(G.res_scale), func(d: int) -> void: var l := [0.0, 0.5, 0.6, 0.67, 0.77, 0.88, 1.0]; G.res_scale = l[wrapi(l.find(G.res_scale) + d, 0, l.size())]; G.main.apply_gfx()],
+-		["Graphics interface (restarts the game)", "OpenGL" if G.is_gl() else "Vulkan", func(_d: int) -> void: G.switch_renderer(), "restart"],
+ 		["Fullscreen", yn.call(G.fullscreen), func(_d: int) -> void: G.fullscreen = not G.fullscreen; G.window()],
+-		["Vertical sync", yn.call(G.vsync), func(_d: int) -> void: G.vsync = not G.vsync; G.window()],
+ 		["Show frame rate", yn.call(G.show_fps), func(_d: int) -> void: G.show_fps = not G.show_fps]]
+ 	var v := rows(list, 48, 98, 800, 44, 23, func() -> void: settings(ret)); v.add_child(button("Back", func() -> void: _row = 0; ret.call(), 23))
+ func controls(ret: Callable) -> void:
+ 	_new("controls", 0.86); back = ret; put(label("Controls", 46, Hud.GOLD, Hud.F0), 60, 18); rule(64, 80, 1130); var g := GridContainer.new(); g.columns = 4; g.add_theme_constant_override("h_separation", 34); g.add_theme_constant_override("v_separation", 9); put(g, 64, 98)
+ 	for h in ["Action", "Keyboard left", "Keyboard right", "Gamepad"]: g.add_child(label(h, 20, Hud.GOLD, Hud.F1))
+-	for r in [["Walk; walk into doors to pass", "W A S D", "Arrow keys", "Left stick, D-pad"], ["Use: search, hide loot, take, disarm (hold)", "E", "Enter", "A"], ["Set the chosen trap", "F", ".", "X"], ["Choose a trap", "Q / R", "M / ,", "LB / RB"], ["Manners: bow, compliment or slap", "Space", "-", "B"], ["Sneak: silent, shows traps (hold)", "Left Shift, Ctrl", "Right Shift", "LT / RT"], ["Use your item", "C", "L", "Y"], ["Pause", "Esc, P", "Esc, P", "Start"]]:
++	for r in [["Walk; walk into doors to pass", "W A S D", "Arrow keys", "Left stick, D-pad"], ["Use: search, hide loot, take, disarm (hold)", "E", "Enter", "A"], ["Set the chosen trap", "F", ".", "X"], ["Choose a trap", "Q / R", "M / ,", "LB / RB"], ["Manners: bow, compliment or slap", "Space", "-", "B"], ["Sneak: silent, shows traps (hold)", "Left Shift", "Right Shift", "LT / RT"], ["Use your item", "C", "L", "Y"], ["Pause", "Esc, P", "Esc, P", "Start"]]:
+ 		for i in 4: g.add_child(label(r[i], 20, Hud.CREAM if i > 0 else Color(Hud.CREAM, 0.85), Hud.F2 if i == 0 else Hud.F1))
+ 	para("Alone: both halves of the keyboard work, and so does the mouse. Left button: use. Right button: set a trap. Wheel: choose a trap.\nTwo players: with two gamepads each has one. With one gamepad the other player gets the keyboard. Without any, you share it.", 19, Color(Hud.CREAM, 0.8), 64, 474, 1100)
+ 	var v := column(48, 600, 300); var b := button("Back", ret, 24); v.add_child(b); b.grab_focus()

@@ -62,6 +62,21 @@ const btPage = (() => {
   window.addEventListener("pointerdown", e => { if (e.pointerType === "mouse") catchIt(); }, true);
   document.addEventListener("pointerlockchange", () => { if (held && !caught()) { held = false; away(); } hint(); });
 
+  // ---------- the screen stays on while playing; the browser takes this back when the tab is hidden
+  let awakeWanted = false, lock = null, asking = false;
+  async function keep() {
+    if (!navigator.wakeLock || asking) return;
+    if (awakeWanted && !document.hidden && !lock) {
+      asking = true;
+      try { const l = await navigator.wakeLock.request("screen"); lock = l; l.addEventListener("release", () => { if (lock === l) lock = null; }); }
+      catch (e) { setTimeout(keep, 5000); }
+      asking = false;
+    }
+    if (!awakeWanted && lock) { const l = lock; lock = null; l.release().catch(() => {}); }
+  }
+  function awake(on) { awakeWanted = on; keep(); }
+  document.addEventListener("visibilitychange", keep);
+
   // ---------- another window or tab: the game takes a break
   const away = () => { if (api.onaway) api.onaway(); };
   window.addEventListener("blur", away);
@@ -132,7 +147,7 @@ const btPage = (() => {
     engine.startGame({ onProgress: progress }).catch(e => { console.error(e); fail("The flight had to be cancelled: the game could not be loaded. Please reload the page."); });
   }
 
-  const api = { start, ready, music: (n, f, l) => { music(n, f, l); }, volume, full, grab, pack, loaded, onfull: null, onaway: null, onsong: null, onpack: null, query: () => location.search.slice(1) };
+  const api = { start, ready, awake, music: (n, f, l) => { music(n, f, l); }, volume, full, grab, pack, loaded, onfull: null, onaway: null, onsong: null, onpack: null, query: () => location.search.slice(1) };
   return api;
 })();
 window.btPage = btPage;
