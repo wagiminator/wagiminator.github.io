@@ -11,9 +11,9 @@
      wall: true = wants to stand with its back against a wall */
   D.OBJ = {
     // corridor
-    // the counter is drawn facing the viewer, so it stands on a 2 x 2 square: receptionist at the back corner, patients at the front corner
-    reception:   { name: "Reception Desk", spr: "reception", fw: 2, fh: 2, cost: 1000, corridor: true, wall: false,
-                   use: { s: [[-1, -1], "stand"], p: [[2, 2], "stand"] }, staffDraw: [1.05, 1.05], info: "Patients register here. Needs a receptionist." },
+    // the counter is drawn facing the viewer, so it stands on a 3 x 3 square: receptionist at the back corner, patients at the front corner
+    reception:   { name: "Reception Desk", spr: "reception", fw: 3, fh: 3, cost: 1000, corridor: true, wall: false,
+                   use: { s: [[-1, -1], "stand"], p: [[2.6, 2.6], "stand"] }, staffDraw: [1.45, 1.45], info: "Patients register here. Needs a receptionist." },
     bench:       { name: "Bench", spr: "bench", fw: 2, fh: 1, cost: 80, corridor: true, inRooms: true, seats: [[0.17, 0.5], [0.5, 0.5], [0.83, 0.5]], seatPx: [[-49, -57.5], [-21, -47.5], [6, -36.5]], info: "Waiting patients sit here." },
     drinks:      { name: "Drinks Machine", spr: "drinks", fw: 1, fh: 1, cost: 300, corridor: true, use: { p: [[0, 1], "stand"] }, price: 20, info: "Thirsty patients buy a can – $20 a drink." },
     cooler:      { name: "Water Cooler", spr: "cooler", fw: 1, fh: 1, cost: 150, corridor: true, inRooms: true, use: { p: [[0, 1], "stand"] }, info: "Free water for thirsty patients." },
@@ -26,13 +26,13 @@
     gpdesk:      { name: "Desk", spr: "gpdesk", fw: 2, fh: 1, chair: "chair_doc", use: { s: [[0.5, -1], "sit"], p: [[0.5, 1], "stand"] } },
     cabinet:     { name: "Filing Cabinet", spr: "cabinet", fw: 1, fh: 1, cost: 150, rooms: ["gp", "exam", "scope", "psych"], tidy: true, info: "Tidy notes: treatments here go a little faster." },
     bookshelf:   { name: "Bookshelf", spr: "bookshelf", fw: 1, fh: 1, cost: 120, rooms: ["gp", "exam", "scope", "psych", "staff"], smart: true, info: "Reference books: a little more certainty in every diagnosis." },
-    couch:       { name: "Examination Couch", spr: "couch", fw: 2, fh: 1, sitPx: [-9, -53], liePx: [-16, -65], use: { p: [[0.5, 0], "lie"], s: [[0.5, 1], "stand"] } },
+    couch:       { name: "Examination Couch", spr: "couch", fw: 2, fh: 1, sitPx: [-9, -53], liePx: [-17, -74], lieRot: 6.5, use: { p: [[0.5, 0], "lie"], s: [[0.5, 1], "stand"] } },
     screen:      { name: "Privacy Screen", spr: "screen", fw: 2, fh: 1, cost: 90, rooms: ["gp", "exam", "scope", "pharmacy", "toilets"], cosy: true, info: "Patients feel more at ease in this room." },
     basin:       { name: "Wash Basin", spr: "basin", fw: 1, fh: 1, cost: 200, rooms: ["gp", "exam", "scope", "pharmacy", "psych", "sunlamp", "shrinker"], clean: true, info: "Clean hands: treatments here succeed a little more often." },
     scanner:     { name: "Brain-o-Scope", spr: "scanner", fw: 2, fh: 2, sitPx: [6, -33], machine: true, use: { p: [[0.5, 0.5], "in"], s: [[2, 0.5], "stand"] } },
     counter:     { name: "Pharmacy Counter", spr: "counter", fw: 2, fh: 1, use: { s: [[-1, 0.1], "stand"], p: [[0.5, 1], "stand"] } },
     medcab:      { name: "Medicine Cabinet", spr: "medcab", fw: 1, fh: 1, cost: 250, rooms: ["pharmacy", "gp"], clean: true, info: "Well stocked: treatments here succeed a little more often." },
-    chaise:      { name: "Chaise Longue", spr: "chaise", fw: 2, fh: 1, sitPx: [-10, -43], liePx: [-19, -46], use: { p: [[0.5, 0], "lie"] } },
+    chaise:      { name: "Chaise Longue", spr: "chaise", fw: 2, fh: 1, sitPx: [-10, -43], liePx: [-23, -49], use: { p: [[0.5, 0], "lie"] } },
     armchair:    { name: "Armchair", spr: "armchair", fw: 1, fh: 1, cost: 200, rooms: ["staff", "psych"], use: { s: [[0, 0], "sit"] }, seats: [[0.5, 0.5]], seatPx: [[-1, -27]], sitPx: [-1, -27], info: "One more comfy seat for tired staff." },
     sunlamp:     { name: "Sunlamp", spr: "sunlamp", fw: 2, fh: 2, sitPx: [32, -44], machine: true, use: { p: [[0.5, 0.5], "in"], s: [[2, 0.5], "stand"] } },
     shrinker:    { name: "Snoot Shrinker", spr: "shrinker", fw: 2, fh: 2, sitPx: [1, -45], machine: true, use: { p: [[0.5, 0.5], "in"], s: [[2, 0.5], "stand"] } },
