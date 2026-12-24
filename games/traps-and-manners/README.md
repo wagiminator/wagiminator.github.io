@@ -2,18 +2,18 @@
 
 A 3D comedy of thieves and traps for one or two players in the browser. Lord Barnaby Sett, a badger, and Madame Odette Vair, a stoat, plunder the same party on the same evening. Search the furniture, hide the loot in the laundry hampers and leave surprises for your rival: boxing gloves in drawers, pudding above doors, marbles on the parquet. But mind your manners, the guests are watching.
 
-This is the browser edition of the native game in the [PC-Games repository](https://github.com/wagiminator/PC-Games). **It is in German only**, texts and voices; the native version for Linux, Windows and macOS also speaks English.
+This is the browser edition of the native game in the [PC-Games repository](https://github.com/wagiminator/PC-Games). It is in English; the native version for Linux, Windows and macOS also speaks German.
 
 ## Features
 
 - **One trap leads to the next:** a boxing glove throws the victim onto the marbles, the marbles send him to the flypaper. Long chains pay best.
 - **Eleven traps** for furniture, doors and floors. Four kinds go into the bag of tricks and refill after a while.
 - **Manners:** guests see what happens in front of them. Bow to calm them down, slap your rival when nobody is around, and trade poisonous compliments when somebody is. Too much suspicion, and the butler shows you the door.
-- **Four places:** Plumley Manor with its secret passage, the rolling S.S. Marmelade, the Museum of Dubious Antiquities and the narrow Truffle Express.
+- **Four places:** Plumley Manor with its secret passage, the rolling S.S. Marmalade, the Museum of Dubious Antiquities and the narrow Truffle Express.
 - **Five events:** a power cut, the Charleston, a long speech, a mouse, a game of hide and seek. At eleven the treasure of the house is unveiled, at midnight only hidden loot counts.
 - **Four items** to find, from the false moustache to the forged letter.
 - **Two players on one screen:** two views while you are in different rooms, one when you meet. Or alone against a rival with three levels of cunning.
-- **A season** of four evenings, and a rehearsal ("Probe") that teaches the trade in a minute.
+- **A season** of four evenings, and a rehearsal that teaches the trade in a minute.
 - **The morning paper** prints the photos of the night.
 - Four levels of graphics quality; the 3D resolution adapts itself when the computer is too slow. Settings and the season are stored in the browser.
 
@@ -67,11 +67,12 @@ Alone you can use either side of the keyboard, and the mouse as well: the left b
 | File | Content |
 |---|---|
 | `index.html` | page with the loading screen |
+| `assets/` | icon, title picture and fonts of the loading screen |
 | `page.js` | unpacks and starts the engine, plays the music, full screen, pause when the window is left |
 | `engine/` | Godot 4.6.2 for the web (WebGL 2, single-threaded, so it needs no special server headers); the `.wasm` file is stored compressed |
 | `data/game.pck.gz` | scripts, models, textures and sounds of the game |
 | `music/` | six pieces of music, loaded when they are needed |
-| `source/` | what differs from the native game: `browser.patch`, the export preset and `build.sh`, which builds `engine/`, `data/` and `music/` from the [sources in PC-Games](https://github.com/wagiminator/PC-Games/tree/main/PC_TrapsAndManners/sources) |
+| `source/` | what differs from the native game: `browser.patch`, the export preset, the import settings of the title picture and `build.sh`, which builds `engine/`, `data/` and `music/` from the [sources in PC-Games](https://github.com/wagiminator/PC-Games/tree/main/PC_TrapsAndManners/sources) |
 | `licenses/` | licences of the engine and the fonts |
 
 ## Licence

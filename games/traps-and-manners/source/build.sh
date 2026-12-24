@@ -10,13 +10,11 @@ WORK=$(mktemp -d); GAME=$WORK/game; WEB=$WORK/web; mkdir -p "$WEB" "$OUT/engine"
 cp -r "$SRC" "$GAME"
 patch -d "$GAME" -p1 < "$HERE/browser.patch"
 cp "$HERE/export_presets.cfg" "$GAME/"
+cp "$OUT/assets/title.webp" "$HERE/title.webp.import" "$GAME/assets/ui/"
 
-# the English voices that have a German version stay out, the page plays the music
+# the German voices stay out, the page plays the music
 A=$GAME/assets/audio
-for f in "$A"/dv_*.ogg; do
-  n=$(basename "$f"); n=${n#d}
-  if [ -f "$A/$n" ]; then rm "$A/$n" "$A/$n.import"; fi
-done
+for f in "$A"/dv_*.ogg; do rm "$f" "$f.import"; done
 for f in "$A"/m_*.ogg; do mv "$f" "$OUT/music/"; rm "$f.import"; done
 
 "$GODOT" --headless --path "$GAME" --import
