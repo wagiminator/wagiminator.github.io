@@ -72,6 +72,7 @@
   /* ---------- Secret ---------- */
   let typedBuf = "";
   const SECRET = [66, 73, 84, 77, 65, 80].map((c) => String.fromCharCode(c)).join("");
+  const SPELT = SECRET.slice(0, 4); // up to here the mute key belongs to the word
   const PADSEQ = ["p12", "p12", "p13", "p13", "p14", "p15", "p14", "p15", "p1", "p0"].join(",");
   function toggleSecret() {
     G.cheat = !G.cheat;
@@ -88,7 +89,7 @@
   function globalKeys() {
     if (Main.state === "nameentry") return;
     if (I.pressed.has("KeyF")) Main.toggleFullscreen();
-    if (I.pressed.has("KeyM")) A.toggleMute();
+    if (I.pressed.has("KeyM") && !typedBuf.endsWith(SPELT)) A.toggleMute();
   }
 
   /* ---------- Loop ---------- */
@@ -125,6 +126,7 @@
     ctx.save();
     if (sx || sy) { ctx.beginPath(); ctx.rect(-30, -30, W + 60, H + 60); ctx.clip(); }
     cur.draw(ctx);
+    if (A.muted) XA.UI.soundOff(ctx);
     if (Fx.flash > 0.01) { ctx.fillStyle = `rgba(${Fx.flashRGB},${Math.min(1, Fx.flash)})`; ctx.fillRect(-30, -30, W + 60, H + 60); }
     ctx.restore();
     // hide what the shake moved into the letterbox

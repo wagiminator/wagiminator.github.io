@@ -146,7 +146,7 @@
 
   /* ---------- Audio graph ---------- */
   A.init = function () {
-    if (A.ctx) { if (A.ctx.state === "suspended") A.ctx.resume(); return; }
+    if (A.ctx) { if (A.ctx.state !== "running") A.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const ctx = (A.ctx = new AC());
@@ -174,8 +174,9 @@
     if (A.pendingSong) { const s = A.pendingSong; A.pendingSong = null; A.playSong(s); }
   };
 
-  A.setMusicVol = (v) => { A.musicVol = v; Store.set("musicVol", v); if (A.musicBus) A.musicBus.gain.value = v * 0.5; };
-  A.setSfxVol = (v) => { A.sfxVol = v; Store.set("sfxVol", v); if (A.sfxBus) A.sfxBus.gain.value = v; };
+  const unmute = () => { if (A.muted) A.toggleMute(); };
+  A.setMusicVol = (v) => { unmute(); A.musicVol = v; Store.set("musicVol", v); if (A.musicBus) A.musicBus.gain.value = v * 0.5; };
+  A.setSfxVol = (v) => { unmute(); A.sfxVol = v; Store.set("sfxVol", v); if (A.sfxBus) A.sfxBus.gain.value = v; };
   A.toggleMute = () => {
     A.muted = !A.muted;
     if (A.master) A.master.gain.setTargetAtTime(A.muted ? 0 : 1, A.ctx.currentTime, 0.02);
