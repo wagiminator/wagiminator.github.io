@@ -15,6 +15,10 @@
   function txt(ctx, s, x, y, size, color = "#fff", align = "center", weight = 700, font = FONT) {
     ctx.font = `${weight} ${size}px ${font}`; ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillStyle = color; ctx.fillText(s, x, y);
   }
+  XA.UI.soundOff = (ctx) => {
+    const s = "SOUND OFF · M turns it on"; ctx.font = `600 16px ${BODY}`; const w = ctx.measureText(s).width + 16;
+    ctx.fillStyle = "rgba(10,6,4,0.8)"; ctx.fillRect(W - 12 - w, H - 52, w, 24); txt(ctx, s, W - 20, H - 39, 16, "#ffd98a", "right", 600, BODY);
+  };
   function glowTxt(ctx, s, x, y, size, color, glow, blur = 18, align = "center") {
     ctx.save(); ctx.shadowColor = glow; ctx.shadowBlur = blur; txt(ctx, s, x, y, size, color, align, 900); ctx.restore();
   }

@@ -157,7 +157,7 @@
 
   /* ---------- Audio graph ---------- */
   A.init = function () {
-    if (A.ctx) { if (A.ctx.state === "suspended") A.ctx.resume(); return; }
+    if (A.ctx) { if (A.ctx.state !== "running") A.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const ctx = (A.ctx = new AC());
@@ -188,8 +188,9 @@
     if (A.pendingSong) { const s = A.pendingSong; A.pendingSong = null; A.playSong(s); }
   };
 
-  A.setMusicLvl = (n) => { A.musicLvl = n; A.musicVol = n * MUSIC_STEP; Store.set("musicLvl", n); if (A.musicBus) A.musicBus.gain.value = A.musicVol * 0.5; Mus.vol(); };
-  A.setSfxLvl = (n) => { A.sfxLvl = n; A.sfxVol = n * SFX_STEP; Store.set("sfxLvl", n); if (A.sfxBus) A.sfxBus.gain.value = A.sfxVol; };
+  const unmute = () => { if (A.muted) A.toggleMute(); };
+  A.setMusicLvl = (n) => { unmute(); A.musicLvl = n; A.musicVol = n * MUSIC_STEP; Store.set("musicLvl", n); if (A.musicBus) A.musicBus.gain.value = A.musicVol * 0.5; Mus.vol(); };
+  A.setSfxLvl = (n) => { unmute(); A.sfxLvl = n; A.sfxVol = n * SFX_STEP; Store.set("sfxLvl", n); if (A.sfxBus) A.sfxBus.gain.value = A.sfxVol; };
   A.toggleMute = () => {
     A.muted = !A.muted;
     if (A.master) A.master.gain.setTargetAtTime(A.muted ? 0 : 1, A.ctx.currentTime, 0.02);
