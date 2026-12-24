@@ -68,7 +68,7 @@ Alone you can use either side of the keyboard, and the mouse as well: the left b
 |---|---|
 | `index.html` | page with the loading screen |
 | `assets/` | icon, title picture and fonts of the loading screen |
-| `page.js` | unpacks and starts the engine, plays the music, full screen, pause when the window is left |
+| `page.js` | unpacks and starts the engine, plays the music, full screen, pause when the window is left, keeps the screen on while playing |
 | `engine/` | Godot 4.6.2 for the web (WebGL 2, single-threaded, so it needs no special server headers); the `.wasm` file is stored compressed |
 | `data/game.pck.gz` | scripts, models, textures and sounds of the game |
 | `music/` | six pieces of music, loaded when they are needed |

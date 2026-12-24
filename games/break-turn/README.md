@@ -76,7 +76,7 @@ The speeds and characters are tuned for a balanced game. They follow the real ai
 | File | Content |
 |---|---|
 | `index.html` | page with the loading screen |
-| `page.js` | unpacks and starts the engine, fetches the aircraft, plays the music, full screen, mouse, pause when the window is left |
+| `page.js` | unpacks and starts the engine, fetches the aircraft, plays the music, full screen, mouse, pause when the window is left, keeps the screen on while playing |
 | `assets/` | icon, title picture and fonts of the loading screen |
 | `engine/` | Godot 4.6.2 for the web (WebGL 2, single-threaded, so it needs no special server headers); the `.wasm` file is stored compressed |
 | `data/game.pck.gz` | scripts, shaders, sounds and everything that every fight needs |
