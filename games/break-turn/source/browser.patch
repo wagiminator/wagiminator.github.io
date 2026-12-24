@@ -307,7 +307,7 @@
  	if battle: battle.queue_free(); battle = null
  	if cam: cam.queue_free(); cam = null
  	if world: world.queue_free(); world = null; _wkey = ""
-@@ -77,23 +101,31 @@
+@@ -77,11 +101,11 @@
  	else: menu.title_page()
  func pause() -> void:
  	if state != "fight": return
@@ -321,13 +321,9 @@
  func _quiet(q: bool) -> void: AudioServer.set_bus_mute(AudioServer.get_bus_index("World"), q)
  func view_changed() -> void: if cam and cam.pit: cam.set_view(G.view == 1)
  func _unhandled_input(e: InputEvent) -> void:
- 	if e.is_action_pressed("pause") and state == "fight": pause(); get_viewport().set_input_as_handled()
- func _notification(w: int) -> void: if w == NOTIFICATION_APPLICATION_FOCUS_OUT and state == "fight" and not _testing(): pause()
+@@ -90,10 +114,15 @@
  
-+var _awake := false
  func _process(dt: float) -> void:
-+	var on := state in ["load", "fight"]      # no screen saver while playing
-+	if on != _awake: _awake = on; if G.js: G.js.awake(on)
  	if state == "menu" and menu.page == "setup":
 +		_idle += dt
 +		if _idle > 1.2 and _idle < 99:      # a moment without a change: fetch what will most likely be needed
@@ -342,7 +338,7 @@
  func tick(dt: float) -> void:
  	dt = minf(dt, 0.1); var n := maxi(1, ceili(dt / 0.0201)); var h := dt / n
  	if state == "fight": cam.control(dt)
-@@ -105,14 +137,16 @@
+@@ -105,14 +134,16 @@
  	for p in battle.planes: p.draw(dt)
  	battle.fx.draw(dt); hud.update(dt); G.loop("wind", -16.0 + 14.0 * clampf(battle.player.speed / battle.player.vmax - 0.5, 0, 0.7) if battle.player.alive and cam.cockpit else -26.0)
  	if battle.over != "" and state == "fight" and battle.over_t > (4.5 if battle.over == "won" else 3.5):
@@ -359,8 +355,16 @@
 +	var s: float = G.res_scale if G.res_scale > 0 else dyn * [0.77, 1.0, 1.0, 1.0][G.quality] * minf(1.0, sqrt(most / maxf(px.x * px.y, 1.0)))
 +	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if G.is_gl() or s >= 0.99 else Viewport.SCALING_3D_MODE_FSR; get_viewport().scaling_3d_scale = s
  func _adapt(dt: float) -> void:      # automatic resolution: down below 48 pictures per second, up again above 57
+ 	_awake(not state in ["menu", "pause"])
  	if G.res_scale > 0 or state != "fight" or _testing(): return
- 	_dt_avg = lerpf(_dt_avg, dt, 0.04); _dy += dt
+@@ -124,4 +155,6 @@
+ # the screen saver stays away during the flight and may come in the start menu and in the pause
+ var _kept := false
+ func _awake(on: bool) -> void:
+-	if on != _kept: _kept = on; DisplayServer.screen_set_keep_on(on)
++	if on == _kept: return
++	_kept = on
++	if G.js: G.js.awake(on)      # Godot leaves this to the page
 --- a/scripts/menu.gd
 +++ b/scripts/menu.gd
 @@ -30,11 +30,11 @@

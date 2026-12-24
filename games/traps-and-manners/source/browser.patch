@@ -237,18 +237,18 @@
  	var m := 0xFFFFF & ~(1 << 10) & ~(1 << 11); eye.cull_mask = m | ((1 << (10 + G.hero)) if G.players == 1 and not demo else 0); halves[0][2].cull_mask = m | (1 << (10 + G.hero)); halves[1][2].cull_mask = m | (1 << (11 - G.hero)); pip_eye.cull_mask = m
  	pip_rect = Rect2(S.x - 360, 84, 340, 212); pip_box.position = pip_rect.position; pip_box.size = pip_rect.size; _fit(pip_vp, pip_rect.size); pip_box.visible = pip_on; pip_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if pip_on else SubViewport.UPDATE_DISABLED
  	if pip_on: views.append({"eye": pip_eye, "rect": pip_rect, "size": func() -> Vector2: return Vector2(pip_vp.size), "who": [], "pip": true})
-@@ -151,7 +154,10 @@
- 	if shots.size() > 4: shots.pop_back()
- 
- # ---------- every picture
-+var _awake := false
- func _process(dt: float) -> void:
-+	var on := state in ["load", "play"]      # no screen saver while playing
-+	if on != _awake: _awake = on; if G.js: G.js.awake(on)
- 	if party and state in ["play", "menu", "end"]: _step(minf(dt, 0.1))
- 	_adapt(dt)
+@@ -158,7 +161,9 @@
+ # the screen saver stays away during the game and may come in the start menu and in the pause
+ var _kept := false
+ func _awake(on: bool) -> void:
+-	if on != _kept: _kept = on; DisplayServer.screen_set_keep_on(on)
++	if on == _kept: return
++	_kept = on
++	if G.js: G.js.awake(on)      # Godot leaves this to the page
  func _step(dt: float) -> void:
-@@ -202,12 +208,13 @@
+ 	var g := dt
+ 	if slowmo > 0: slowmo -= dt; g = dt * 0.45
+@@ -207,12 +212,13 @@
  
  # ---------- picture quality
  func apply_gfx() -> void:
