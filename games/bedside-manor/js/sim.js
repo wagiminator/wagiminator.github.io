@@ -1529,7 +1529,8 @@
       if (!placed) { S.money += OBJ[o.type].cost || 0; news(`The ${OBJ[o.type].name} no longer fits its room and was paid back.`); }
     }
   }
-  // games saved before the reception desk got its square floor area: the desk moves onto a 2 x 2 spot next to where it stood
+  // games saved before the reception desk got its square floor area: now 3 x 3 tiles; the desk moves
+  // to the nearest place where it fits
   function fixOldDesks() {
     for (const o of S.objs.filter((q) => q.type === "reception")) {
       const [fw, fh] = foot(o);
@@ -1539,10 +1540,13 @@
       for (let k = 0; k < S.block.length; k++) if (S.block[k] === o.id) S.block[k] = 0;
       const old = { i: o.i, j: o.j, id: o.id }, staff = o.staff;
       S.objs.splice(S.objs.indexOf(o), 1);
-      const tries = [[0, 0], [1, 0], [0, -1], [1, -1], [-1, 0], [0, 1], [-1, -1], [2, 0], [2, -1]];
+      const tries = [], money = S.money, out = S.month.out.build;
+      for (const turn of [o.turn, !o.turn]) for (let dj = -7; dj <= 6; dj++) for (let di = -7; di <= 6; di++) tries.push([di, dj, turn, Math.hypot(di + 0.5, dj + 0.5) + (turn !== o.turn ? 0.3 : 0)]);
+      tries.sort((a, b) => a[3] - b[3]);
       let placed = null;
-      S.money += OBJ.reception.cost;
-      for (const [di, dj] of tries) { const r = Sim.placeObj("reception", old.i + di, old.j + dj, o.turn); if (r.ok) { placed = r.obj; break; } }
+      S.money = 1e9;   // the move costs nothing
+      for (const [di, dj, turn] of tries) { const r = Sim.placeObj("reception", old.i + di, old.j + dj, turn); if (r.ok) { placed = r.obj; break; } }
+      S.money = money + (placed ? 0 : OBJ.reception.cost); S.month.out.build = out;
       if (placed) {
         // the desk keeps its number, so the receptionist stays at it
         for (let k = 0; k < S.block.length; k++) if (S.block[k] === placed.id) S.block[k] = old.id;

@@ -215,7 +215,7 @@
   /* ---------- people ---------- */
   const SEAT_UP = { sit: 0, lie: 12, in: 6 };
   // doctors and nurses visibly at work while a patient is being seen to in their room
-  let clock = 0;
+  let clock = 0, frameDt = 0;
   function working(p) {
     if (p.kind !== "staff") return false;
     // the handyman with his spanner at a machine
@@ -250,7 +250,7 @@
   }
   function shadow(c, x, y, rx, ry, a = 0.25) { c.fillStyle = `rgba(30,20,40,${a})`; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, U.TAU); c.fill(); }
   // where a sitting person's seat is on the screen: the painted seat of a bench, sofa or chair
-  const HIPS = (XA.SPRITES && XA.SPRITES.hips) || {};
+  const HIPS = (XA.SPRITES && XA.SPRITES.hips) || {}, NOSE = (XA.SPRITES && XA.SPRITES.nose) || {};
   // depth of a point on the floor: everything on one tile lies after that tile's back walls (key i+j+0.5)
   // and before its front walls (i+j+1.5); inside the tile the order follows x+y
   function tileKey(x, y) { const fi = Math.floor(x), fj = Math.floor(y); return fi + fj + 1 + ((x - fi) + (y - fj) - 1) * 0.1; }
@@ -280,7 +280,7 @@
     }
     if ((p.pose === "lie" || p.pose === "in") && p.useObj) {
       const o = Sim.objById(p.useObj), d = o && OBJ[o.type];
-      if (p.pose === "lie" && d && d.liePx && F[`${p.spr}_fl`]) { const [x, y] = seatAt(o, d.liePx); return { x, y, o, lying: true }; }
+      if (p.pose === "lie" && d && d.liePx && F[`${p.spr}_fl`]) { const [x, y] = seatAt(o, d.liePx); return { x, y, o, lying: true, rot: (d.lieRot || 0) * Math.PI / 180 }; }
       if (d && d.sitPx) { const [x, y] = seatAt(o, d.sitPx); return { x, y, o }; }
     }
     return null;
@@ -293,12 +293,13 @@
     const sp = seatPoint(p);
     let flip = p.flip;
     // the receptionist stands right at the inner edge of the counter (her tile is the one behind it)
-    if (!sp && p.kind === "staff" && p.state === "duty" && p.job && !p.path) {
-      const o = Sim.objById(p.job), d = o && OBJ[o.type];
-      if (d && d.staffDraw) {
-        const [a, b2] = Array.isArray(d.staffDraw) ? d.staffDraw : [0, d.staffDraw];
-        [x, y] = R.toScreen(p.x + (o.turn ? b2 : a), p.y + (o.turn ? a : b2));
-      }
+    // she walks in and out of it
+    if (p.role === "receptionist") {
+      const o = !sp && p.state === "duty" && p.job && !p.path ? Sim.objById(p.job) : null, d = o && OBJ[o.type];
+      if (d && d.staffDraw) p._desk = o.turn ? [d.staffDraw[1], d.staffDraw[0]] : d.staffDraw;
+      const k0 = p._in || 0, k = (p._in = U.clamp(k0 + (d && d.staffDraw ? 1.1 : -1.1) * frameDt, 0, 1));
+      if (k > 0 && p._desk) [x, y] = R.toScreen(p.x + p._desk[0] * k, p.y + p._desk[1] * k);
+      if (k !== k0) { p.moving = true; p.walk = (p.walk || 0) + Math.abs(k - k0) * 1.6; if (k > k0) p.back = false; }
     }
     if (sp) {
       flip = !!sp.o.turn;   // on a seat one looks the way the seat faces
@@ -316,12 +317,15 @@
     const f = F[key];
     if (!f) return;
     c.save(); c.translate(x + ox, y + oy); c.scale((flip ? -1 : 1) * sx * z, z);
+    if (sp && sp.rot) c.rotate(sp.rot);
     if (atlas) c.drawImage(pages[f[0]], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]);
     c.restore();
     // signs and marks belong to the head; of a lying person it is at the upper end of the picture
     let fh = -f[6];
-    if (sp && sp.lying) { x += (flip ? 20 : -20) * z; y += (f[6] + 20) * z; fh = 20; }
-    if (dd && R.showFx) diseaseFx(c, p, dd, x + ox, y + oy, fh * z, t, z, sp && sp.lying ? (flip ? -1 : 1) : 0);
+    const turned = (px, py) => { const r = (sp && sp.rot) || 0, c1 = Math.cos(r), s1 = Math.sin(r); return [x + ox + (flip ? -1 : 1) * (px * c1 - py * s1) * z, y + oy + (px * s1 + py * c1) * z]; };
+    const nose = NOSE[key] && turned(NOSE[key][0], NOSE[key][1]);
+    if (sp && sp.lying) { [x, y] = turned(-20, f[6] + 20); fh = 20; }
+    if (dd && R.showFx) diseaseFx(c, p, dd, x + ox, y + oy, fh * z, t, z, sp && sp.lying ? (flip ? -1 : 1) : 0, nose);
     if (p.kind === "patient" && p.happy < 0.3 && p.state !== "home" && Math.floor(t * 2 + p.id) % 4 === 0) spr(c, "steam", x + 10 * z, y - fh * z - 4 * z, z * 0.8);
     if (p.kind === "patient" && p.cured && p.state === "home") spr(c, "heart", x, y - (fh + 10) * z - Math.sin(t * 4) * 2 * z, z * 0.8);
     const top = y - (fh + 8) * z;
@@ -340,7 +344,7 @@
     if (p.kind === "staff" && p.fatigue > 0.72) { c.fillStyle = "rgba(255,255,255,0.9)"; c.font = `800 ${12 * z}px Nunito, sans-serif`; c.textAlign = "center"; c.fillText("z", x + 10 * z, y - (fh + 4 - Math.sin(t * 3) * 3) * z); }
   }
   // the visible signs of each disease
-  function diseaseFx(c, p, dd, x, y, hgt, t, z, lying = 0) {
+  function diseaseFx(c, p, dd, x, y, hgt, t, z, lying = 0, nose = null) {
     const head = y - hgt + 8 * z, dir = lying || (p.flip ? 1 : -1), fwd = p.back && !lying ? 0 : 1;
     switch (dd.fx) {
       case "cloud": {
@@ -351,7 +355,7 @@
         break;
       }
       case "nose": {
-        if (fwd) { c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = `rgba(255,90,90,${0.25 + 0.15 * Math.sin(t * 4 + p.id)})`; c.beginPath(); c.arc(x + dir * 5 * z, head + (lying ? 1 : 6) * z, 9 * z, 0, U.TAU); c.fill(); c.restore(); spr(c, "nose", x + dir * 5 * z, head + (lying ? 5 : 11) * z, z * 0.75); }
+        if (nose) { c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = `rgba(255,90,90,${0.25 + 0.15 * Math.sin(t * 4 + p.id)})`; c.beginPath(); c.arc(nose[0], nose[1], 9 * z, 0, U.TAU); c.fill(); c.restore(); spr(c, "nose", nose[0], nose[1] + 4.2 * z, z * 0.75); }
         break;
       }
       case "dots": {
@@ -386,7 +390,7 @@
   }
 
   /* ---------- furniture ---------- */
-  function objKey(o) { const [fw, fh] = Sim.foot(o); return o.i + fw + o.j + fh - 1; }
+  function objKey(o) { const [fw, fh] = Sim.foot(o); return o.i + o.j + Math.max(fw, fh); }
   // things of the same depth: whatever stands beyond the near edge of a longer piece is drawn after it
   function objKeys(objs) {
     const keys = new Map(), same = new Map();
@@ -428,7 +432,7 @@
   /* ---------- the frame ---------- */
   R.showFx = true;
   R.draw = function (c, t, opt = {}) {
-    clock = t;
+    frameDt = U.clamp(t - clock, 0, 0.1); clock = t;
     const S = Sim.S, z = R.cam.z;
     c.fillStyle = "#6f9a4a"; c.fillRect(0, 0, W, H);
     if (floors && floorVer !== S.mapVer) buildFloor();
