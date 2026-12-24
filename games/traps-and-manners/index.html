@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Traps &amp; Manners – Komödie für zwei Meisterdiebe im Browser</title>
+  <meta name="description" content="Traps &amp; Manners: Zwei Meisterdiebe auf demselben feinen Fest. Beute verstecken, Fallen stellen, dem Butler ausweichen und dabei Haltung bewahren. Deutsches 3D-Spiel im Browser, allein oder zu zweit an einem Bildschirm.">
+  <!-- seo: written by _tools/seo.py -->
+  <link rel="canonical" href="https://wagiminator.github.io/games/traps-and-manners/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="wagiminator">
+  <meta property="og:title" content="Traps &amp; Manners – Komödie für zwei Meisterdiebe im Browser">
+  <meta property="og:description" content="Traps &amp; Manners: Zwei Meisterdiebe auf demselben feinen Fest. Beute verstecken, Fallen stellen, dem Butler ausweichen und dabei Haltung bewahren. Deutsches 3D-Spiel im Browser, allein oder zu zweit an einem Bildschirm.">
+  <meta property="og:url" content="https://wagiminator.github.io/games/traps-and-manners/">
+  <meta property="og:image" content="https://wagiminator.github.io/assets/share/games/traps-and-manners.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Screenshot of Traps &amp; Manners">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Traps & Manners","url":"https://wagiminator.github.io/games/traps-and-manners/","description":"Traps & Manners: Zwei Meisterdiebe auf demselben feinen Fest. Beute verstecken, Fallen stellen, dem Butler ausweichen und dabei Haltung bewahren. Deutsches 3D-Spiel im Browser, allein oder zu zweit an einem Bildschirm.","genre":"Party game","gamePlatform":"Web browser","playMode":"SinglePlayer","applicationCategory":"Game","operatingSystem":"Any","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"author":{"@type":"Person","name":"wagiminator","url":"https://github.com/wagiminator"},"inLanguage":"de","image":"https://wagiminator.github.io/assets/share/games/traps-and-manners.jpg"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"wagiminator","item":"https://wagiminator.github.io/"},{"@type":"ListItem","position":2,"name":"Games","item":"https://wagiminator.github.io/#games"},{"@type":"ListItem","position":3,"name":"Traps & Manners","item":"https://wagiminator.github.io/games/traps-and-manners/"}]}</script>
+  <!-- /seo -->
+  <meta name="theme-color" content="#160e16">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <link rel="preload" href="assets/limelight.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    @font-face { font-family: Limelight; src: url(assets/limelight.woff2) format("woff2"); font-display: block; }
+    @font-face { font-family: Josefin; src: url(assets/josefin.woff2) format("woff2"); font-display: swap; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #160e16; color: #faf0d6; font: 600 18px/1.4 Josefin, "Segoe UI", sans-serif; }
+    canvas { display: block; position: absolute; inset: 0; outline: 0; touch-action: none; }
+    #cover { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; text-align: center; background: radial-gradient(ellipse at 50% 38%, #3b1c2a 0, #160e16 68%); transition: opacity .6s; }
+    #cover.gone { opacity: 0; pointer-events: none; }
+    h1 { margin: 18px 0 0; font: 400 clamp(38px, 8vw, 84px)/1.05 Limelight, serif; color: #edba5c; text-shadow: 0 3px 0 #0008; }
+    h1 span { color: #faf0d6; font-size: .8em; }
+    .rule { width: min(420px, 80vw); height: 5px; margin: 14px 0 12px; border: solid #edba5c; border-width: 1.5px 0; }
+    #bar { width: min(420px, 80vw); height: 14px; margin: 34px 0 12px; padding: 2px; border: 1.5px solid #edba5c; }
+    #bar i { display: block; width: 0; height: 100%; background: #edba5c; }
+    #say { min-height: 1.5em; margin: 0; font-size: 17px; opacity: .85; }
+    #hint { max-width: 520px; margin: 14px 0 0; font-size: 16px; opacity: .7; }
+    .bad #bar { display: none; }
+    .bad #say { margin-top: 30px; max-width: 560px; opacity: 1; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" tabindex="0">Dieser Browser kann das Spiel nicht darstellen.</canvas>
+  <main id="cover">
+    <img src="assets/icon.png" width="112" height="112" alt="">
+    <h1>Traps <span>&amp; Manners</span></h1>
+    <div class="rule"></div>
+    <div>Zwei Meisterdiebe. Eine feine Gesellschaft.</div>
+    <div id="bar" role="progressbar" aria-label="Spiel wird geladen" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <p id="say" aria-live="polite">Die Einladungen werden verschickt …</p>
+    <p id="hint" hidden>Zum Spielen brauchst du eine Tastatur oder ein Gamepad.</p>
+    <noscript><p>Für dieses Spiel muss JavaScript eingeschaltet sein.</p></noscript>
+  </main>
+  <script src="page.js"></script>
+  <script src="engine/godot.js"></script>
+  <script>tamPage.start({ "engine/godot.wasm": 37695054, "data/game.pck": 38578120 });</script>
+</body>
+</html>

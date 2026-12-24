@@ -1,0 +1,291 @@
+--- a/scripts/global.gd
++++ b/scripts/global.gd
+@@ -1,15 +1,13 @@
+ extends Node
+-# settings, texts in two languages, sounds, input map
+-var CFG := _cfg_path()      # settings; portable version: next to the program
++# settings, German texts, sounds, input map (browser edition)
++const CFG := "user://settings.cfg"      # the browser keeps it (IndexedDB)
+ var quality := -1            # 0 low, 1 medium, 2 high, 3 ultra; -1 = not chosen yet
+ var res_scale := 0.0         # 0 = automatic
+ var vol_music := 0.7
+ var vol_sfx := 0.9
+ var vol_voice := 1.0
+-var fullscreen := true
+-var vsync := true
++var fullscreen := false
+ var show_fps := false
+-var renderer := ""           # chosen in the settings: "gl" = OpenGL, "vk" = Vulkan; empty = as in project.godot (Linux OpenGL, others Vulkan)
+ var players := 1
+ var hero := 0                 # who player one is
+ var level := 1
+@@ -19,14 +17,16 @@
+ var pads := 0                 # two players: 0 automatic, 1 player one has the first pad, 2 player two has it
+ var season := {}              # running season
+ var taught := false
+-var lang := "en"              # "en" or "de"; English unless chosen otherwise
++var lang := "de"
+ var args := {}
+ var world: Node3D
+ var main: Node3D
+ var pad := false              # last input came from a gamepad
+-var _music := [null, null]
+-var _mi := 0
++var js: JavaScriptObject       # the page: music and full screen (page.js)
++var _js_full: JavaScriptObject
++var _js_away: JavaScriptObject
+ var _song := ""
++var _mvol := -1.0
+ var _pool3: Array[AudioStreamPlayer3D] = []
+ var _pool2: Array[AudioStreamPlayer] = []
+ var _snd := {}
+@@ -36,39 +36,27 @@
+ 
+ func _ready() -> void:
+ 	process_mode = Node.PROCESS_MODE_ALWAYS
+-	for a in OS.get_cmdline_user_args():
+-		var kv := a.trim_prefix("--").split("=")
+-		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
++	js = JavaScriptBridge.get_interface("tamPage")
++	if OS.is_debug_build() and js:          # tests: ?quality=0&test=…
++		for a in str(js.query()).split("&", false):
++			var kv := a.split("="); args[kv[0]] = kv[1].uri_decode() if kv.size() > 1 else "1"
+ 	load_cfg()
+-	if args.has("lang"): lang = args["lang"]
+ 	if args.has("quality"): quality = int(args["quality"])
+ 	if args.has("scale"): res_scale = float(args["scale"])
+ 	_buses(); _inputs()
+-	if (renderer == "gl" and not is_gl() or renderer == "vk" and is_gl()) and not args.has("shot") and not args.has("test") and not args.has("again"): relaunch(renderer == "gl"); return
+-	for i in 2:
+-		var m := AudioStreamPlayer.new(); m.bus = "Music"; m.volume_db = -60; add_child(m); _music[i] = m
++	if js: _js_full = JavaScriptBridge.create_callback(_full_changed); js.onfull = _js_full; _js_away = JavaScriptBridge.create_callback(func(_a: Array) -> void: if main: main.pause()); js.onaway = _js_away
+ 	for i in 22:
+ 		var p := AudioStreamPlayer.new(); p.bus = "SFX"; add_child(p); _pool2.append(p)
+ 
+ func _buses() -> void:
+-	for n in ["Music", "SFX", "World", "Voice"]:
+-		var i := AudioServer.bus_count; AudioServer.add_bus(i); AudioServer.set_bus_name(i, n)
+-		AudioServer.set_bus_send(i, "Master" if n != "World" else "SFX")
+-	var lp := AudioEffectLowPassFilter.new(); lp.cutoff_hz = 600; lp.resonance = 0.6
+-	var wi := AudioServer.get_bus_index("World")
+-	AudioServer.add_bus_effect(wi, lp); AudioServer.set_bus_effect_enabled(wi, 0, false)
+-	var rv := AudioEffectReverb.new(); rv.room_size = 0.75; rv.wet = 0.25; rv.damping = 0.4
+-	AudioServer.add_bus_effect(wi, rv); AudioServer.set_bus_effect_enabled(wi, 1, false)
++	var l := ["SFX", "World", "Voice"]; AudioServer.bus_count = 4            # all at once: add_bus() mixes up the order in the browser
++	for i in 3: AudioServer.set_bus_name(i + 1, l[i]); AudioServer.set_bus_send(i + 1, "Master" if l[i] != "World" else "SFX")
+ 	volumes()
+ 
+ func volumes() -> void:
+-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(max(vol_music * 0.7, 0.0001)))
+ 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Voice"), linear_to_db(max(vol_voice, 0.0001)))
+ 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), linear_to_db(max(vol_sfx, 0.0001)))
+ 
+-func underwater(on: bool) -> void: AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("World"), 0, on)
+-func echo(on: bool) -> void: AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("World"), 1, on)
+-
+ func _key(a: String, keys: Array, btns: Array = [], mouse: Array = []) -> void:
+ 	if not InputMap.has_action(a): InputMap.add_action(a, 0.3)
+ 	for k in keys:
+@@ -82,7 +70,7 @@
+ 	var e := InputEventJoypadMotion.new(); e.axis = axis; e.axis_value = v; e.device = -1; InputMap.action_add_event(a, e)
+ 
+ const ACT := ["use", "trap", "prev", "next", "social", "sneak", "item"]
+-const K1 := {"l": [KEY_A], "r": [KEY_D], "u": [KEY_W], "d": [KEY_S], "use": [KEY_E], "trap": [KEY_F], "prev": [KEY_Q], "next": [KEY_R], "social": [KEY_SPACE], "sneak": [KEY_SHIFT, KEY_CTRL], "item": [KEY_C]}
++const K1 := {"l": [KEY_A], "r": [KEY_D], "u": [KEY_W], "d": [KEY_S], "use": [KEY_E], "trap": [KEY_F], "prev": [KEY_Q], "next": [KEY_R], "social": [KEY_SPACE], "sneak": [KEY_SHIFT], "item": [KEY_C]}
+ const K2 := {"l": [KEY_LEFT], "r": [KEY_RIGHT], "u": [KEY_UP], "d": [KEY_DOWN], "use": [KEY_ENTER, KEY_KP_ENTER], "trap": [KEY_PERIOD, KEY_KP_PERIOD], "prev": [KEY_M, KEY_KP_1], "next": [KEY_COMMA, KEY_KP_3], "social": [KEY_MINUS, KEY_KP_0, KEY_SLASH], "sneak": [KEY_SHIFT], "item": [KEY_L, KEY_KP_ADD]}
+ const PADB := {"use": JOY_BUTTON_A, "trap": JOY_BUTTON_X, "social": JOY_BUTTON_B, "item": JOY_BUTTON_Y, "prev": JOY_BUTTON_LEFT_SHOULDER, "next": JOY_BUTTON_RIGHT_SHOULDER}
+ func _inputs() -> void:
+@@ -155,7 +143,7 @@
+ 		else: lshift = e.pressed
+ 	if e is InputEventMouseButton and e.pressed: wheel += int(e.button_index == MOUSE_BUTTON_WHEEL_DOWN) - int(e.button_index == MOUSE_BUTTON_WHEEL_UP)
+ 	if e.is_action_pressed("fps"): show_fps = not show_fps
+-	if e.is_action_pressed("full"): fullscreen = not fullscreen; window(); save_cfg()
++	if e.is_action_pressed("full"): fullscreen = not fullscreen; window()
+ 
+ # ---------- words
+ var missed := {}
+@@ -167,51 +155,27 @@
+ func at_place(n: String) -> String: return De.AT.get(n, n) if lang == "de" else "at " + n
+ func low(s: String) -> String: return s.substr(0, 1).to_lower() + s.substr(1) if lang == "de" else s
+ func is_gl() -> bool: return RenderingServer.get_current_rendering_method() == "gl_compatibility"
+-func switch_renderer() -> void: renderer = "vk" if is_gl() else "gl"; save_cfg(); relaunch(not is_gl())
+-func relaunch(gl: bool) -> void:
+-	var a := PackedStringArray(["--rendering-method", "gl_compatibility" if gl else "forward_plus"])
+-	if not OS.has_feature("template"): a.append_array(["--path", ProjectSettings.globalize_path("res://")])
+-	a.append_array(["--", "--again"]); OS.create_process(OS.get_executable_path(), a)      # again: whatever comes up now is taken; get_tree().quit()
+ 
++# ---------- full screen: the browser may leave it on its own (Esc)
+ func window() -> void:
+-	if args.has("shot") or args.has("test"): return
+-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+-
+-# At the start: many window managers drop the request while the window is just being opened. So ask only when it is there, look whether it worked, ask again.
+-func first_window(tries := 2) -> void:
+-	if args.has("shot") or args.has("test"): return
+-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+-	if not fullscreen: return
+-	for i in 6: await get_tree().process_frame
+-	for k in tries:
+-		if _is_full(): return
+-		if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED); await get_tree().create_timer(0.1 + 0.1 * k).timeout
+-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+-		for i in 8:
+-			await get_tree().create_timer(0.06).timeout
+-			if _is_full(): break
+-func _is_full() -> bool:
+-	var s := DisplayServer.screen_get_size(DisplayServer.window_get_current_screen()); var w := DisplayServer.window_get_size(); return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN and w.x >= s.x - 2 and w.y >= s.y - 2
+-func _cfg_path() -> String:
+-	var d := OS.get_executable_path().get_base_dir()
+-	if OS.has_feature("template") and FileAccess.file_exists(d.path_join("portable.txt")):
+-		var p := d.path_join("TrapsAndManners-Data")
+-		if DirAccess.make_dir_recursive_absolute(p) == OK: return p.path_join("settings.cfg")
+-	return "user://settings.cfg"
++	if js: js.full(fullscreen)
++func _full_changed(a: Array) -> void:
++	var was := fullscreen; fullscreen = bool(a[0])
++	if was and not fullscreen and main and main.state == "play": main.pause()
++	if main and main.menu.page == "settings": main.menu.settings(main.menu.back)
++	elif main and main.menu.page == "title": main.menu.title_page()
+ func load_cfg() -> void:
+ 	var c := ConfigFile.new()
+ 	if c.load(CFG) != OK: return
+-	for k in ["quality", "res_scale", "vol_music", "vol_sfx", "vol_voice", "fullscreen", "vsync", "show_fps", "renderer", "players", "hero", "level", "place", "minutes", "kits", "pads", "season", "taught", "lang"]: set(k, c.get_value("s", k, get(k)))
++	for k in ["quality", "res_scale", "vol_music", "vol_sfx", "vol_voice", "show_fps", "players", "hero", "level", "place", "minutes", "kits", "pads", "season", "taught"]: set(k, c.get_value("s", k, get(k)))
+ func save_cfg() -> void:
+-	if args.has("test") or args.has("shot"): return
+ 	var c := ConfigFile.new()
+-	for k in ["quality", "res_scale", "vol_music", "vol_sfx", "vol_voice", "fullscreen", "vsync", "show_fps", "renderer", "players", "hero", "level", "place", "minutes", "kits", "pads", "season", "taught", "lang"]: c.set_value("s", k, get(k))
++	for k in ["quality", "res_scale", "vol_music", "vol_sfx", "vol_voice", "show_fps", "players", "hero", "level", "place", "minutes", "kits", "pads", "season", "taught"]: c.set_value("s", k, get(k))
+ 	c.save(CFG)
+ 
+ # ---------- sound ----------
+ func stream(n: String) -> AudioStream:
+-	if lang == "de" and n.begins_with("v_") and ResourceLoader.exists("res://assets/audio/d%s.ogg" % n): n = "d" + n
++	if n.begins_with("v_") and ResourceLoader.exists("res://assets/audio/d%s.ogg" % n): n = "d" + n
+ 	if not _snd.has(n):
+ 		var p := "res://assets/audio/%s.ogg" % n
+ 		_snd[n] = load(p) if ResourceLoader.exists(p) else null
+@@ -232,16 +196,11 @@
+ 		if _pool3.size() > 24: return
+ 		q = AudioStreamPlayer3D.new(); q.bus = "World"; world.add_child(q); _pool3.append(q)
+ 	q.stream = s; q.volume_db = vol; q.pitch_scale = pitch; q.max_distance = dist; q.unit_size = dist * 0.18; q.global_position = pos; q.play()
+-func reset_world() -> void: _pool3.clear(); _loops.clear()
++func reset_world() -> void: _pool3.clear()
+ func music(n: String, fade := 2.0) -> void:
+ 	if n == _song: return
+-	_song = n; var old: AudioStreamPlayer = _music[_mi]; _mi = 1 - _mi; var nw: AudioStreamPlayer = _music[_mi]
+-	var s := stream(n) if n != "" else null
+-	if s is AudioStreamOggVorbis: s.loop = true
+-	var t := create_tween().set_parallel()
+-	t.tween_property(old, "volume_db", -60.0, fade).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+-	if s: nw.stream = s; nw.volume_db = -40; nw.play(); t.tween_property(nw, "volume_db", 0.0, fade * 0.6)
+-	else: nw.stop()
++	_song = n
++	if js: js.music(n, fade)
+ func loop(n: String, vol: float, bus := "World") -> void:   # looping bed; vol in dB, below -50 is silent
+ 	if not _loops.has(n):
+ 		var s := stream(n)
+@@ -265,7 +224,8 @@
+ 		_vp.stop()
+ func _process(dt: float) -> void:
+ 	if _vp == null: _vp = AudioStreamPlayer.new(); _vp.bus = "Voice"; add_child(_vp)
+-	var mi := AudioServer.get_bus_index("Music"); var duck := -5.0 if _vp.playing and said.begins_with("v_butler") else 0.0; AudioServer.set_bus_volume_db(mi, lerpf(AudioServer.get_bus_volume_db(mi), linear_to_db(max(vol_music * 0.7, 0.0001)) + duck, 1 - exp(-dt * 6)))
++	var mv := vol_music * 0.7 * (0.56 if _vp.playing and said.begins_with("v_butler") else 1.0)       # quieter while the butler speaks
++	if absf(mv - _mvol) > 0.001: _mvol = mv; if js: js.volume(mv)
+ 	if _vq.is_empty(): return
+ 	_vq[0][1] -= dt
+ 	if _vq[0][1] <= 0 and (not _vp.playing or not said.begins_with("v_butler")):
+--- a/scripts/main.gd
++++ b/scripts/main.gd
+@@ -29,15 +29,17 @@
+ 
+ func _ready() -> void:
+ 	G.main = self; G.world = self; process_mode = Node.PROCESS_MODE_ALWAYS
+-	we = WorldEnvironment.new(); env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color(0.030, 0.020, 0.034); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.62, 0.55, 0.70); env.ambient_light_energy = 0.42; env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_exposure = 1.08; env.tonemap_white = 1.6; env.adjustment_enabled = true; env.adjustment_saturation = 1.08; env.adjustment_contrast = 1.04; we.environment = env; add_child(we)
++	we = WorldEnvironment.new(); env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color(0.030, 0.020, 0.034); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.62, 0.55, 0.70); env.ambient_light_energy = 0.42; env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_exposure = 0.9; env.tonemap_white = 1.9; env.adjustment_enabled = true; env.adjustment_saturation = 1.08; env.adjustment_contrast = 1.0; we.environment = env; add_child(we)
+ 	eye = Eye.new(); add_child(eye); eye.current = true; var L := CanvasLayer.new(); L.layer = 1; add_child(L)
+ 	for i in 2: halves.append(_pane(L))
+ 	var q := _pane(L); pip_box = q[0]; pip_vp = q[1]; pip_eye = q[2]; hud = Hud.new(); add_child(hud); hud.visible = false; menu = Menu.new(); add_child(menu)
+ 	_cover = ColorRect.new(); _cover.color = Hud.DARK; _cover.set_anchors_preset(Control.PRESET_FULL_RECT); _cover.visible = false; menu.add_child(_cover)
+-	if G.quality < 0: G.quality = {RenderingDevice.DEVICE_TYPE_DISCRETE_GPU: 2, RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU: 1}.get(RenderingServer.get_video_adapter_type(), 1)
++	if G.quality < 0: G.quality = 1
+ 	apply_gfx()
+ 	if G.args.has("shot") or G.args.has("test"): add_child((load("res://dev/bot.gd") as GDScript).new()); return
+-	start_demo(); menu.title_page(); G.music("m_title"); await G.first_window(); G.first_window(1)
++	start_demo(); menu.title_page(); G.music("m_title");
++	for i in 3: await get_tree().process_frame
++	if G.js: G.js.ready()
+ func _pane(L: CanvasLayer) -> Array:
+ 	var b := TextureRect.new(); b.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; b.stretch_mode = TextureRect.STRETCH_SCALE; b.visible = false; b.mouse_filter = Control.MOUSE_FILTER_IGNORE; L.add_child(b); var v := SubViewport.new(); v.render_target_update_mode = SubViewport.UPDATE_DISABLED; v.handle_input_locally = false; v.gui_disable_input = true; b.add_child(v); b.texture = v.get_texture(); v.world_3d = get_viewport().world_3d; var e := Eye.new(); v.add_child(e); e.current = true; return [b, v, e]
+ func slot(pid: int) -> int: return (pid if G.hero == 0 else 1 - pid) if G.players == 2 else 0     # which player (0, 1) steers this thief
+@@ -51,7 +53,7 @@
+ func start_demo() -> void:
+ 	_clear(); demo = true; G.hush(); party = Party.new(); add_child(party); var pl: Dictionary = Data.PLACES[randi() % Data.PLACES.size()]; party.setup(pl, 5.0, 1, [["glove", "pudding", "marbles", "spring"], ["soot", "zap", "glue", "mallet"]], [2, 2]); party.ears = func(_r: int) -> float: return -99.0
+ 	eye.party = party; eye.who = party.thieves[randi() % 2]; pip_eye.party = party; _layout(); party.house.set_shadows(G.quality > 0); _demo_t = 0
+-	for i in 60 * 25: party.tick(0.05) if i % 3 == 0 else null
++	for i in 160: party.tick(0.1)
+ func begin(teach := false) -> void:
+ 	state = "load"; get_tree().paused = false; menu.close(); hud.visible = false; _cover.visible = true
+ 	for k in _cover.get_children(): k.queue_free()
+@@ -202,12 +204,13 @@
+ 
+ # ---------- picture quality
+ func apply_gfx() -> void:
+-	dyn = 1.0; var hi := G.quality; env.glow_enabled = hi >= 1; env.glow_intensity = 0.5; env.glow_bloom = 0.06; env.glow_hdr_threshold = 1.05; env.ssao_enabled = hi >= 2 and not G.is_gl(); env.ssao_radius = 0.7; env.ssao_intensity = 1.6; env.ssil_enabled = hi >= 3 and not G.is_gl()
++	dyn = 1.0; var hi := G.quality; env.glow_enabled = hi >= 1; env.glow_intensity = 0.5; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.05; env.ssao_enabled = hi >= 2 and not G.is_gl(); env.ssao_radius = 0.7; env.ssao_intensity = 1.6; env.ssil_enabled = hi >= 3 and not G.is_gl()
+ 	for v in [get_viewport(), halves[0][1], halves[1][1], pip_vp]: v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][hi]; v.positional_shadow_atlas_size = [1024, 2048, 4096, 4096][hi]
+ 	if party: party.house.set_shadows(hi > 0)
+ 	_scale()
+ func _scale() -> void:
+-	var s: float = G.res_scale if G.res_scale > 0 else dyn * [0.75, 1.0, 1.0, 1.0][G.quality]
++	var px := Vector2(get_window().size); var most: float = [1.2e6, 2.4e6, 4.2e6, 9.0e6][G.quality]      # very fine screens: the 3D picture need not have every pixel
++	var s: float = G.res_scale if G.res_scale > 0 else dyn * [0.75, 1.0, 1.0, 1.0][G.quality] * minf(1.0, sqrt(most / maxf(px.x * px.y, 1.0)))
+ 	for v in [get_viewport(), halves[0][1], halves[1][1], pip_vp]: v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if G.is_gl() or s >= 0.99 else Viewport.SCALING_3D_MODE_FSR; v.scaling_3d_scale = s
+ func _adapt(dt: float) -> void:
+ 	if G.res_scale > 0 or state != "play" or testing(): return
+--- a/scripts/menu.gd
++++ b/scripts/menu.gd
+@@ -35,7 +35,7 @@
+ 
+ func title_page() -> void:
+ 	_new("title", 0.0); shade(0.0, 0.66, 0.96); put(label("Traps", 92, Hud.GOLD, Hud.F0), 56, 18); put(label("& Manners", 74, Hud.CREAM, Hud.F0), 58, 112); rule(60, 206, 400); put(label("Two master thieves. One elegant party.", 22, Hud.CREAM), 60, 220)
+-	var v := column(44, 268, 400, 2); var f := button("A single evening", func() -> void: _row = 0; setup()); v.add_child(f); v.add_child(button("The season", func() -> void: season_page())); v.add_child(button("Rehearsal", func() -> void: G.players = 1; G.main.begin(true))); v.add_child(button("House rules", func() -> void: rules(0))); v.add_child(button("Settings", func() -> void: _row = 0; settings(title_page))); v.add_child(button("Controls", func() -> void: controls(title_page))); v.add_child(button("Quit", func() -> void: get_tree().quit()))
++	var v := column(44, 268, 400, 2); var f := button("A single evening", func() -> void: _row = 0; setup()); v.add_child(f); v.add_child(button("The season", func() -> void: season_page())); v.add_child(button("Rehearsal", func() -> void: G.players = 1; G.main.begin(true))); v.add_child(button("House rules", func() -> void: rules(0))); v.add_child(button("Settings", func() -> void: _row = 0; settings(title_page))); v.add_child(button("Controls", func() -> void: controls(title_page))); v.add_child(button("Fullscreen off" if G.fullscreen else "Fullscreen", func() -> void: G.fullscreen = not G.fullscreen; G.window()))
+ 	(v.get_child(2) if not G.taught else f).grab_focus()
+ 	put(label("v" + ProjectSettings.get_setting("application/config/version") + "   ·   CC-BY-SA 3.0  wagiminator.github.io", 16, Color(Hud.CREAM, 0.8)), 62, 684)
+ 
+@@ -127,21 +127,18 @@
+ 	_new("settings", 0.80 if ret != title_page else 0.86); back = ret; put(label("Settings", 46, Hud.GOLD, Hud.F0), 60, 18); rule(64, 80, 780); var pc := func(x: float) -> String: return "%d %%" % roundi(x * 100)
+ 	var yn := func(x: bool) -> String: return "On" if x else "Off"
+ 	var list := [
+-		["Language / Sprache", "Deutsch" if G.lang == "de" else "English", func(_d: int) -> void: G.lang = "en" if G.lang == "de" else "de"],
+ 		["Music", pc.call(G.vol_music), func(d: int) -> void: G.vol_music = clampf(G.vol_music + d * 0.1, 0, 1); G.volumes(), "slide"],
+ 		["Sound effects", pc.call(G.vol_sfx), func(d: int) -> void: G.vol_sfx = clampf(G.vol_sfx + d * 0.1, 0, 1); G.volumes(), "slide"],
+ 		["The butler's voice", pc.call(G.vol_voice), func(d: int) -> void: G.vol_voice = clampf(G.vol_voice + d * 0.1, 0, 1); G.volumes(), "slide"],
+ 		["Graphics quality", Q[G.quality], func(d: int) -> void: G.quality = wrapi(G.quality + d, 0, 4); G.res_scale = 0.0; G.main.apply_gfx()],
+ 		["3D resolution", "Automatic" if G.res_scale == 0.0 else pc.call(G.res_scale), func(d: int) -> void: var l := [0.0, 0.5, 0.6, 0.67, 0.77, 0.88, 1.0]; G.res_scale = l[wrapi(l.find(G.res_scale) + d, 0, l.size())]; G.main.apply_gfx()],
+-		["Graphics interface (restarts the game)", "OpenGL" if G.is_gl() else "Vulkan", func(_d: int) -> void: G.switch_renderer(), "restart"],
+ 		["Fullscreen", yn.call(G.fullscreen), func(_d: int) -> void: G.fullscreen = not G.fullscreen; G.window()],
+-		["Vertical sync", yn.call(G.vsync), func(_d: int) -> void: G.vsync = not G.vsync; G.window()],
+ 		["Show frame rate", yn.call(G.show_fps), func(_d: int) -> void: G.show_fps = not G.show_fps]]
+ 	var v := rows(list, 48, 98, 800, 44, 23, func() -> void: settings(ret)); v.add_child(button("Back", func() -> void: _row = 0; ret.call(), 23))
+ func controls(ret: Callable) -> void:
+ 	_new("controls", 0.86); back = ret; put(label("Controls", 46, Hud.GOLD, Hud.F0), 60, 18); rule(64, 80, 1130); var g := GridContainer.new(); g.columns = 4; g.add_theme_constant_override("h_separation", 34); g.add_theme_constant_override("v_separation", 9); put(g, 64, 98)
+ 	for h in ["Action", "Keyboard left", "Keyboard right", "Gamepad"]: g.add_child(label(h, 20, Hud.GOLD, Hud.F1))
+-	for r in [["Walk; walk into doors to pass", "W A S D", "Arrow keys", "Left stick, D-pad"], ["Use: search, hide loot, take, disarm (hold)", "E", "Enter", "A"], ["Set the chosen trap", "F", ".", "X"], ["Choose a trap", "Q / R", "M / ,", "LB / RB"], ["Manners: bow, compliment or slap", "Space", "-", "B"], ["Sneak: silent, shows traps (hold)", "Left Shift, Ctrl", "Right Shift", "LT / RT"], ["Use your item", "C", "L", "Y"], ["Pause", "Esc, P", "Esc, P", "Start"]]:
++	for r in [["Walk; walk into doors to pass", "W A S D", "Arrow keys", "Left stick, D-pad"], ["Use: search, hide loot, take, disarm (hold)", "E", "Enter", "A"], ["Set the chosen trap", "F", ".", "X"], ["Choose a trap", "Q / R", "M / ,", "LB / RB"], ["Manners: bow, compliment or slap", "Space", "-", "B"], ["Sneak: silent, shows traps (hold)", "Left Shift", "Right Shift", "LT / RT"], ["Use your item", "C", "L", "Y"], ["Pause", "Esc, P", "Esc, P", "Start"]]:
+ 		for i in 4: g.add_child(label(r[i], 20, Hud.CREAM if i > 0 else Color(Hud.CREAM, 0.85), Hud.F2 if i == 0 else Hud.F1))
+ 	para("Alone: both halves of the keyboard work, and so does the mouse. Left button: use. Right button: set a trap. Wheel: choose a trap.\nTwo players: with two gamepads each has one. With one gamepad the other player gets the keyboard. Without any, you share it.", 19, Color(Hud.CREAM, 0.8), 64, 474, 1100)
+ 	var v := column(48, 600, 300); var b := button("Back", ret, 24); v.add_child(b); b.grab_focus()
+--- a/scripts/de.gd
++++ b/scripts/de.gd
+@@ -58,7 +58,7 @@
+ 	"Good manners": "Gute Manieren", "Guests watch. Searching or setting traps inside a yellow cone makes them suspicious. A full bar gets you thrown out, without your loot.": "Gäste haben Augen. Wer in einem gelben Kegel sucht oder Fallen stellt, macht sich verdächtig. Ist der Balken voll, fliegst du raus, ohne Beute.", "Bow to a guest to calm things down. The guest turns towards you, away from somebody else.": "Verbeuge dich vor einem Gast, um ihn zu beruhigen. Er wendet sich dir zu und von jemand anderem ab.", "Alone with your rival you may slap. Three slaps and the best loot falls out.": "Allein mit dem Rivalen sind Ohrfeigen erlaubt. Nach dreien fällt die beste Beute heraus.", "With witnesses there are only poisonous compliments. Answer quickly with the same button and it hits the other one.": "Vor Zeugen gibt es nur giftige Komplimente. Kontere schnell mit derselben Taste, dann trifft es den anderen.",
+ 	"The art of the trap": "Die Kunst der Falle", "Every hit on your rival is worth £40, and the best loot falls out. One trap that pushes into the next counts double, then triple.": "Jeder Treffer beim Rivalen bringt £40, und seine beste Beute fällt heraus. Stößt eine Falle in die nächste, zählt es doppelt, dann dreifach.", "Guests walk into traps as well. Whoever stands closest gets the blame, no matter whose trap it was.": "Auch Gäste laufen in Fallen. Schuld ist, wer am nächsten steht, egal wem die Falle gehört.", "Sneak to see traps nearby. Then you can pocket them and use them yourself.": "Schleiche, um Fallen in der Nähe zu sehen. Dann kannst du sie einstecken und selbst benutzen.", "The butler tidies the floor. He is slow, but he is thorough.": "Der Butler räumt den Boden auf. Er ist langsam, aber gründlich.",
+ 	"Next page": "Nächste Seite", "First page": "Erste Seite", "A short breather": "Kurze Verschnaufpause", "Resume": "Weiterspielen", "Start this evening again": "Abend neu beginnen", "Leave the party": "Feier verlassen",
+-	"Low": "Niedrig", "Medium": "Mittel", "High": "Hoch", "Ultra": "Ultra", "On": "An", "Off": "Aus", "Music": "Musik", "Sound effects": "Geräusche", "The butler's voice": "Stimme des Butlers", "Graphics quality": "Grafikqualität", "3D resolution": "3D-Auflösung", "Automatic": "Automatisch", "Graphics interface (restarts the game)": "Grafikschnittstelle (startet neu)", "Fullscreen": "Vollbild", "Vertical sync": "Bildsynchronisation", "Show frame rate": "Bildrate anzeigen",
++	"Low": "Niedrig", "Medium": "Mittel", "High": "Hoch", "Ultra": "Ultra", "On": "An", "Off": "Aus", "Music": "Musik", "Sound effects": "Geräusche", "The butler's voice": "Stimme des Butlers", "Graphics quality": "Grafikqualität", "3D resolution": "3D-Auflösung", "Automatic": "Automatisch", "Graphics interface (restarts the game)": "Grafikschnittstelle (startet neu)", "Fullscreen off": "Vollbild aus", "Left Shift": "Shift links", "Fullscreen": "Vollbild", "Vertical sync": "Bildsynchronisation", "Show frame rate": "Bildrate anzeigen",
+ 	"Action": "Aktion", "Keyboard left": "Tastatur links", "Keyboard right": "Tastatur rechts", "Gamepad": "Gamepad", "Walk; walk into doors to pass": "Gehen; in Türen hineinlaufen", "Arrow keys": "Pfeiltasten", "Left stick, D-pad": "Linker Stick, Steuerkreuz", "Use: search, hide loot, take, disarm (hold)": "Benutzen: suchen, verstecken, nehmen (halten)", "Enter": "Enter", "Set the chosen trap": "Gewählte Falle stellen", "Choose a trap": "Falle wählen", "Manners: bow, compliment or slap": "Manieren: Verbeugung, Kompliment, Ohrfeige", "Space": "Leertaste", "Sneak: silent, shows traps (hold)": "Schleichen: leise, zeigt Fallen (halten)", "Left Shift, Ctrl": "Shift links, Strg", "Right Shift": "Shift rechts", "Use your item": "Hilfsmittel benutzen", "Pause": "Pause", "Esc, P": "Esc, P", "Start": "Start",
+ 	"Alone: both halves of the keyboard work, and so does the mouse. Left button: use. Right button: set a trap. Wheel: choose a trap.\nTwo players: with two gamepads each has one. With one gamepad the other player gets the keyboard. Without any, you share it.": "Allein: Beide Tastaturhälften gelten, die Maus auch. Linke Taste: benutzen. Rechte Taste: Falle stellen. Rad: Falle wählen.\nZu zweit: Mit zwei Gamepads hat jeder eins. Mit einem bekommt der andere die Tastatur. Ohne Gamepad teilt ihr sie euch.",
+ 	"Continue": "Weiter", "Once more": "Noch einmal", "Another evening": "Anderer Abend", "Main menu": "Hauptmenü",
