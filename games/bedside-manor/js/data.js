@@ -34,7 +34,7 @@
     medcab:      { name: "Medicine Cabinet", spr: "medcab", fw: 1, fh: 1, cost: 250, rooms: ["pharmacy", "gp"], clean: true, info: "Well stocked: treatments here succeed a little more often." },
     chaise:      { name: "Chaise Longue", spr: "chaise", fw: 2, fh: 1, sitPx: [-10, -43], liePx: [-23, -49], use: { p: [[0.5, 0], "lie"] } },
     armchair:    { name: "Armchair", spr: "armchair", fw: 1, fh: 1, cost: 200, rooms: ["staff", "psych"], use: { s: [[0, 0], "sit"] }, seats: [[0.5, 0.5]], seatPx: [[-1, -27]], sitPx: [-1, -27], info: "One more comfy seat for tired staff." },
-    sunlamp:     { name: "Sunlamp", spr: "sunlamp", fw: 2, fh: 2, sitPx: [32, -44], machine: true, use: { p: [[0.5, 0.5], "in"], s: [[2, 0.5], "stand"] } },
+    sunlamp:     { name: "Sunlamp", spr: "sunlamp", fw: 2, fh: 2, sitPx: [45, -44], inScale: 0.84, inTop: 46, machine: true, use: { p: [[0.5, 0.5], "in"], s: [[2, 0.5], "stand"] } },
     shrinker:    { name: "Snoot Shrinker", spr: "shrinker", fw: 2, fh: 2, sitPx: [1, -45], machine: true, use: { p: [[0.5, 0.5], "in"], s: [[2, 0.5], "stand"] } },
     cubicle:     { name: "Toilet Cubicle", spr: "cubicle", fw: 1, fh: 1, cost: 300, rooms: ["toilets"], info: "One more cubicle: shorter queues for the loo.", use: { p: [[0, 0], "in"] } },
     handbasin:   { name: "Hand Basin", spr: "handbasin", fw: 1, fh: 1, cost: 150, rooms: ["toilets"], cosy: true, info: "Patients leave the loo a little happier.", use: { p: [[0, 1], "stand"] } },
