@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Break Turn – WWII dogfight game in the browser</title>
+  <meta name="description" content="Break Turn: arcade dogfights of the Second World War in 3D. 25 aircraft from five nations, cockpit and chase view, up to eleven wingmen and twelve enemies. No story, no take-off: choose and fight. Runs in the browser with mouse, keyboard or gamepad.">
+  <!-- seo: written by _tools/seo.py -->
+  <link rel="canonical" href="https://wagiminator.github.io/games/break-turn/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="wagiminator">
+  <meta property="og:title" content="Break Turn – WWII dogfight game in the browser">
+  <meta property="og:description" content="Break Turn: arcade dogfights of the Second World War in 3D. 25 aircraft from five nations, cockpit and chase view, up to eleven wingmen and twelve enemies. No story, no take-off: choose and fight. Runs in the browser with mouse, keyboard or gamepad.">
+  <meta property="og:url" content="https://wagiminator.github.io/games/break-turn/">
+  <meta property="og:image" content="https://wagiminator.github.io/assets/share/games/break-turn.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Screenshot of Break Turn">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Break Turn","url":"https://wagiminator.github.io/games/break-turn/","description":"Break Turn: arcade dogfights of the Second World War in 3D. 25 aircraft from five nations, cockpit and chase view, up to eleven wingmen and twelve enemies. No story, no take-off: choose and fight. Runs in the browser with mouse, keyboard or gamepad.","genre":"Air combat","gamePlatform":"Web browser","playMode":"SinglePlayer","applicationCategory":"Game","operatingSystem":"Any","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"author":{"@type":"Person","name":"wagiminator","url":"https://github.com/wagiminator"},"inLanguage":"en","image":"https://wagiminator.github.io/assets/share/games/break-turn.jpg"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"wagiminator","item":"https://wagiminator.github.io/"},{"@type":"ListItem","position":2,"name":"Games","item":"https://wagiminator.github.io/#games"},{"@type":"ListItem","position":3,"name":"Break Turn","item":"https://wagiminator.github.io/games/break-turn/"}]}</script>
+  <!-- /seo -->
+  <meta name="theme-color" content="#080d12">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <link rel="preload" href="assets/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/title.webp" as="image" type="image/webp">
+  <style>
+    @font-face { font-family: Saira; src: url(assets/saira.woff2) format("woff2"); font-display: block; }
+    @font-face { font-family: Barlow; src: url(assets/barlow.woff2) format("woff2"); font-display: swap; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #080d12; color: #f7efdb; font: 500 18px/1.4 Barlow, "Segoe UI", sans-serif; }
+    canvas { display: block; position: absolute; inset: 0; outline: 0; touch-action: none; }
+    /* same measures as the title page of the game: 1280 x 720 units, scaled to the window */
+    #cover { --u: min(calc(100vw / 1280), calc(100vh / 720)); position: absolute; inset: 0; z-index: 2; background: linear-gradient(90deg, #080d12b3, #080d1299 27%, #080d1200 50%), #080d12 url(assets/title.webp) center / cover; transition: opacity .6s; }
+    #cover.gone { opacity: 0; pointer-events: none; }
+    #cover > * { position: absolute; left: calc(60 * var(--u)); margin: 0; width: calc(400 * var(--u)); font-size: calc(22 * var(--u)); text-shadow: 1px 2px 0 #0009; }
+    #cover h1 { left: calc(56 * var(--u)); top: calc(64 * var(--u)); font: 400 calc(88 * var(--u))/1.05 Saira, sans-serif; color: #f7efdb; white-space: nowrap; }
+    #sub { top: calc(143 * var(--u)); white-space: nowrap; font-size: calc(25 * var(--u)) !important; color: #ffc152; }
+    #bar { top: calc(224 * var(--u)); height: calc(16 * var(--u)); padding: calc(2 * var(--u)); border: calc(1.5 * var(--u)) solid #ffc152; background: #080d1299; }
+    #bar i { display: block; width: 0; height: 100%; background: #ffc152; }
+    #cover #say { top: calc(254 * var(--u)); font-size: max(13px, calc(20 * var(--u))); }
+    #cover #hint { top: calc(330 * var(--u)); font-size: max(13px, calc(18 * var(--u))); }
+    .bad #bar { display: none; }
+    .bad #say { top: calc(224 * var(--u)) !important; }
+    #mouse { position: absolute; left: 50%; bottom: 22%; z-index: 1; transform: translateX(-50%); padding: 8px 18px; border-left: 4px solid #ffc152; background: #080d12cc; font-size: 20px; pointer-events: none; }
+    #mouse[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" tabindex="0">This browser cannot show the game.</canvas>
+  <main id="cover">
+    <h1>BREAK TURN</h1>
+    <div id="sub">Air combat of the Second World War</div>
+    <div id="bar" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <p id="say" aria-live="polite">Chocks away …</p>
+    <p id="hint" hidden>You need a mouse and a keyboard or a gamepad to play.</p>
+    <noscript><p>This game needs JavaScript.</p></noscript>
+  </main>
+  <div id="mouse" hidden>Click to steer with the mouse</div>
+  <script src="page.js"></script>
+  <script src="engine/godot.js"></script>
+  <script>btPage.start({ "engine/godot.wasm": 37695054, "data/game.pck": 5132920 });</script>
+</body>
+</html>

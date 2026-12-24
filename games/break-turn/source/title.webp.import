@@ -1,0 +1,15 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[deps]
+
+source_file="res://assets/ui/title.webp"
+
+[params]
+
+compress/mode=1
+compress/lossy_quality=0.86
+mipmaps/generate=false
+detect_3d/compress_to=0

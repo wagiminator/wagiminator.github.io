@@ -201,6 +201,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://wagiminator.github.io/games/break-turn/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://wagiminator.github.io/games/bubble-puff/</loc>
     <lastmod>2026-12-13</lastmod>
     <priority>0.8</priority>
