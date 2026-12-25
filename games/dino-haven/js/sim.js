@@ -12,15 +12,27 @@
     galli: { name: "Gallimimus", diet: "h", lv: 1, price: 2500, upkeep: 45, attr: 7, space: 16, group: [4, 8], forest: 0.3, speed: 2.4, strength: 3, darts: 1, info: "Fast, shy runner that lives in big flocks." },
     trike: { name: "Triceratops", diet: "h", lv: 1, price: 4000, upkeep: 80, attr: 10, space: 26, group: [2, 6], forest: 0.15, speed: 0.9, strength: 9, darts: 3, info: "Calm grazer that loves open meadows and a herd." },
     stego: { name: "Stegosaurus", diet: "h", lv: 1, price: 3500, upkeep: 70, attr: 9, space: 24, group: [2, 5], forest: 0.45, speed: 0.7, strength: 6, darts: 3, info: "Gentle giant that likes woodland around it." },
+    iguano: { name: "Iguanodon", diet: "h", lv: 1, price: 3800, upkeep: 75, attr: 10, space: 22, group: [3, 6], forest: 0.35, speed: 1.0, strength: 7, darts: 2, info: "Sturdy grazer with a thumb spike like a dagger." },
     parasaur: { name: "Parasaurolophus", diet: "h", lv: 2, price: 3800, upkeep: 75, attr: 10, space: 22, group: [3, 7], forest: 0.4, speed: 1.0, strength: 5, darts: 2, info: "Sociable herbivore that calls with its hollow crest." },
     ankylo: { name: "Ankylosaurus", diet: "h", lv: 2, price: 5200, upkeep: 95, attr: 12, space: 24, group: [1, 3], forest: 0.3, speed: 0.6, strength: 15, darts: 4, info: "Armoured tank – its tail club smashes wooden fences." },
+    pachy: { name: "Pachycephalosaurus", diet: "h", lv: 2, price: 3200, upkeep: 65, attr: 9, space: 16, group: [3, 6], forest: 0.45, speed: 1.7, strength: 6, darts: 1, info: "Dome-headed ram – rivals settle quarrels head first." },
     dilo: { name: "Dilophosaurus", diet: "c", lv: 3, price: 5500, upkeep: 105, attr: 13, space: 18, group: [2, 4], forest: 0.6, speed: 1.8, strength: 6, darts: 1, angry: 48, info: "Small crested hunter that loves dense forest." },
     raptor: { name: "Velociraptor", diet: "c", lv: 3, price: 6500, upkeep: 120, attr: 16, space: 16, group: [3, 5], forest: 0.5, speed: 2.2, strength: 7, darts: 1, angry: 38, info: "Clever pack hunter. Tests every fence." },
+    carno: { name: "Carnotaurus", diet: "c", lv: 3, price: 7500, upkeep: 135, attr: 18, space: 22, group: [1, 2], forest: 0.25, speed: 2.3, strength: 10, darts: 2, angry: 45, info: "Horned sprinter with tiny arms and a short temper." },
     mosch: { name: "Moschops", diet: "h", lv: 4, price: 3000, upkeep: 60, attr: 9, space: 16, group: [3, 6], forest: 0.25, speed: 0.8, strength: 8, darts: 2, info: "Stocky Permian plant eater with a skull like a battering ram." },
     dimetro: { name: "Dimetrodon", diet: "c", lv: 4, price: 6200, upkeep: 110, attr: 15, space: 20, group: [1, 3], forest: 0.2, speed: 0.9, strength: 9, darts: 2, angry: 60, info: "Sail-backed Permian predator – older than any dinosaur." },
+    scuto: { name: "Scutosaurus", diet: "h", lv: 4, price: 3600, upkeep: 65, attr: 10, space: 18, group: [2, 5], forest: 0.15, speed: 0.5, strength: 10, darts: 3, info: "Armoured Permian reptile – a barrel on four pillars." },
+    estem: { name: "Estemmenosuchus", diet: "h", lv: 4, price: 4200, upkeep: 80, attr: 12, space: 20, group: [2, 4], forest: 0.35, speed: 0.8, strength: 10, darts: 3, info: "Permian heavyweight with a crown of bony horns." },
+    gorgo: { name: "Gorgonopsid", diet: "c", lv: 4, price: 7000, upkeep: 125, attr: 17, space: 20, group: [1, 3], forest: 0.35, speed: 1.6, strength: 10, darts: 2, angry: 50, info: "Sabre-toothed hunter that ruled the Permian world." },
     brachio: { name: "Brachiosaurus", diet: "h", lv: 5, price: 20000, upkeep: 300, attr: 30, space: 60, group: [2, 4], forest: 0.5, speed: 0.6, strength: 30, darts: 6, info: "Gentle giant – guests see its head above the trees." },
+    diplo: { name: "Diplodocus", diet: "h", lv: 5, price: 17000, upkeep: 260, attr: 27, space: 60, group: [2, 5], forest: 0.3, speed: 0.6, strength: 24, darts: 6, info: "Endless neck, endless tail – and it cracks like a whip." },
+    amarga: { name: "Amargasaurus", diet: "h", lv: 5, price: 9500, upkeep: 160, attr: 20, space: 34, group: [2, 5], forest: 0.4, speed: 0.7, strength: 14, darts: 4, info: "Small long-neck with two rows of spines on its neck." },
     spino: { name: "Spinosaurus", diet: "c", lv: 6, price: 18000, upkeep: 280, attr: 31, space: 55, group: [1, 2], forest: 0.25, speed: 1.2, strength: 24, darts: 5, water: 1, info: "Huge sail-backed fish hunter – needs a lot of water." },
+    deino: { name: "Deinocheirus", diet: "h", lv: 6, price: 9800, upkeep: 170, attr: 21, space: 32, group: [1, 3], forest: 0.45, speed: 0.9, strength: 14, darts: 3, water: 1, info: "Humpbacked duckbill with giant arms – loves open water." },
+    allo: { name: "Allosaurus", diet: "c", lv: 6, price: 11500, upkeep: 195, attr: 25, space: 36, group: [1, 3], forest: 0.35, speed: 1.5, strength: 18, darts: 4, angry: 48, info: "Jurassic hunter with jaws like a hatchet." },
     rex: { name: "Tyrannosaurus", diet: "c", lv: 7, price: 16000, upkeep: 260, attr: 34, space: 50, group: [1, 1], forest: 0.2, speed: 1.3, strength: 26, darts: 5, info: "The star of every park – wants to live alone." },
+    theri: { name: "Therizinosaurus", diet: "h", lv: 7, price: 13500, upkeep: 220, attr: 27, space: 36, group: [1, 2], forest: 0.6, speed: 0.8, strength: 22, darts: 5, info: "Gentle plant eater with the longest claws of all time." },
+    giga: { name: "Giganotosaurus", diet: "c", lv: 8, price: 21000, upkeep: 310, attr: 37, space: 56, group: [1, 2], forest: 0.15, speed: 1.4, strength: 30, darts: 6, info: "Even longer than T. rex – the biggest hunter of the park." },
   };
   for (const k in SPECIES) SPECIES[k].scale = SPECIES[k].scale || 1;
   // build tools; n = footprint size, shop = guest need it serves, attr = attraction guests visit once
@@ -80,13 +92,13 @@
   // the campaign: eight islands, each unlocks new animals and buildings
   const LEVELS = [
     { level: 0, name: "Isla Primera", size: 64, seed: 1101, money: 32000, months: 12, text: "A small island to start your dream: build paths, an enclosure and hatch your first herbivores.", goals: [["stars", 2], ["species", 3], ["guests", 60], ["income", 4000]] },
-    { level: 1, name: "Fern Cove", size: 68, seed: 2202, money: 34000, months: 12, text: "Parasaurolophus and Ankylosaurus join the park – keep them healthy with a vet.", goals: [["stars", 2], ["species", 3], ["guests", 80]] },
-    { level: 2, name: "Raptor Ridge", size: 72, seed: 3303, money: 38000, months: 12, text: "The first carnivores. Steel fences and security keep the guests safe.", goals: [["stars", 2.5], ["has", "raptor"], ["value", 70000]] },
-    { level: 3, name: "Permian Point", size: 76, seed: 4404, money: 40000, months: 12, text: "Creatures older than the dinosaurs: Moschops and Dimetrodon.", goals: [["stars", 3], ["has", "dimetro"], ["has", "mosch"], ["money", 40000]] },
-    { level: 4, name: "Long Neck Lagoon", size: 80, seed: 5505, money: 45000, months: 12, text: "Bring the giant Brachiosaurus and open a restaurant for the crowds.", goals: [["stars", 3.5], ["has", "brachio"], ["guests", 150]] },
-    { level: 5, name: "Sail Fin Delta", size: 86, seed: 6606, money: 50000, months: 12, text: "A delta full of water – perfect for the mighty Spinosaurus.", goals: [["stars", 4], ["has", "spino"], ["income", 12000]] },
-    { level: 6, name: "Tyrant Peak", size: 92, seed: 7707, money: 55000, months: 12, text: "The king arrives. Can your fences hold a Tyrannosaurus?", goals: [["stars", 4.5], ["has", "rex"], ["species", 8]] },
-    { level: 7, name: "Dino Haven", size: 100, seed: 8808, money: 60000, months: 12, text: "Everything you have learned, on one big island: build the perfect park.", goals: [["stars", 5], ["species", 12], ["guests", 250]] },
+    { level: 1, name: "Fern Cove", size: 68, seed: 2202, money: 34000, months: 12, text: "Pachycephalosaurus, Parasaurolophus and Ankylosaurus join the park – keep them healthy with a vet.", goals: [["stars", 2], ["species", 3], ["guests", 80]] },
+    { level: 2, name: "Raptor Ridge", size: 72, seed: 3303, money: 38000, months: 12, text: "The first carnivores, from Velociraptor to the horned Carnotaurus. Steel fences and security keep the guests safe.", goals: [["stars", 2.5], ["has", "raptor"], ["value", 70000]] },
+    { level: 3, name: "Permian Point", size: 76, seed: 4404, money: 40000, months: 12, text: "Creatures older than the dinosaurs: Moschops, Scutosaurus and Estemmenosuchus – hunted by Dimetrodon and Gorgonopsid.", goals: [["stars", 3], ["has", "dimetro"], ["has", "mosch"], ["money", 40000]] },
+    { level: 4, name: "Long Neck Lagoon", size: 80, seed: 5505, money: 45000, months: 12, text: "Bring the giants Brachiosaurus and Diplodocus and open a restaurant for the crowds.", goals: [["stars", 3.5], ["has", "brachio"], ["guests", 150]] },
+    { level: 5, name: "Sail Fin Delta", size: 86, seed: 6606, money: 50000, months: 12, text: "A delta full of water – perfect for the mighty Spinosaurus and the strange Deinocheirus.", goals: [["stars", 4], ["has", "spino"], ["income", 12000]] },
+    { level: 6, name: "Tyrant Peak", size: 92, seed: 7707, money: 55000, months: 12, text: "The king arrives. Can your fences hold a Tyrannosaurus? Therizinosaurus brings claws of its own.", goals: [["stars", 4.5], ["has", "rex"], ["species", 8]] },
+    { level: 7, name: "Dino Haven", size: 100, seed: 8808, money: 60000, months: 12, text: "Everything you have learned, on one big island, with the gigantic Giganotosaurus: build the perfect park.", goals: [["stars", 5], ["species", 12], ["guests", 250]] },
   ];
   const DECO = [null, "palm", "jungle", "araucaria", "fern", "bush", "rock"];
   const TREE = [0, 1, 1, 1, 0.6, 0.4, 0];      // cover value per decoration
@@ -502,7 +514,8 @@
     for (let y = b.j - 1; y <= b.j + b.n; y++) for (let x = b.i - 1; x <= b.i + b.n; x++) if (inMap(x, y) && walkable(idx(x, y))) out.push(idx(x, y));
     return out;
   }
-  const RAD = { trike: 0.62, stego: 0.66, rex: 0.8, raptor: 0.32, galli: 0.38, parasaur: 0.6, ankylo: 0.64, dilo: 0.38, mosch: 0.5, dimetro: 0.55, brachio: 0.95, spino: 0.85 };
+  const RAD = { trike: 0.62, stego: 0.66, rex: 0.8, raptor: 0.32, galli: 0.38, parasaur: 0.6, ankylo: 0.64, dilo: 0.38, mosch: 0.5, dimetro: 0.55, brachio: 0.95, spino: 0.85,
+    iguano: 0.6, pachy: 0.42, carno: 0.58, scuto: 0.52, estem: 0.55, gorgo: 0.52, diplo: 0.95, amarga: 0.72, deino: 0.68, allo: 0.68, theri: 0.66, giga: 0.85 };
   function blocked(d, nx, ny) {
     // another dinosaur right in front: wait instead of walking into it
     for (const o of S.dinos) {
@@ -1241,7 +1254,7 @@
     for (const d of D.dinos) { const nd = addDino(d.sp, d.x, d.y); Object.assign(nd, d); nd.path = null; }
     S.staff = D.staff.map((p) => Object.assign({ dir: 0, ap: 0, t: 1, path: null, task: null, work: 0 }, p));
     Object.assign(S, { t: D.t, day: D.day, month: D.month, dayT: D.dayT, money: D.money === "inf" ? Infinity : D.money, fee: D.fee, sat: D.sat, incidents: D.incidents, guestsTotal: D.guestsTotal,
-      nextId: D.nextId, fin: D.fin, lastFin: D.lastFin, thoughts: D.thoughts || {}, dna: D.dna, exped: D.exped, stepsDone: D.stepsDone, storm: D.storm || 0, vip: D.vip, won: D.won });
+      nextId: D.nextId, fin: D.fin, lastFin: D.lastFin, thoughts: D.thoughts || {}, dna: Object.assign({}, S.dna, D.dna), exped: D.exped, stepsDone: D.stepsDone, storm: D.storm || 0, vip: D.vip, won: D.won });
     S.mapVer += 7; S.dirty = true; recalc(); S.value = parkValue();
     S.cam = { i: S.entrance.i - 8, j: S.entrance.j - 4 };
     return S;
