@@ -96,7 +96,7 @@
     tool = "select"; cat = "build"; sel = null; panelMode = null; speed = 1; lastStars = S.stars; toast = null; inGame = true; view = 0;
     Sim.onNews = (text, kind) => { A.sfx(kind === "alarm" ? "siren" : "news"); if (kind === "alarm" && /escaped/.test(text)) say("Warning! A dinosaur has escaped!", { force: true }); };
     Sim.onEvent = (e, o) => {
-      if (e === "roar") A.sfx(["raptor", "dilo", "galli"].includes(o.sp) ? "roarSmall" : "roar");
+      if (e === "roar") A.sfx(["raptor", "dilo", "galli", "pachy"].includes(o.sp) ? "roarSmall" : "roar");
       if (e === "break") A.sfx("crash");
       if (e === "scream") A.sfx("scream");
       if (e === "horn") A.sfx("horn");
@@ -120,7 +120,8 @@
   const CATS = [
     { k: "select", name: "Select", icon: "select" },
     { k: "build", name: "Enclosures", icon: "fence_w", items: ["path", "fence_w", "fence_s", "feed_h", "feed_c", "dig", "fill"] },
-    { k: "dinos", name: "Animals", icon: "trike", items: Object.keys(SPECIES) },
+    { k: "herbs", name: "Herbivores", icon: "trike", items: Object.keys(SPECIES).filter((k) => SPECIES[k].diet === "h") },
+    { k: "carns", name: "Carnivores", icon: "rex", items: Object.keys(SPECIES).filter((k) => SPECIES[k].diet === "c") },
     { k: "guests", name: "Guests", icon: "food", items: ["food", "drinks", "icecream", "restaurant", "toilet", "bench", "platform", "playground", "souvenir", "museum", "petting", "adventure", "fountain", "statue"] },
     { k: "park", name: "Services", icon: "hatchery", items: ["hatchery", "lab", "ranger_st", "vet"] },
     { k: "nature", name: "Nature", icon: "palm", items: ["palm", "jungle", "araucaria", "fern", "bush", "rock"] },
@@ -169,7 +170,7 @@
       c.fillStyle = on ? "rgba(196,120,40,0.9)" : hov ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.07)";
       c.beginPath(); c.roundRect(b.x, b.y, b.w, b.h, 6); c.fill();
       drawIcon(c, b.c.icon, b.x + 4, b.y - 2, b.w - 8);
-      bodyText(c, b.c.name.toUpperCase(), b.x + b.w / 2, b.y + b.h - 8, 9, on ? "#fff" : "#b9c4a8");
+      bodyText(c, b.c.name.toUpperCase(), b.x + b.w / 2, b.y + b.h - 8, b.c.name.length > 9 ? 8 : 9, on ? "#fff" : "#b9c4a8");
       if (b.c.k === "tools" && alarm) { c.strokeStyle = `rgba(255,70,50,${0.6 + 0.4 * Math.sin(t * 8)})`; c.lineWidth = 2.5; c.beginPath(); c.roundRect(b.x - 1, b.y - 1, b.w + 2, b.h + 2, 7); c.stroke(); }
     }
     for (const b of itemButtons()) {
@@ -302,7 +303,8 @@
   }
 
   /* ---------- side panel ---------- */
-  const PX = W - 316, PY = 54, PW = 306;
+  const PY = 54;
+  let PX = W - 316, PW = 306;                          // the DNA lab needs a wider panel
   let panelButtons = [], panelH = 0;
   function bar(c, x, y, w, v, col, label) {
     bodyText(c, label, x, y, 14, SOFT, "left");
@@ -315,17 +317,22 @@
     txt(c, label, x + w / 2, y + h / 2 + 1, 14, "#fff");
     panelButtons.push({ x, y, w, h, act });
   }
+  function lineCount(c, s, w, size) {
+    c.font = `600 ${size}px ${BODY}`; let n = 1, line = "";
+    for (const word of s.split(" ")) { const l = line ? line + " " + word : word; if (c.measureText(l).width > w && line) { n++; line = word; } else line = l; }
+    return n;
+  }
   const check = (ok) => (ok ? "✔" : "✘");
   const run = (r, okSfx = "menuOk") => { if (r && r.ok) A.sfx(okSfx); else { A.sfx("deny"); if (r && r.why) flash(r.why); } };
-  function frame(c, h) {
-    panelH = h;
+  function frame(c, h, w = 306) {
+    panelH = h; PW = w; PX = W - 10 - w;
     c.fillStyle = "rgba(14,22,14,0.92)"; c.beginPath(); c.roundRect(PX, PY, PW, h, 10); c.fill(); c.strokeStyle = "rgba(200,190,140,0.6)"; c.lineWidth = 1; c.stroke();
     const cx = PX + PW - 26, cy = PY + 8;
     bodyText(c, "✕", cx + 9, cy + 10, 16, inRect(I.mouse, cx, cy, 20, 20) ? GOLD : "#aaa");
     panelButtons.push({ x: cx, y: cy, w: 20, h: 20, act: () => { sel = null; panelMode = null; } });
   }
   function drawPanel(c) {
-    panelButtons = []; panelH = 0;
+    panelButtons = []; panelH = 0; PW = 306; PX = W - 316;
     const S = Sim.S;
     if (!sel && !panelMode) return;
     const x = PX + 14, w = PW - 28; let y = PY + 22;
@@ -371,23 +378,31 @@
     }
     if (panelMode === "lab") {
       const list = Object.keys(SPECIES).filter((k) => Sim.avail(k));
-      frame(c, 96 + list.length * 30);
-      txt(c, "DNA LAB", x, y, 22, GOLD, "left"); y += 24;
+      // many species: herbivores and carnivores side by side
+      const cols = list.length > 14 ? ["h", "c"].map((d) => list.filter((k) => SPECIES[k].diet === d)) : [list], two = cols.length > 1;
+      frame(c, 96 + (two ? 20 : 0) + Math.max(...cols.map((l) => l.length)) * 30, two ? 28 + 278 * 2 + 22 : 306);
+      const x0 = PX + 14;
+      txt(c, "DNA LAB", x0, y, 22, GOLD, "left");
+      btn(c, PX + PW - 134, y - 12, 96, "ALMANAC", () => UI.go("almanac", { back: "play", run: true }), "rgba(40,90,120,0.9)", 24); y += 24;
       const labs = S.buildings.some((b) => b.type === "lab");
-      if (S.exped) bodyText(c, `Expedition: ${SPECIES[S.exped.sp].name}, ${Math.ceil(S.exped.t / Sim.DAY)} days left`, x, y, 13, "#7fd0ff", "left");
-      else bodyText(c, labs ? "Expeditions find fossils: +16–30% DNA" : "Build a research lab for expeditions", x, y, 13, labs ? SOFT : "#ff9a80", "left");
+      if (S.exped) bodyText(c, `Expedition: ${SPECIES[S.exped.sp].name}, ${Math.ceil(S.exped.t / Sim.DAY)} days left`, x0, y, 13, "#7fd0ff", "left");
+      else bodyText(c, labs ? "Expeditions find fossils: +16–30% DNA" : "Build a research lab for expeditions", x0, y, 13, labs ? SOFT : "#ff9a80", "left");
       y += 20;
-      for (const k of list) {
-        const d = S.dna[k];
-        R.icon(c, k + "_w0", x + 14, y + 10, 26);
-        bodyText(c, SPECIES[k].name, x + 32, y + 4, 13, "#fff", "left");
-        c.fillStyle = "rgba(255,255,255,0.12)"; c.fillRect(x + 32, y + 14, 110, 6);
-        c.fillStyle = d >= 50 ? "#70c060" : "#7fd0ff"; c.fillRect(x + 32, y + 14, (110 * d) / 100, 6);
-        c.fillStyle = "#fff"; c.fillRect(x + 32 + 55, y + 12, 1, 10);
-        bodyText(c, `${Math.floor(d)}%`, x + 150, y + 10, 12, d >= 50 ? "#90e070" : "#7fd0ff", "left");
-        if (d < 100 && labs && !S.exped) btn(c, x + w - 92, y - 2, 92, `$${U.fmt(Sim.expCost(k))}`, () => run(Sim.expedition(k)), "rgba(40,90,120,0.9)", 24);
-        y += 30;
-      }
+      cols.forEach((col, n) => {
+        const x = x0 + n * 300; let yy = y;
+        if (two) { txt(c, n ? "CARNIVORES" : "HERBIVORES", x, yy + 4, 14, GOLD, "left"); yy += 20; }
+        for (const k of col) {
+          const d = S.dna[k];
+          R.icon(c, k + "_w0", x + 14, yy + 10, 26);
+          bodyText(c, SPECIES[k].name, x + 32, yy + 4, 13, "#fff", "left");
+          c.fillStyle = "rgba(255,255,255,0.12)"; c.fillRect(x + 32, yy + 14, 110, 6);
+          c.fillStyle = d >= 50 ? "#70c060" : "#7fd0ff"; c.fillRect(x + 32, yy + 14, (110 * d) / 100, 6);
+          c.fillStyle = "#fff"; c.fillRect(x + 32 + 55, yy + 12, 1, 10);
+          bodyText(c, `${Math.floor(d)}%`, x + 150, yy + 17, 12, d >= 50 ? "#90e070" : "#7fd0ff", "left");
+          if (d < 100 && labs && !S.exped) btn(c, x + w - 92, yy - 2, 92, `$${U.fmt(Sim.expCost(k))}`, () => run(Sim.expedition(k)), "rgba(40,90,120,0.9)", 24);
+          yy += 30;
+        }
+      });
       return;
     }
     if (!sel) return;
@@ -416,10 +431,12 @@
       y += 10;
       btn(c, x, y, 130, "TRANQUILIZE", () => { if (Sim.dart(d)) { A.sfx("dart"); if (d.state === "sleep") A.sfx("sleep"); } else A.sfx("deny"); });
       btn(c, x + 140, y, w - 140, `SELL $${U.fmt(sp.price * 0.3)}`, () => { Sim.sellDino(d); A.sfx("cash"); sel = null; }, "rgba(110,60,40,0.85)");
+      btn(c, x, y + 38, w, "ALMANAC", () => UI.go("almanac", { back: "play", run: true, sp: d.sp }), "rgba(40,90,120,0.9)");
     } else if (sel.guest) {
       const g = sel.guest;
       if (g.st === "gone") { sel = null; return; }
-      frame(c, 260);
+      const names = Object.keys(g.seen).map((k) => SPECIES[k].name), seen = "Seen: " + (names.length ? names.join(", ") : "no dinosaurs yet");
+      frame(c, Math.max(260, 188 + 18 * lineCount(c, seen, w, 13)));
       txt(c, "GUEST", x, y, 22, GOLD, "left"); y += 30;
       bodyText(c, g.thought ? "“" + g.thought + "”" : "“What a lovely day.”", x, y, 14, "#fff", "left"); y += 26;
       bar(c, x, y, w, g.joy, "#70c060", "Happiness"); y += 20;
@@ -427,8 +444,7 @@
       bar(c, x, y, w, 100 - g.thirst, "#50a8e0", "Not thirsty"); y += 20;
       bar(c, x, y, w, 100 - g.bladder, "#b080d0", "Comfort"); y += 26;
       bodyText(c, `Cash $${Math.round(g.money)}  ·  ${g.st === "leave" || g.st === "wait" ? "going home" : g.st === "flee" ? "running away!" : "visiting"}`, x, y, 14, SOFT, "left"); y += 20;
-      const seen = Object.keys(g.seen).map((k) => SPECIES[k].name);
-      wrap(c, "Seen: " + (seen.length ? seen.join(", ") : "no dinosaurs yet"), x, y, w, 18, 13, SOFT);
+      wrap(c, seen, x, y, w, 18, 13, SOFT);
     } else if (sel.b) {
       const b = sel.b, it = ITEMS[b.type] || { name: "Park Entrance" };
       if (!S.buildings.includes(b)) { sel = null; return; }
@@ -456,14 +472,14 @@
     } else if (sel.region != null) {
       const r = S.regions[sel.region];
       if (!r || !r.encl) { sel = null; return; }
-      frame(c, 220);
+      const animals = Object.entries(r.count || {}).map(([k, v]) => `${v} ${SPECIES[k].name}`).join(", ") || "No animals yet – pick one in the toolbar and click inside.";
+      frame(c, Math.max(220, 142 + 18 * lineCount(c, animals, w, 13)));
       txt(c, "ENCLOSURE", x, y, 22, GOLD, "left"); y += 30;
       bodyText(c, `${r.walk.length} tiles · cover ${Math.round(r.forest * 100)}% · water ${r.water}`, x, y, 14, "#fff", "left"); y += 22;
       bodyText(c, check(r.water > 0) + " Water", x, y, 13, r.water > 0 ? "#90e070" : "#ff8070", "left"); y += 19;
       bodyText(c, check(r.feed.h.length > 0) + " Plant feeder" + (r.feed.h.length ? ` (${r.feed.h.reduce((a, b) => a + b.stock, 0)} meals)` : ""), x, y, 13, r.feed.h.length ? "#90e070" : "#c0c0c0", "left"); y += 19;
       bodyText(c, check(r.feed.c.length > 0) + " Meat feeder" + (r.feed.c.length ? ` (${r.feed.c.reduce((a, b) => a + b.stock, 0)} meals)` : ""), x, y, 13, r.feed.c.length ? "#90e070" : "#c0c0c0", "left"); y += 26;
-      const list = Object.entries(r.count || {}).map(([k, v]) => `${v} ${SPECIES[k].name}`);
-      wrap(c, list.length ? list.join(", ") : "No animals yet – pick one in the toolbar and click inside.", x, y, w, 18, 13, SOFT);
+      wrap(c, animals, x, y, w, 18, 13, SOFT);
     }
   }
 
@@ -651,12 +667,13 @@
     pauseMenu: makeMenu([
       { label: "RESUME", action: () => { States.play.paused = false; } },
       { label: "SAVE GAME", action: () => { saveGame(); } },
+      { label: "ALMANAC", action: () => UI.go("almanac", { back: "play" }) },
       { label: "HOW TO PLAY", action: () => UI.go("controls", { back: "play" }) },
       { label: "OPTIONS", action: () => UI.go("options", { back: "play" }) },
       { label: "GIVE UP THIS ISLAND", hidden: () => !Sim.S || !Sim.S.campaign, action: () => { States.play.paused = false; Sim.S.over = "failed"; } },
       { label: "SAVE AND QUIT", action: () => { saveGame(true); States.play.paused = false; inGame = false; UI.go("title"); } },
     ], 230),
-    enter(arg) { XA.Main.setCursor(true); if (arg && arg.resume) { this.paused = true; return; } this.paused = false; },
+    enter(arg) { XA.Main.setCursor(true); if (arg && arg.resume) { this.paused = !arg.run; return; } this.paused = false; },
     pause() { if (!this.paused) { this.paused = true; this.pauseMenu.sel = 0; A.sfx("menuBack"); } },
     input(dt) {
       if (this.paused) { if (I.hit("pause") && this.t > 0) { this.paused = false; return; } menuInput(this.pauseMenu); return; }
@@ -698,7 +715,7 @@
       }
       if (lastMsg && lastMsg.t < 2.5) { ctx.globalAlpha = Math.min(1, (2.5 - lastMsg.t) * 2); bodyText(ctx, lastMsg.s, W / 2, H - BAR - 28, 20, "#ffd0a0"); ctx.globalAlpha = 1; }
       tooltip(ctx);
-      if (speed === 0 && !this.paused) txt(ctx, "PAUSED", W / 2, toast ? 282 : 76, 26, GOLD);
+      if (speed === 0 && !this.paused && PW < 400) txt(ctx, "PAUSED", W / 2, toast ? 282 : 76, 26, GOLD);
       if (S.broke && !S.sandbox) bodyText(ctx, "In debt! The island closes if you are still in debt at the end of the month.", W / 2, H - BAR - 52, 17, "#ff8070");
       if (this.paused) { ctx.fillStyle = "rgba(8,14,8,0.7)"; ctx.fillRect(0, 0, W, H); txt(ctx, "PAUSED", W / 2, 150, 72, GOLD); menuDraw(ctx, this.pauseMenu, performance.now() / 1000); }
     },
@@ -741,7 +758,7 @@
       const rows = [["Money", "$" + U.fmt(S.money)], ["Park value (half)", "$" + U.fmt(S.value * 0.5)], ["Rating", `${S.stars.toFixed(1)} stars × 10,000`], ["Guests", `${S.guestsTotal} × 10`], ["Months to spare", `${left} × 5,000`]];
       rows.forEach(([a, b], n) => { bodyText(ctx, a, W / 2 - 270, 286 + n * 40, 22, SOFT, "left"); bodyText(ctx, b, W / 2 + 270, 286 + n * 40, 22, "#fff", "right"); });
       txt(ctx, `SCORE ${U.fmt(this.score)}`, W / 2, 520, 40, GOLD);
-      if (this.won && L && S.level < LEVELS.length - 1) bodyText(ctx, `New on the next island: ${unlockText(S.level + 1)}`, W / 2, 600, 17, "#a8e090");
+      if (this.won && L && S.level < LEVELS.length - 1) wrap(ctx, `New on the next island: ${unlockText(S.level + 1)}`, W / 2, 590, 1000, 22, 17, "#a8e090", "center");
       if (this.t > 1.5) bodyText(ctx, "Click to continue", W / 2, 660, 22, SOFT);
     },
   };
@@ -854,11 +871,12 @@
     { label: () => (lastSave() === "sandbox" ? "CONTINUE SANDBOX" : "CONTINUE"), hidden: () => !lastSave(), action: () => { if (!loadGame(lastSave())) A.sfx("deny"); } },
     { label: "CAMPAIGN", action: () => UI.go("islands") },
     { label: "SANDBOX", action: () => UI.go("sandbox") },
+    { label: "ALMANAC", action: () => UI.go("almanac") },
     { label: "HOW TO PLAY", action: () => UI.go("controls") },
     { label: "OPTIONS", action: () => UI.go("options") },
     { label: "HIGHSCORES", action: () => UI.go("highscores") },
   ];
-  States.title.menu.y = 330; States.title.menu.h = 48; States.title.menu.gap = 6;
+  States.title.menu.y = 322; States.title.menu.h = 44; States.title.menu.gap = 5;
   const titleEnter = States.title.enter;
   States.title.enter = function () { inGame = false; titleEnter.call(this); };
 

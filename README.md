@@ -690,7 +690,8 @@ See `games/runway-rush/README.md`.
 Isometric dinosaur park builder in the spirit of Jurassic Park: Operation Genesis. High-resolution painted buildings, plants, dinosaurs, guests and staff in one 2:1 isometric projection, a painted start screen, live animated water and beaches. A film orchestra plays the music live in the browser: quiet in the park, dramatic when a storm hits or a dinosaur breaks out.
 
 - Campaign of eight islands with their own goals and twelve months each; every island brings new species and buildings. Sandbox mode with three island sizes, starting money up to unlimited and switchable rules.
-- Twelve prehistoric species from Gallimimus to Spinosaurus and Tyrannosaurus, each with its own needs for food, water, space, cover and herd; unhappy animals attack the fences and break out.
+- 24 prehistoric species from Gallimimus and Iguanodon to Diplodocus, Therizinosaurus and Giganotosaurus, with Permian creatures such as Gorgonopsid and Scutosaurus, each with its own needs for food, water, space, cover and herd; unhappy animals attack the fences and break out.
+- An almanac with a painting, real data and facts for every species.
 - DNA research with fossil expeditions, a hatchery, rangers, cleaners, vets and security staff, storms, illnesses, visiting travel writers and donors.
 - Guests arrive by ferry and use twelve shops and attractions, from burger grill and playground to fossil exhibition, petting zoo and adventure village.
 - Separate save slots for campaign and sandbox with monthly autosave; overlays for fences, animal comfort and guest mood.

@@ -9,27 +9,27 @@
   let CS = 1.25;   // scale of the cached ground (smaller on big maps, so the cache stays a sensible size)
 
   /* ---------- sprites ---------- */
-  const SP = XA.SPRITES, F = SP.frames;
-  let atlas = null, ground = null, pats = null;
+  const SP = XA.SPRITES, F = SP.frames, atlas = [];
+  let ground = null, pats = null;
   const R = (XA.R = { cam: { x: 0, y: 0, z: 1 }, ready: false, groundVer: -1, fx: [], sparks: [] });
   (function load() {
-    const a = new Image(); a.onload = () => { atlas = a; }; a.src = SP.atlases[0];
+    SP.atlases.forEach((src, n) => { const a = new Image(); a.onload = () => { atlas[n] = a; }; a.src = src; });
     const g = new Image(); g.onload = () => { ground = g; pats = null; R.groundVer = -1; }; g.src = SP.ground;
   })();
   function spr(c, key, x, y, s = 1, flip = false, alpha = 1, rot = 0) {
     const f = F[key];
-    if (!f || !atlas) return false;
+    if (!f || !atlas[f[0]]) return false;
     c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.scale(flip ? -s : s, s);
     if (alpha !== 1) c.globalAlpha *= alpha;
-    c.drawImage(atlas, f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]);
+    c.drawImage(atlas[f[0]], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]);
     c.restore();
     return true;
   }
   R.spr = spr; R.frame = (k) => F[k];
   R.icon = function (c, key, x, y, size) {
-    const f = F[key]; if (!f || !atlas) return;
+    const f = F[key]; if (!f || !atlas[f[0]]) return;
     const s = Math.min(size / f[7], size / f[8]);
-    c.drawImage(atlas, f[1], f[2], f[3], f[4], x - (f[7] * s) / 2, y - (f[8] * s) / 2, f[7] * s, f[8] * s);
+    c.drawImage(atlas[f[0]], f[1], f[2], f[3], f[4], x - (f[7] * s) / 2, y - (f[8] * s) / 2, f[7] * s, f[8] * s);
   };
 
   /* ---------- coordinates ---------- */
@@ -346,6 +346,7 @@
     g.addColorStop(0, `rgba(15,20,8,${a})`); g.addColorStop(0.6, `rgba(15,20,8,${a * 0.7})`); g.addColorStop(1, "rgba(15,20,8,0)");
     c.fillStyle = g; c.beginPath(); c.arc(0, 0, rx, 0, U.TAU); c.fill(); c.restore();
   }
+  R.shadow = (c, x, y, rx, ry, rot) => softShadow(c, x, y, rx, ry, rot, 0.6);
   function marker(c, x, y, s, col, t) {
     const p = 1 + Math.sin(t * 6) * 0.08;
     c.save(); c.translate(x, y); c.scale(p, p);
