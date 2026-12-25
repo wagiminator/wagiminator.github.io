@@ -945,6 +945,8 @@
       if (p.sitting && p.waitAt && p.waitAt.obj) { const o = Sim.objById(p.waitAt.obj); if (o) k = objKey(o) + 0.02; }
       if (p.state === "rest" && p.pose === "sit") { const o = p.restAt && Sim.objById(+String(p.restAt.k).split(":")[0]); if (o) k = objKey(o) + 0.02; }
       if (p.state === "duty" && p.pose === "sit" && p.sitObj) { const o = Sim.objById(p.sitObj); if (o && OBJ[o.type].chair) { const sp = Sim.spot(o, "s"); k = tileKey(sp.x, sp.y); } else if (o) k = objKey(o) + 0.02; }
+      // several people on one bench: whoever sits nearer is drawn later (between the seat, +0.01, and the front of a dining corner, +0.025)
+      if (p.pose === "sit") { const s = seatPoint(p); if (s && !s.chair) k = objKey(s.o) + 0.02 + (s.y - objAnchor(s.o)[1]) / z * 5e-5; }
       list.push({ k, kind: 2, p });
     }
     // a single number per thing is not enough next to long furniture: whoever stands on the near side of a piece
@@ -962,11 +964,17 @@
       let lo = -1e9, hi = 1e9;
       for (const r of orects) {
         if (px1 < r.x0 || px0 > r.x1 || py < r.y0 || py0 > r.y1) continue;
-        if (p.x >= r.i1 || p.y >= r.j1) lo = Math.max(lo, r.k + 0.01);
+        if (p.x >= r.i1 || p.y >= r.j1) lo = Math.max(lo, r.k + 0.028);   // after the people who sit there, too
         else if (p.x <= r.i0 || p.y <= r.j0) hi = Math.min(hi, r.k - 0.01);
       }
       if (lo > -1e9) it.k = Math.max(it.k, lo);
       if (hi < 1e9 && hi > lo) it.k = Math.min(it.k, hi);
+    }
+    // that must not put people who stand close together in the wrong order: from back to front, nobody before the ones behind
+    const st = list.filter((it) => it.kind === 2 && !it.p.pose).sort((a, b) => a.p.x + a.p.y - b.p.x - b.p.y);
+    for (let n = 1; n < st.length; n++) for (let m = 0; m < n; m++) {
+      const a = st[m], b = st[n]; if (a.k < b.k) continue;
+      const d = b.p.x + b.p.y - a.p.x - a.p.y; if (d < 5 && Math.abs(b.p.x - b.p.y - a.p.x + a.p.y) < 1) b.k = a.k + 1e-4;
     }
     list.sort((a, b) => a.k - b.k || a.kind - b.kind);
     for (const it of list) {
