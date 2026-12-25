@@ -346,6 +346,7 @@
     g.addColorStop(0, `rgba(15,20,8,${a})`); g.addColorStop(0.6, `rgba(15,20,8,${a * 0.7})`); g.addColorStop(1, "rgba(15,20,8,0)");
     c.fillStyle = g; c.beginPath(); c.arc(0, 0, rx, 0, U.TAU); c.fill(); c.restore();
   }
+  R.shadow = (c, x, y, rx, ry, rot) => softShadow(c, x, y, rx, ry, rot, 0.6);
   function marker(c, x, y, s, col, t) {
     const p = 1 + Math.sin(t * 6) * 0.08;
     c.save(); c.translate(x, y); c.scale(p, p);

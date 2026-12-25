@@ -382,7 +382,8 @@
       const cols = list.length > 14 ? ["h", "c"].map((d) => list.filter((k) => SPECIES[k].diet === d)) : [list], two = cols.length > 1;
       frame(c, 96 + (two ? 20 : 0) + Math.max(...cols.map((l) => l.length)) * 30, two ? 28 + 278 * 2 + 22 : 306);
       const x0 = PX + 14;
-      txt(c, "DNA LAB", x0, y, 22, GOLD, "left"); y += 24;
+      txt(c, "DNA LAB", x0, y, 22, GOLD, "left");
+      btn(c, PX + PW - 134, y - 12, 96, "ALMANAC", () => UI.go("almanac", { back: "play", run: true }), "rgba(40,90,120,0.9)", 24); y += 24;
       const labs = S.buildings.some((b) => b.type === "lab");
       if (S.exped) bodyText(c, `Expedition: ${SPECIES[S.exped.sp].name}, ${Math.ceil(S.exped.t / Sim.DAY)} days left`, x0, y, 13, "#7fd0ff", "left");
       else bodyText(c, labs ? "Expeditions find fossils: +16–30% DNA" : "Build a research lab for expeditions", x0, y, 13, labs ? SOFT : "#ff9a80", "left");
@@ -430,6 +431,7 @@
       y += 10;
       btn(c, x, y, 130, "TRANQUILIZE", () => { if (Sim.dart(d)) { A.sfx("dart"); if (d.state === "sleep") A.sfx("sleep"); } else A.sfx("deny"); });
       btn(c, x + 140, y, w - 140, `SELL $${U.fmt(sp.price * 0.3)}`, () => { Sim.sellDino(d); A.sfx("cash"); sel = null; }, "rgba(110,60,40,0.85)");
+      btn(c, x, y + 38, w, "ALMANAC", () => UI.go("almanac", { back: "play", run: true, sp: d.sp }), "rgba(40,90,120,0.9)");
     } else if (sel.guest) {
       const g = sel.guest;
       if (g.st === "gone") { sel = null; return; }
@@ -665,12 +667,13 @@
     pauseMenu: makeMenu([
       { label: "RESUME", action: () => { States.play.paused = false; } },
       { label: "SAVE GAME", action: () => { saveGame(); } },
+      { label: "ALMANAC", action: () => UI.go("almanac", { back: "play" }) },
       { label: "HOW TO PLAY", action: () => UI.go("controls", { back: "play" }) },
       { label: "OPTIONS", action: () => UI.go("options", { back: "play" }) },
       { label: "GIVE UP THIS ISLAND", hidden: () => !Sim.S || !Sim.S.campaign, action: () => { States.play.paused = false; Sim.S.over = "failed"; } },
       { label: "SAVE AND QUIT", action: () => { saveGame(true); States.play.paused = false; inGame = false; UI.go("title"); } },
     ], 230),
-    enter(arg) { XA.Main.setCursor(true); if (arg && arg.resume) { this.paused = true; return; } this.paused = false; },
+    enter(arg) { XA.Main.setCursor(true); if (arg && arg.resume) { this.paused = !arg.run; return; } this.paused = false; },
     pause() { if (!this.paused) { this.paused = true; this.pauseMenu.sel = 0; A.sfx("menuBack"); } },
     input(dt) {
       if (this.paused) { if (I.hit("pause") && this.t > 0) { this.paused = false; return; } menuInput(this.pauseMenu); return; }
@@ -868,11 +871,12 @@
     { label: () => (lastSave() === "sandbox" ? "CONTINUE SANDBOX" : "CONTINUE"), hidden: () => !lastSave(), action: () => { if (!loadGame(lastSave())) A.sfx("deny"); } },
     { label: "CAMPAIGN", action: () => UI.go("islands") },
     { label: "SANDBOX", action: () => UI.go("sandbox") },
+    { label: "ALMANAC", action: () => UI.go("almanac") },
     { label: "HOW TO PLAY", action: () => UI.go("controls") },
     { label: "OPTIONS", action: () => UI.go("options") },
     { label: "HIGHSCORES", action: () => UI.go("highscores") },
   ];
-  States.title.menu.y = 330; States.title.menu.h = 48; States.title.menu.gap = 6;
+  States.title.menu.y = 322; States.title.menu.h = 44; States.title.menu.gap = 5;
   const titleEnter = States.title.enter;
   States.title.enter = function () { inGame = false; titleEnter.call(this); };
 

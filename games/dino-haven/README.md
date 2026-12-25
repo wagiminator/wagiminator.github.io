@@ -6,6 +6,7 @@ An isometric park management game for the browser: build dinosaur parks on tropi
 
 - **Campaign:** eight islands, each with its own goals (rating, species, guests, park value, money or income) and twelve months to reach them. Every island brings new animals and buildings; complete one to open the next.
 - **Sandbox:** every animal and building on a normal, large or huge island without a time limit. Choose the starting money (up to unlimited) and whether dinosaurs break out, carnivores hunt, all species have full DNA and monthly costs are charged.
+- **Almanac:** a page for each of the 24 species with a painting, real data (when and where it lived, length, weight, food, who named it), what is known about it and its size next to a person. It opens from the title menu, the pause menu, the DNA lab and the panel of every animal.
 - **Saving:** the campaign and the sandbox each have their own save slot. The game saves automatically at the end of every month; press F5 or use the pause menu to save at any time. *Continue* in the title menu picks up the last game.
 
 ## The islands
