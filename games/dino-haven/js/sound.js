@@ -1,56 +1,9 @@
-/* DINO HAVEN: songs and sound effects. All tunes are original. */
+/* DINO HAVEN: sound effects */
 "use strict";
 
 (function (XA) {
-  const A = XA.Audio, DR = A.DR;
+  const A = XA.Audio;
   const { osc, noise, notes } = A.fx;
-  DR.march = { k: "x.......x.x.....", s: "....x.......x...", h: "x...x...x...x..." };
-  Object.assign(A.SONGS, {
-    title: { bpm: 88, drums: DR.taiko, bass: "R.......5...R...", arp: 2, pad: true, lead: "soft",
-      chords: "Dm Bb F C Dm Bb C C",
-      mel: "d5:4 a5:4 d6:6 c6:2 bb5:4 f5:4 bb5:8 a5:4 f5:2 a5:2 c6:6 bb5:2 a5:4 g5:4 e5:8 " +
-        "f5:2 a5:2 d6:4 e6:4 f6:4 d6:4 bb5:4 c6:2 d6:2 c6:8 g5:4 c6:4 e6:4 g6:4 f6:4 e6:4 c6:8" },
-    park: { bpm: 96, drums: DR.calm, bass: "R...5...R..5O...", arp: 2, pad: true, lead: "soft", leads: ["soft", "koto", "square"],
-      chords: "G Em C D G Em Am D",
-      mel: "b5:4 d6:4 g6:4 f#6:2 e6:2 e6:4 b5:4 e6:4 g6:4 g6:4 e6:4 c6:4 e6:2 d6:2 d6:4 a5:4 d6:4 f#6:4 " +
-        "g6:4 f#6:2 e6:2 d6:4 b5:4 e6:2 f#6:2 g6:4 b6:4 g6:4 a6:2 g6:2 e6:4 c6:2 e6:2 a6:4 f#6:4 a6:4 d6:8",
-      B: { chords: "C D Bm Em C D G G",
-        mel: "c6:4 e6:2 g6:2 e6:4 c6:4 d6:4 f#6:2 a6:2 f#6:4 d6:4 b5:2 d6:2 f#6:4 d6:4 b5:4 e6:8 g6:4 e6:4 " +
-          "g6:2 e6:2 c6:4 e6:2 g6:2 c7:4 a6:4 f#6:2 d6:2 a6:4 d7:4 b6:4 g6:2 d6:2 g6:4 b6:4 g6:16" },
-      C: { chords: "Am Am Em Em C C D D" } },
-    park2: { bpm: 92, drums: DR.march, bass: "R...R.5.R...O...", arp: 1, pad: true, lead: "koto", leads: ["koto", "soft", "square"],
-      chords: "Am F C G Am F G E",
-      mel: "e6:2 a6:2 c7:4 b6:2 a6:2 e6:4 f6:2 a6:2 c7:4 a6:4 f6:4 g6:2 e6:2 c6:4 e6:4 g6:8 d6:2 g6:2 b6:4 a6:2 g6:2 d6:4 " +
-        "e6:2 a6:2 c7:4 b6:2 a6:2 e6:4 f6:2 a6:2 f6:4 c6:4 a5:4 b5:2 d6:2 g6:4 d6:4 e6:4 g#6:4 b6:8",
-      B: { chords: "Dm Dm Am Am F G E E",
-        mel: "d6:2 f6:2 a6:4 f6:2 d6:2 a5:4 f6:4 e6:2 d6:2 a6:4 f6:4 e6:2 a6:2 c7:4 a6:2 e6:2 c6:4 a6:8 e6:8 " +
-          "f6:2 a6:2 c7:4 a6:4 f6:4 g6:2 b6:2 d7:4 b6:4 g6:4 g#6:4 b6:4 e7:4 b6:4 e6:4 g#6:4 b6:8" },
-      C: { chords: "F F C C Dm Dm E E" } },
-    // a trail through the ferns, with drums from the hills
-    park3: { bpm: 100, drums: DR.taiko, bass: "R..R....5...R...", arp: 2, pad: true, lead: "koto", leads: ["koto", "soft", "square"],
-      chords: "Dm C Bb C Dm C Bb A",
-      mel: "a5:4 d6:4 f6:4 e6:2 d6:2 e6:4 g6:4 c6:8 d6:2 f6:2 bb6:4 f6:2 d6:2 bb5:4 c6:4 e6:4 g6:8 " +
-        "f6:2 e6:2 d6:4 a6:4 f6:4 g6:2 a6:2 g6:4 e6:4 c6:4 f6:2 g6:2 f6:4 d6:4 bb5:4 c#6:4 e6:4 a6:8",
-      B: { chords: "F F C C Gm Gm A A",
-        mel: "c6:4 f6:4 a6:4 f6:4 a6:2 g6:2 f6:2 g6:2 c6:8 e6:4 g6:4 c7:4 g6:4 g6:2 f6:2 e6:2 d6:2 e6:8 " +
-          "d6:4 g6:4 bb6:4 g6:4 bb6:2 a6:2 g6:2 f6:2 d6:8 c#6:4 e6:4 a6:4 e6:4 e6:4 g6:4 a6:8" },
-      C: { chords: "Bb Bb F F Gm Gm A A" } },
-    // sunshine over the paddocks
-    park4: { bpm: 104, drums: DR.bounce, bass: "R...5.O.R...5...", arp: 1, pad: true, lead: "square", leads: ["square", "soft", "koto"],
-      chords: "F C Dm Bb F C Bb C7",
-      mel: "f6:2 a6:2 c7:4 a6:4 f6:4 e6:2 g6:2 c7:4 g6:4 e6:4 d6:2 f6:2 a6:4 f6:2 e6:2 d6:4 bb5:4 d6:4 f6:8 " +
-        "a6:2 g6:2 f6:4 c6:4 f6:4 g6:2 a6:2 g6:4 e6:4 c6:4 d6:2 f6:2 bb6:4 f6:2 d6:2 bb5:4 c6:4 e6:4 g6:4 bb6:4",
-      B: { chords: "Bb Bb F F Gm Gm C C7",
-        mel: "d6:4 f6:4 bb6:6 a6:2 bb6:2 a6:2 g6:2 f6:2 d6:8 c6:4 f6:4 a6:6 g6:2 a6:2 g6:2 f6:2 e6:2 c6:8 " +
-          "g6:4 bb6:4 d7:6 c7:2 bb6:2 a6:2 g6:2 f6:2 d6:8 e6:4 g6:4 c7:4 g6:4 bb6:4 g6:4 e6:4 c6:4" },
-      C: { chords: "Dm Dm Am Am Bb Bb C C" } },
-    alarm: { bpm: 132, drums: DR.drive, bass: "R.R.R.R.O.O.R.R.", arp: 1, pad: false, lead: "saw", leads: ["saw", "square", "koto"],
-      form: "A A B A2 s B2 A^",
-      chords: "Dm Dm Bb C", mel: "d6:2 f6:2 a6:2 d7:2 a6:2 f6:2 d6:2 f6:2 a6:2 g6:2 f6:2 e6:2 d6:4 a5:4 bb6:2 a6:2 f6:2 d6:2 f6:4 bb6:4 e6:4 c6:4 g6:4 e6:4",
-      B: { chords: "Gm Gm A A", mel: "g6:2 bb6:2 d7:2 bb6:2 g6:4 d6:4 bb6:2 a6:2 g6:2 f6:2 d6:8 e6:2 a6:2 c#7:2 a6:2 e6:4 c#6:4 e6:4 g6:4 a6:4 c#7:4" } },
-    over: { bpm: 100, drums: DR.calm, bass: "R...5...R...5...", arp: 2, pad: true, lead: "soft",
-      chords: "C G Am F C G F C", mel: "e6:4 g6:4 c7:8 b6:4 g6:4 d6:8 c6:4 e6:4 a6:8 f6:4 a6:4 c7:8 e7:4 d7:4 c7:4 g6:4 a6:4 f6:4 g6:8 e6:4 d6:4 c6:16" },
-  });
 
   const ding = (t, f, v = 0.07, d = 0.35) => { osc(t, "sine", f, f, d, v); osc(t, "sine", f * 2.01, f * 2.01, d * 0.6, v * 0.35); };
   function roar(t, f0, len, vol) {
