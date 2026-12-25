@@ -1184,7 +1184,7 @@
   }
   function newMonthEvents() {
     if (S.demo || S.month < 1) return;
-    if (!S.storm && Math.random() < 0.3) { S.storm = DAY * 1.5; news("A tropical storm hits the island! Steel fences lose power.", null, null, "warn"); if (Sim.onEvent) Sim.onEvent("storm"); }
+    if (S.storm <= 0 && Math.random() < 0.3) { S.storm = DAY * 1.5; news("A tropical storm hits the island! Steel fences lose power.", null, null, "warn"); if (Sim.onEvent) Sim.onEvent("storm"); }
     if (!S.vip && S.month >= 2 && Math.random() < 0.25) { S.vip = { t: DAY * 3 }; news("A famous travel writer visits the park for three days!", null, null, "info"); }
     if (S.stars >= 2.5 && Math.random() < 0.2) { const v = Math.round(U.rand(30, 80)) * 100; earn(v, "other"); news(`A dinosaur fan donated $${U.fmt(v)} to the park!`, null, null, "info"); }
   }
