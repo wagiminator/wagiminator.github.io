@@ -108,11 +108,11 @@
  	_key("roll_l", [KEY_A], [JOY_BUTTON_LEFT_SHOULDER])
  	_key("roll_r", [KEY_D], [JOY_BUTTON_RIGHT_SHOULDER])
  	_key("fire", [KEY_SPACE], [], [MOUSE_BUTTON_LEFT]); _axis("fire", JOY_AXIS_TRIGGER_RIGHT, 1)
-@@ -111,63 +97,60 @@
+@@ -111,63 +97,59 @@
  	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.4): pad = true
  	elif e is InputEventKey or e is InputEventMouseButton: pad = false
  	if e.is_action_pressed("fps"): show_fps = not show_fps
--	if e.is_action_pressed("full"): fullscreen = not fullscreen; window(); save_cfg()
+-	if e.is_action_pressed("full"): fullscreen = not fullscreen; window(); save_cfg(); if main: main.menu.refresh()
 +	if e.is_action_pressed("full"): fullscreen = not fullscreen; window()
  
  func is_gl() -> bool: return RenderingServer.get_current_rendering_method() == "gl_compatibility"
@@ -156,10 +156,9 @@
 +func window() -> void: if js: js.full(fullscreen)
 +func _full_changed(a: Array) -> void:
 +	var was := fullscreen; fullscreen = bool(a[0])
-+	if main == null or was == fullscreen: return
-+	if not fullscreen: main.pause()
-+	if main.menu.page == "settings": main.menu.settings(main.menu.back)
-+	elif main.menu.page == "title": main.menu.title_page()
++	if main == null: return
++	if was and not fullscreen: main.pause()
++	main.menu.refresh()      # also after a click in the menu: only now it is certain that the browser has switched
 +func _away(_a: Array) -> void: if main: main.pause()
 +func grab(on: bool) -> void:      # the mouse belongs to the aircraft
 +	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
@@ -206,7 +205,7 @@
  	return _snd[n]
  func sfx(n: String, vol := 0.0, pitch := 1.0) -> void:
  	var s := stream(n)
-@@ -186,13 +169,8 @@
+@@ -186,13 +168,8 @@
  func reset_world() -> void: _pool3.clear(); _loops.clear()
  func music(n: String, fade := 2.0) -> void:
  	if n == _song: return
@@ -222,7 +221,7 @@
  func loop(n: String, vol: float, bus := "World") -> void:   # looping bed; vol in dB, below -50 is silent
  	if not _loops.has(n):
  		var s := stream(n)
-@@ -207,5 +185,4 @@
+@@ -207,5 +184,4 @@
  		_list = ["b1", "b2", "b3", "b4"]; _list.shuffle()
  		if _list[0] == _song: _list.reverse()
  	music(_list.pop_front(), 1.0)
@@ -367,7 +366,7 @@
 +	if G.js: G.js.awake(on)      # Godot leaves this to the page
 --- a/scripts/menu.gd
 +++ b/scripts/menu.gd
-@@ -30,11 +30,11 @@
+@@ -33,11 +33,11 @@
  func shade(x0: float, x1: float, a: float) -> void:      # dark band for text on a picture
  	var g := TextureRect.new(); var gr := Gradient.new(); gr.set_color(0, Color(0.02, 0.05, 0.08, a)); gr.set_color(1, Color(0.02, 0.05, 0.08, 0)); var gt := GradientTexture2D.new(); gt.gradient = gr; g.texture = gt; g.anchor_left = x0; g.anchor_right = x1; g.anchor_bottom = 1; g.stretch_mode = TextureRect.STRETCH_SCALE; g.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(g)
  func picture() -> void:
@@ -377,11 +376,11 @@
  func title_page() -> void:
  	_new("title", 0.0); picture(); shade(0.0, 0.62, 0.72); put(label("BREAK TURN", 88, Hud.CREAM, FT), 56, 40); put(label(T("Luftkämpfe des Zweiten Weltkriegs", "Air combat of the Second World War"), 25, Hud.AMBER), 62, 146)
 -	var v := column(46, 214, 380); var f := button(T("Gefecht", "Dogfight"), func() -> void: _row = 0; setup()); v.add_child(f); v.add_child(button(T("Einstellungen", "Settings"), func() -> void: _row = 0; settings(title_page))); v.add_child(button(T("Steuerung", "Controls"), func() -> void: controls(title_page))); v.add_child(button(T("Beenden", "Quit"), func() -> void: get_tree().quit())); f.grab_focus()
-+	var v := column(46, 214, 380); var f := button(T("Gefecht", "Dogfight"), func() -> void: _row = 0; setup()); v.add_child(f); v.add_child(button(T("Einstellungen", "Settings"), func() -> void: _row = 0; settings(title_page))); v.add_child(button(T("Steuerung", "Controls"), func() -> void: controls(title_page))); v.add_child(button("Fullscreen off" if G.fullscreen else "Fullscreen", func() -> void: G.fullscreen = not G.fullscreen; G.window())); f.grab_focus()
++	var v := column(46, 214, 380); var f := button(T("Gefecht", "Dogfight"), func() -> void: _row = 0; setup()); v.add_child(f); v.add_child(button(T("Einstellungen", "Settings"), func() -> void: _row = 0; settings(title_page))); v.add_child(button(T("Steuerung", "Controls"), func() -> void: controls(title_page))); v.add_child(button("Fullscreen: on" if G.fullscreen else "Fullscreen: off", func() -> void: G.fullscreen = not G.fullscreen; G.window())); f.grab_focus()
  	var w := put(label("v" + ProjectSettings.get_setting("application/config/version") + "   ·   CC-BY-SA 3.0  wagiminator.github.io", 16, Color(Hud.CREAM, 0.75)), 62, 684)
  	w.set_meta("free", true)
  
-@@ -91,9 +91,7 @@
+@@ -94,9 +94,7 @@
  		[T("Funksprüche", "Radio voices"), yn.call(G.voices), func(_d: int) -> void: G.voices = not G.voices],
  		[T("Grafikqualität", "Graphics quality"), Q[G.quality][0 if G.de else 1], func(d: int) -> void: G.quality = wrapi(G.quality + d, 0, 4); G.res_scale = 0.0; G.main.apply_gfx()],
  		[T("Auflösung der 3D-Szene", "3D resolution"), T("Automatisch", "Automatic") if G.res_scale == 0.0 else pc.call(G.res_scale), func(d: int) -> void: var l := [0.0, 0.5, 0.6, 0.67, 0.77, 0.88, 1.0]; G.res_scale = l[wrapi(l.find(G.res_scale) + d, 0, l.size())]; G.main.apply_gfx()],
@@ -391,7 +390,7 @@
  		[T("Bildrate anzeigen", "Show frame rate"), yn.call(G.show_fps), func(_d: int) -> void: G.show_fps = not G.show_fps]]
  	var v := rows(list, 48, 88, 780, 37, 21, func() -> void: settings(ret)); v.add_child(button(T("Zurück", "Back"), func() -> void: _row = 0; ret.call(), 22))
  func controls(ret: Callable) -> void:
-@@ -105,7 +103,7 @@
+@@ -108,7 +106,7 @@
  		[T("Lenken: das Flugzeug fliegt zum Kreis", "Steer: the aircraft follows the circle"), T("Maus oder Pfeiltasten", "Mouse or arrow keys"), T("Linker Stick", "Left stick")],
  		[T("Bordwaffen", "Guns"), T("Linke Maustaste, Leertaste", "Left mouse button, Space"), "RT"],
  		[T("Raketen (nur manche Muster)", "Rockets (some aircraft)"), T("Rechte Maustaste, F", "Right mouse button, F"), "LT"],
