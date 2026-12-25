@@ -380,7 +380,7 @@
       if (f1 === "topsy" && (!sp || pose === "sit" || mt === "magnet")) topsy = mt === "magnet" ? left : 1;
     }
     // the Thaw-o-Matic: down into the slot, a while of toasting, and up again with a hop
-    if (mt === "toaster" && mach.run > 0) oy += toastDip(mach) * z;
+    if (mt === "toaster" && mach.run > 0) oy += toastDip(mach, F[`${p.spr}_fi`][8]) * z;
     if (mt === "treadmill" && mach.run > 0) oy -= Math.abs(Math.sin(mach.ph * 11.8)) * 2.4 * z;
     if (mt === "magnet" && mach.run > 0) ox += Math.sin(t * 45) * 0.5 * z * mach.run;
     if (dd && dd.fx === "wobble") { sx = 1 + Math.sin(t * 9 + p.id) * 0.06; ox = Math.sin(t * 9 + p.id) * 1.5 * z; }
@@ -545,8 +545,8 @@
   // All numbers are pixels of the painted machine; run goes from 0 to 1 when it starts up, ph is the time it has been running.
   const anim = new Map();
   // sunglasses for the patients: x and y from the nose, size
-  const EYES = { pat0: [2.5, -5, 0.29], pat1: [-2, -3, 0.27], pat2: [2.7, -4, 0.27], pat3: [-1.7, -2.5, 0.28], pat4: [2.3, -3.8, 0.27], pat5: [1.2, -2.8, 0.25], pat6: [0.8, -2.3, 0.2], pat7: [1, -2.3, 0.22], pat8: [0, -2.2, 0.22], pat9: [0.5, -3, 0.21],
-    pat10: [1.5, -2.3, 0.23], pat11: [0.5, -3.1, 0.22], pat12: [0.1, -2.8, 0.24], pat13: [0.3, -2, 0.22], pat14: [0.3, -1.8, 0.2], pat15: [0.3, -2.4, 0.22] };
+  const EYES = { pat0: [2.5, -5, 0.29], pat1: [-1.6, -2.4, 0.22], pat2: [2.81, -4.16, 0.28], pat3: [-1.7, -2.5, 0.28], pat4: [2, -3.31, 0.23], pat5: [1.2, -2.8, 0.25], pat6: [0.84, -2.42, 0.21], pat7: [1.04, -2.39, 0.23], pat8: [0, -2.11, 0.21],
+    pat9: [0.52, -3.09, 0.22], pat10: [1.56, -2.39, 0.24], pat11: [0.5, -3.1, 0.22], pat12: [0.11, -3.08, 0.26], pat13: [0.3, -2, 0.22], pat14: [0.33, -1.96, 0.22], pat15: [0.32, -2.57, 0.24] };
   function machStep(o) {
     let a = anim.get(o.id); if (!a) anim.set(o.id, a = { run: 0, ph: 0, q: null });
     const S = Sim.S, r = o.room ? Sim.roomById(o.room) : null;
@@ -588,11 +588,11 @@
   const MS = {toaster: [-62.7082, -119.2708, 0.1288], bath: [-62.6953, -126.4783, 0.1304], washer: [-62.7326, -129.0215, 0.1348], magnet: [-62.6694, -126.4778, 0.1306], painter: [-62.7499, -117.3385, 0.1288], xray: [-62.6975, -126.7391, 0.1304], treadmill: [-62.7326, -130.6386, 0.1348], optable: [-62.6694, -156.3763, 0.1306]};
   const isNew = (o) => !!MS[o.type];
   // the Thaw-o-Matic: how deep the patient is in the slot, in game pixels
-  function toastDip(a) {
+  function toastDip(a, tall = 68) {   // the smallest patients do not go down as far, so that their hair still shows
     const u = (a.ph * 0.3) % 1;
     const d = u < 0.08 ? u / 0.08 : u < 0.66 ? 1 : u < 0.72 ? 1 - (u - 0.66) / 0.06 : 0;
     const hop = u >= 0.72 ? Math.abs(Math.sin((u - 0.72) / 0.28 * Math.PI * 2)) * (1 - (u - 0.72) / 0.28) * 15 : 0;
-    return a.run * (d * 50 - hop);
+    return a.run * (d * Math.min(50, tall - 16) - hop);
   }
   const toasting = (a) => { const u = (a.ph * 0.3) % 1; return a.run * (u < 0.08 ? u / 0.08 : u < 0.66 ? 1 : u < 0.72 ? 1 - (u - 0.66) / 0.06 : 0); };
   function newSpace(c, o, a, z, alpha) {
