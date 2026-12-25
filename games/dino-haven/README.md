@@ -51,6 +51,19 @@ An isometric park management game for the browser: build dinosaur parks on tropi
 
 ## Technology
 
-Plain JavaScript and one canvas, no libraries. The water is drawn live (depth gradient, moving highlights, waves rolling onto the beach, wet sand). The ground is drawn once into a cached layer from seamless textures and only the changed part is redrawn when you build. Buildings, plants, animals and people share one 2:1 isometric projection; every sprite has a measured ground point, so animals stand on their shadows. Animals, guests and staff have walk cycles in front and back view and face the way they go. Rain, lightning and the evening light are drawn over the scene. Music and sound effects are synthesized with the Web Audio API; the four park songs play one after another and each runs through intro, verse, chorus, bridge, breaks, improvised solos (new on every pass) and a key change.
+Plain JavaScript and one canvas, no libraries. The water is drawn live (depth gradient, moving highlights, waves rolling onto the beach, wet sand). The ground is drawn once into a cached layer from seamless textures and only the changed part is redrawn when you build. Buildings, plants, animals and people share one 2:1 isometric projection; every sprite has a measured ground point, so animals stand on their shadows. Animals, guests and staff have walk cycles in front and back view and face the way they go. Rain, lightning and the evening light are drawn over the scene. Sound effects are synthesized with the Web Audio API.
+
+### Music
+
+A film orchestra plays live in the browser: strings, brass, woodwinds, harp, choir, organ and percussion from short samples, up to 88 voices at once. The pieces are notes, not recordings, so all of the music together with the orchestra is a download of 2.7 MB. A worker renders it ahead in blocks of half a second (WebAssembly, about 3% of one core on a desktop computer), so it runs evenly while the game is busy and can change at any moment.
+
+Everything grows from the tune of the title:
+
+- **Title:** the tune in full, for the whole orchestra.
+- **In the park:** 13 quiet parts, 13 minutes until they come round again – the tune in major, as a waltz, on tiptoe, under the stars, and the four older park songs in between. Every game starts with the part after the last one heard.
+- **Tropical storm** and **escaped dinosaur:** a dramatic piece each, from the first moment on. When the danger is over, a short all-clear leads back to the park.
+- **Island complete** and **island closed** have their own music.
+
+`source/haven.py` writes the pieces, `source/build.sh` packs them with the samples and the sound generator into `music/orchestra.js`. Samples: Versilian Studios Chamber Orchestra 2 Community Edition and Versilian Community Sample Library (both CC0); decoder: stb_vorbis (public domain / MIT).
 
 License: CC-BY-SA 3.0 – wagiminator.github.io

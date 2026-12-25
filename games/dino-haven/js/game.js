@@ -9,7 +9,6 @@
   const W = U.W, H = U.H;
   const FONT = "'Oswald', 'Arial Narrow', sans-serif", BODY = "Nunito, 'Segoe UI', Arial, sans-serif", OUT = "#10140c";
   const say = (s, o) => A.say(s, o);
-  const PARK = ["park", "park2", "park3", "park4"]; // the park music, one song after another
   const GOLD = "#f2c14e", SOFT = "#dfe8d4";
 
   /* ---------- theme for the shared screens ---------- */
@@ -82,7 +81,7 @@
 
   /* ---------- game session ---------- */
   let inGame = false, tool = "select", cat = "build", flip = false, sel = null, drag = null, panelMode = null, speed = 1, lastStars = 0, rdown = null, hover = null,
-    lastMouse = { x: 0, y: 0 }, toast = null, lastMsg = null, music = "park", view = 0, hoverInfo = null;
+    lastMouse = { x: 0, y: 0 }, toast = null, lastMsg = null, view = 0, hoverInfo = null;
   function newGame(opts) {
     G.run = { score: 0, cheated: G.cheat || !!(opts && opts.sandbox) };
     Sim.newPark(undefined, opts || {});
@@ -94,7 +93,7 @@
     const S = Sim.S;
     R.fx.length = 0; R.flash = 0;
     R.cam.z = 1; R.centerOn(S.cam.i, S.cam.j);
-    tool = "select"; cat = "build"; sel = null; panelMode = null; speed = 1; lastStars = S.stars; toast = null; inGame = true; music = "park"; view = 0;
+    tool = "select"; cat = "build"; sel = null; panelMode = null; speed = 1; lastStars = S.stars; toast = null; inGame = true; view = 0;
     Sim.onNews = (text, kind) => { A.sfx(kind === "alarm" ? "siren" : "news"); if (kind === "alarm" && /escaped/.test(text)) say("Warning! A dinosaur has escaped!", { force: true }); };
     Sim.onEvent = (e, o) => {
       if (e === "roar") A.sfx(["raptor", "dilo", "galli"].includes(o.sp) ? "roarSmall" : "roar");
@@ -113,7 +112,7 @@
       if (!Sim.S.over) saveGame(true);          // autosave every month
     };
     UI.go("play");
-    A.playList(PARK);
+    A.playSong("park");
     setTimeout(() => say(greeting), 400);
   }
 
@@ -679,8 +678,7 @@
       }
       if (S.storm > 0 && speed && Math.random() < dt * 0.25) { R.flash = 1; A.sfx("thunder"); }
       const loose = S.dinos.some((d) => d.escaped && d.state !== "crate" && d.state !== "sleep");
-      const want = loose ? "alarm" : "park";
-      if (want !== music) { music = want; if (loose) A.playSong("alarm"); else A.playList(PARK); }
+      A.playSong(loose ? "escape" : S.storm > 0 ? "storm" : "park");
       if (S.over) { inGame = false; UI.go("islandover"); }
     },
     draw(ctx) {
@@ -724,7 +722,7 @@
         try { localStorage.removeItem(SAVE.campaign); } catch (e) { /* ignore */ }
         if (this.won) { const p = progress(); if (S.level + 1 > p.done) XA.Store.set("campaign", { done: S.level + 1 }); }
       }
-      A.playSong("over");
+      A.playSong(this.won ? "won" : "lost");
       if (this.won) { A.sfx("star"); say(S.level === LEVELS.length - 1 ? "Incredible! You built the greatest dinosaur park in the world!" : `Island complete! ${LEVELS[S.level + 1].name} is now open.`, { force: true }); }
       else say("The island had to close. Try again!", { force: true });
     },
