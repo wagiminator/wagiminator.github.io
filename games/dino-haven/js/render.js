@@ -216,7 +216,10 @@
     if (gc && gc.mapN !== Sim.N) { gc = null; snap = null; pats = null; wl = null; }
     if (!gc) { N = Sim.N; CS = N <= 86 ? 1.25 : 0.625; LO = 0.3125 / CS; fine = null; /* at most 7000 px wide and 24 megapixels */ gc = document.createElement("canvas"); gc.width = Math.ceil(N * TW * CS / 4) * 4; gc.height = Math.ceil((N * TH + 8) * CS / 4) * 4; gc.mapN = N; }
     const g = gc.getContext("2d");
-    if (!pats && ground) pats = patterns(g);
+    if (!pats && ground) {
+      pats = patterns(g);
+      if (!texLv.asked) { texLv.asked = true; LEVELS.forEach((m, q) => setTimeout(() => texOf(m), 400 + q * 250)); }      // so that the first zoom does not wait for the textures
+    }
     const T0 = performance.now();
     // what changed since the last build?
     const full = !snap || snap.seed !== S.seed || snap.pats !== !!pats;
