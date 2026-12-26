@@ -6,7 +6,7 @@
   const Sim = XA.Sim, { idx, inMap, SPECIES, ITEMS, DECO } = Sim;
   let N = Sim.N;
   const W = U.W, H = U.H, TW = 64, TH = 32;
-  let CS = 1.25;   // scale of the cached ground (smaller on big maps, so the cache stays a sensible size)
+  let CS = 1.25;   // scale of the cached ground (half of it on big maps); close up the fine pieces further down take over
 
   /* ---------- sprites ---------- */
   const SP = XA.SPRITES, F = SP.frames, atlas = [];
@@ -54,7 +54,7 @@
     for (let q = 0; q < 4; q++) {
       const t = document.createElement("canvas"); t.width = t.height = 512;
       t.getContext("2d").drawImage(ground, q * 512, 0, 512, 512, 0, 0, 512, 512);
-      const p = g.createPattern(t, "repeat"), k = q === 1 ? 170 : 128;      // texture pixels per tile
+      const p = g.createPattern(t, "repeat"), k = q === 1 ? 512 / 3 : 128;      // texture pixels per tile
       p.setTransform(new DOMMatrix([CS * 32 / k, CS * 16 / k, -CS * 32 / k, CS * 16 / k, N * 32 * CS, 0]));
       out.push(p);
     }
@@ -65,7 +65,7 @@
     g.moveTo(cx, cy + oy - hh); g.lineTo(cx + hw, cy + oy); g.lineTo(cx, cy + oy + hh); g.lineTo(cx - hw, cy + oy); g.closePath();
   }
   // tile mask with rounded outlines inside the rectangle rc: drawn small, blurred, re-sharpened, scaled up
-  const LO = 0.25;
+  let LO = 0.25;      // the masks have one pixel per 3.2 game pixels, whatever the scale of the cache
   const PAD = 12;     // low-res pixels around the rectangle, so blur and scaling see the neighbourhood
   function smoothMask(test, blur, ramp, grow, rc) {
     const lw = rc.w * LO + 2 * PAD, lh = rc.h * LO + 2 * PAD;
@@ -121,10 +121,12 @@
     layer(g, (k) => S.terr[k], pats ? pats.sand : "#d8c48c", 2.2, 0.05, 3.2, rc);
     layer(g, (k) => S.terr[k] === 1 || S.terr[k] === 3, pats ? pats.grass : "#5f9a3c", 2.4, 0.0, 2.2, rc);
     layer(g, (k) => S.terr[k] === 3, pats ? pats.soil : "#4a3a22", 2.6, -0.05, 1.6, rc);
-    const sh = g.createLinearGradient(0, 0, gc.width, gc.height);
-    sh.addColorStop(0, "rgba(255,240,200,0.08)"); sh.addColorStop(1, "rgba(0,20,40,0.10)");
-    g.globalCompositeOperation = "source-atop"; g.fillStyle = sh; g.fillRect(rc.x, rc.y, rc.w, rc.h);
     g.restore();
+  }
+  function light(g, k, x, y, w, h) {       // k: scale of g, x and y: where the piece starts
+    const sh = g.createLinearGradient(-x, -y, gc.width / CS * k - x, gc.height / CS * k - y);
+    sh.addColorStop(0, "rgba(255,240,200,0.08)"); sh.addColorStop(1, "rgba(0,20,40,0.10)");
+    g.globalCompositeOperation = "source-atop"; g.fillStyle = sh; g.fillRect(0, 0, w, h);
   }
   // live water: one pixel per tile coloured by depth (stretched into the iso grid), foam bands and wet sand along the coast.
   // The coast layers are blurred from the land outline at low resolution. A change of the land reaches only a few dozen
@@ -212,7 +214,7 @@
   function buildGround() {
     const S = Sim.S;
     if (gc && gc.mapN !== Sim.N) { gc = null; snap = null; pats = null; wl = null; }
-    if (!gc) { N = Sim.N; CS = Math.min(1.25, 8192 / (N * TW), Math.sqrt(24e6 / (N * TW * N * TH))); /* at most 8192 px wide and 24 megapixels */ gc = document.createElement("canvas"); gc.width = Math.ceil(N * TW * CS / 4) * 4; gc.height = Math.ceil((N * TH + 8) * CS / 4) * 4; gc.mapN = N; }
+    if (!gc) { N = Sim.N; CS = N <= 86 ? 1.25 : 0.625; LO = 0.3125 / CS; fine = null; /* at most 7000 px wide and 24 megapixels */ gc = document.createElement("canvas"); gc.width = Math.ceil(N * TW * CS / 4) * 4; gc.height = Math.ceil((N * TH + 8) * CS / 4) * 4; gc.mapN = N; }
     const g = gc.getContext("2d");
     if (!pats && ground) pats = patterns(g);
     const T0 = performance.now();
@@ -245,12 +247,151 @@
       layer(g, (k) => S.terr[k] && (S.occ[k] || S.fence[k]), "rgba(60,45,25,0.22)", 1, 0.05, 1, pc);
       layer(g, (k) => S.path[k] && S.terr[k], "rgba(70,50,30,0.5)", 1, 0.16, 1.2, pc);
       layer(g, (k) => S.path[k] && S.terr[k], pats ? pats.path : "#b08c5c", 0.7, 0.04, 2, pc);
+      g.translate(pc.x, pc.y); light(g, CS, pc.x, pc.y, pc.w, pc.h);
       g.restore();
     }
+    if (rc) fineStale(rc.x / CS, rc.y / CS, (rc.x + rc.w) / CS, (rc.y + rc.h) / CS, full);
     R.prof = { all: performance.now() - T0, full };
     R.groundVer = S.mapVer;
     R.waterTiles = []; for (let k = 0; k < N * N; k++) if (!S.terr[k] && dist[k] <= 4 && !S.path[k]) R.waterTiles.push(k);
   }
+
+  /* ---------- the ground close up ---------- */
+  // Where the cached ground would be stretched, pieces of about 512 px in the sharpness of the screen are laid over it.
+  // They are worked out pixel by pixel from the same masks and the same four textures. Grass, forest floor and paths do
+  // not fade into each other there: the brightness of the grass decides, blade by blade, who is on top.
+  const LW = 3.2;                          // game pixels per mask pixel
+  const LEVELS = [4, 6, 9, 13];            // screen pixels per mask pixel: 1.25, 1.875, 2.81 and 4.06 per game pixel
+  const MASKS = [                          // tiles, growth, blur, steepness of the edge, influence of the blades of grass
+    { test: (S, k) => S.terr[k] > 0, grow: 0.05, blur: 2.2, k: 4.5, h: 0, tex: 2 },
+    { test: (S, k) => S.terr[k] === 1 || S.terr[k] === 3, grow: 0, blur: 2.4, k: 5, h: 0.9, tex: 0 },
+    { test: (S, k) => S.terr[k] === 3, grow: -0.05, blur: 2.6, k: 3.2, h: -0.9, tex: 3 },
+    { test: (S, k) => S.terr[k] && (S.occ[k] || S.fence[k]), grow: 0.05, blur: 1, k: 1, h: 0, col: [60, 45, 25, 0.22] },
+    { test: (S, k) => S.path[k] && S.terr[k], grow: 0.16, blur: 1, k: 1.2, h: 0, col: [70, 50, 30, 0.5] },
+    { test: (S, k) => S.path[k] && S.terr[k], grow: 0.04, blur: 0.7, k: 2.8, h: -0.75, tex: 1 }];
+  let fine = null;      // { lv, q: mask pixels per piece, map: key -> piece }, and the level shown before while a new one fills up
+  let fineOld = null, frameNo = 0;
+  const texLv = {};
+  // the four textures as they lie on the ground: each repeats in a rectangle of 256 x 128 game pixels (the path 192 x 96)
+  function texOf(m) {
+    if (texLv[m]) return texLv[m];
+    const s = m / LW, out = [];
+    for (let q = 0; q < 4; q++) {
+      const n = q === 1 ? 3 : 4, w = Math.round(64 * n * s), h = Math.round(32 * n * s), k = 512 / n;
+      const t = document.createElement("canvas"); t.width = t.height = 512; t.getContext("2d").drawImage(ground, q * 512, 0, 512, 512, 0, 0, 512, 512);
+      const b = document.createElement("canvas"); b.width = w * 2; b.height = h * 2; const g = b.getContext("2d"), p = g.createPattern(t, "repeat");
+      g.imageSmoothingQuality = "high"; p.setTransform(new DOMMatrix([s * 64 / k, s * 32 / k, -s * 64 / k, s * 32 / k, 0, 0])); g.fillStyle = p; g.fillRect(0, 0, w * 2, h * 2);
+      const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d", { willReadFrequently: true }); x.imageSmoothingQuality = "high"; x.drawImage(b, 0, 0, w, h);
+      out.push({ w, h, d: x.getImageData(0, 0, w, h).data });
+    }
+    // how far a blade of grass stands out, -1 .. 1
+    const G = out[0], H_ = new Float32Array(G.w * G.h); let a = 0, v = 0;
+    for (let q = 0; q < H_.length; q++) { H_[q] = G.d[q * 4] * 0.35 + G.d[q * 4 + 1] * 0.65; a += H_[q]; } a /= H_.length;
+    for (let q = 0; q < H_.length; q++) v += (H_[q] - a) ** 2; v = 1.8 * Math.sqrt(v / H_.length);
+    for (let q = 0; q < H_.length; q++) H_[q] = Math.max(-1, Math.min(1, (H_[q] - a) / v));
+    out.blade = H_;
+    return (texLv[m] = out);
+  }
+  // mask M for the mask pixels x0.., y0.. (n x n, two more on every side): 0 = nothing here, 1 = everywhere, else the blurred values
+  let mkA = null, mkB = null;
+  function fineMask(S, M, x0, y0, n) {
+    const P = 11, w = n + 2 * P, z = 1 / LW, hw = 32 * (1 + M.grow) * z, hh = 16 * (1 + M.grow) * z;
+    if (!mkA) { mkA = document.createElement("canvas"); mkB = document.createElement("canvas"); }
+    if (mkA.width !== w) mkA.width = mkA.height = mkB.width = mkB.height = w;
+    const X0 = x0 - P, Y0 = y0 - P, u0 = Math.floor(X0 * LW / 32 - N) - 1, u1 = Math.ceil((X0 + w) * LW / 32 - N) + 1, v0 = Math.floor(Y0 * LW / 16) - 2, v1 = Math.ceil((Y0 + w) * LW / 16) + 1;
+    const at = []; let holes = false;
+    for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) {
+      if ((u + v) & 1) continue;
+      const i = (u + v) >> 1, j = (v - u) >> 1;
+      if (i >= 0 && j >= 0 && i < N && j < N && M.test(S, j * N + i)) at.push(u, v); else holes = true;
+    }
+    if (!at.length) return 0;
+    if (!holes) return 1;
+    const a = mkA.getContext("2d"), b = mkB.getContext("2d", { willReadFrequently: true });
+    a.clearRect(0, 0, w, w); a.fillStyle = "#fff"; a.beginPath();
+    for (let q = 0; q < at.length; q += 2) { const cx = (at[q] + N) * 32 * z - X0, cy = (at[q + 1] + 1) * 16 * z - Y0; a.moveTo(cx, cy - hh); a.lineTo(cx + hw, cy); a.lineTo(cx, cy + hh); a.lineTo(cx - hw, cy); a.closePath(); }
+    a.fill(); b.clearRect(0, 0, w, w); b.filter = `blur(${M.blur}px)`; b.drawImage(mkA, 0, 0); b.filter = "none";
+    const d = b.getImageData(P - 2, P - 2, n + 4, n + 4).data, o = new Float32Array((n + 4) * (n + 4)); let lo = 1, hi = 0;
+    for (let q = 0; q < o.length; q++) { const e = d[q * 4 + 3] / 255; o[q] = e; if (e < lo) lo = e; if (e > hi) hi = e; }
+    return hi < 0.004 ? 0 : lo > 0.996 ? 1 : o;
+  }
+  // piece number a, b of level lv
+  function finePiece(S, lv, n, a, b, old) {
+    const m = LEVELS[lv], T = texOf(m), G = m * n, GUT = 2, w = G + 2 * GUT, X0 = a * G - GUT, Y0 = b * G - GUT;      // two spare pixels all around
+    const mk = MASKS.map((M) => fineMask(S, M, a * n - 1, b * n - 1, n + 2)), W4 = n + 6;
+    const p = old || { c: document.createElement("canvas") }; p.a = a; p.b = b; p.stale = false; p.empty = mk[0] === 0;
+    if (p.empty) { p.c.width = p.c.height = 1; return p; }
+    if (p.c.width !== w) p.c.width = p.c.height = w;
+    const g = p.c.getContext("2d"), im = g.createImageData(w, w), o = im.data, ox = 10 * N * m, mod = (v, k) => ((v % k) + k) % k;      // the textures start at the top corner of the map
+    const wt = []; for (let q = 0; q < m; q++) { const f = (q + 0.5) / m - 0.5; wt.push([0.5 * (0.5 - f) ** 2, 0.75 - f * f, 0.5 * (0.5 + f) ** 2]); }
+    const A = new Float32Array(m * m), R3 = new Float32Array(3);
+    for (let by = -1; by <= n; by++) for (let bx = -1; bx <= n; bx++) {
+      const px0 = Math.max(0, bx * m + GUT), px1 = Math.min(w, bx * m + GUT + m), py0 = Math.max(0, by * m + GUT), py1 = Math.min(w, by * m + GUT + m), qx = bx * m + GUT, qy = by * m + GUT, at = (by + 3) * W4 + bx + 3;
+      for (let L = 0; L < 6; L++) {
+        const M = MASKS[L], v = mk[L]; let all = v === 1;
+        if (v === 0) continue;
+        if (!all) {
+          let lo = 1, hi = 0; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const e = v[at + y * W4 + x]; if (e < lo) lo = e; if (e > hi) hi = e; }
+          const h = Math.abs(M.h); if ((hi - 0.5) * M.k + 0.5 + h <= 0) continue;
+          all = (lo - 0.5) * M.k + 0.5 - h >= 1;
+          if (!all) for (let y = 0; y < m; y++) {
+            const wy = wt[y]; for (let x = 0; x < 3; x++) R3[x] = v[at - W4 + x - 1] * wy[0] + v[at + x - 1] * wy[1] + v[at + W4 + x - 1] * wy[2];
+            for (let x = 0; x < m; x++) { const wx = wt[x]; A[y * m + x] = ((R3[0] * wx[0] + R3[1] * wx[1] + R3[2] * wx[2]) - 0.5) * M.k + 0.5; }
+          }
+        }
+        const t = M.tex === undefined ? null : T[M.tex], C = M.col, GT = T[0], bl = T.blade;
+        for (let y = py0; y < py1; y++) {
+          const ty = t ? mod(Y0 + y, t.h) * t.w : 0, gy = mod(Y0 + y, GT.h) * GT.w; let tx = t ? mod(X0 + px0 - ox, t.w) : 0, gx = mod(X0 + px0 - ox, GT.w), e = (y * w + px0) * 4;
+          for (let x = px0; x < px1; x++, e += 4) {
+            let f = 1; if (!all) { f = A[(y - qy) * m + x - qx]; if (M.h) f += M.h * bl[gy + gx]; f = f <= 0 ? 0 : f >= 1 ? 1 : f; }
+            if (C) { f *= C[3]; o[e] += (C[0] - o[e]) * f; o[e + 1] += (C[1] - o[e + 1]) * f; o[e + 2] += (C[2] - o[e + 2]) * f; }
+            else if (f > 0) {
+              const s = (ty + tx) * 4, D = t.d;
+              if (f === 1 || L === 0) { o[e] = D[s]; o[e + 1] = D[s + 1]; o[e + 2] = D[s + 2]; o[e + 3] = f * 255; }
+              else { o[e] += (D[s] - o[e]) * f; o[e + 1] += (D[s + 1] - o[e + 1]) * f; o[e + 2] += (D[s + 2] - o[e + 2]) * f; }
+            }
+            if (t && ++tx === t.w) tx = 0; if (++gx === GT.w) gx = 0;
+          }
+        }
+      }
+    }
+    g.putImageData(im, 0, 0);
+    g.save(); light(g, m / LW, X0, Y0, w, w); g.restore();
+    return p;
+  }
+  function fineStale(x0, y0, x1, y1, full) {
+    if (full) { fine = fineOld = null; return; }
+    for (const F_ of [fine, fineOld]) if (F_) { const g = F_.n * LW; for (const p of F_.map.values()) if ((p.a + 1) * g > x0 && p.a * g < x1 && (p.b + 1) * g > y0 && p.b * g < y1) p.stale = true; }
+  }
+  // lays the fine pieces over the cached ground; gx, gy: where the map starts on the screen
+  function fineDraw(c, S, gx, gy, z) {
+    const k = c.getTransform(), need = z * k.a; frameNo++;
+    if (!ground || !pats || need <= CS * 1.06) { fine = fineOld = null; return; }
+    let lv = 0; while (lv < LEVELS.length - 1 && LEVELS[lv] / LW < need * 0.94) lv++;
+    if (!fine || fine.lv !== lv) { if (fine) fineOld = fine; fine = { lv, n: Math.round(512 / LEVELS[lv]), map: new Map() }; if (fineOld && fineOld.lv === lv) { fine = fineOld; fineOld = null; } }
+    const X = k.e + gx * k.a, Y = k.f + gy * k.d, cw = c.canvas.width, ch = c.canvas.height, mw = N * 64, mh = N * 32 + 8;
+    const view = (F_, pad) => { const g = F_.n * LW * need; return { g, a0: Math.max(0, Math.floor(-X / g - pad)), a1: Math.min(Math.ceil(mw / F_.n / LW) - 1, Math.floor((cw - X) / g + pad)), b0: Math.max(0, Math.floor(-Y / g - pad)), b1: Math.min(Math.ceil(mh / F_.n / LW) - 1, Math.floor((ch - Y) / g + pad)) }; };
+    const v = view(fine, 0), todo = []; let gaps = 0;
+    for (let b = v.b0; b <= v.b1; b++) for (let a = v.a0; a <= v.a1; a++) { const p = fine.map.get(b * 4096 + a); if (p && !p.stale) continue; if (!p) gaps++; todo.push([(p ? -1e6 : 0) + Math.hypot(a + 0.5 + X / v.g - cw / 2 / v.g, b + 0.5 + Y / v.g - ch / 2 / v.g), a, b]); }
+    if (!todo.length) { const u = view(fine, 0.6); for (let b = u.b0; b <= u.b1; b++) for (let a = u.a0; a <= u.a1; a++) { const p = fine.map.get(b * 4096 + a); if (!p || p.stale) todo.push([1, a, b]); } todo.length = Math.min(todo.length, 1); }      // nothing to do: get the neighbours ready
+    todo.sort((p, q) => p[0] - q[0]);
+    const T0 = performance.now(), most = R.fineAll ? 1e9 : 9;
+    for (const [, a, b] of todo) { const key = b * 4096 + a; fine.map.set(key, finePiece(S, lv, fine.n, a, b, fine.map.get(key))); if (performance.now() - T0 > most) break; }
+    if (fineOld && gaps === 0) fineOld = null;
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingQuality = "medium";
+    for (const F_ of fineOld ? [fineOld, fine] : [fine]) {
+      const u = F_ === fine ? v : view(F_, 0), m = LEVELS[F_.lv], G = F_.n * m, q = m / LW / need;
+      for (let b = u.b0; b <= u.b1; b++) for (let a = u.a0; a <= u.a1; a++) {
+        const p = F_.map.get(b * 4096 + a); if (!p) continue; p.used = frameNo; if (p.empty) continue;
+        const x0 = Math.round(X + a * u.g), y0 = Math.round(Y + b * u.g), x1 = Math.round(X + (a + 1) * u.g), y1 = Math.round(Y + (b + 1) * u.g);      // whole screen pixels: no seams
+        c.drawImage(p.c, (x0 - X) * q - a * G + 2, (y0 - Y) * q - b * G + 2, (x1 - x0) * q, (y1 - y0) * q, x0, y0, x1 - x0, y1 - y0);
+      }
+    }
+    c.restore();
+    const keep = Math.max(24, (v.a1 - v.a0 + 1) * (v.b1 - v.b0 + 1) * 2);
+    if (fine.map.size > keep) { const l = [...fine.map.entries()].sort((p, q) => (p[1].used || 0) - (q[1].used || 0)); for (let q = 0; q < l.length - keep; q++) if (l[q][1].used !== frameNo) { l[q][1].c.width = 0; fine.map.delete(l[q][0]); } }
+  }
+  R.fineStats = () => fine && { lv: fine.lv, pieces: fine.map.size, stale: [...fine.map.values()].filter((p) => p.stale).length, old: !!fineOld };
 
   /* ---------- objects ---------- */
   function fenceDraw(c, k, i, j, t, z) {
@@ -438,6 +579,7 @@
       }
     }
     blit(c, gc, gx, oy, gw, gh);
+    fineDraw(c, S, gx, oy, z);
     if (R.wetSand) { c.globalAlpha = 0.14 + 0.3 * Math.max(0, Math.sin(wave - 0.7)); blit(c, R.wetSand, gx, oy, gw * R.wetSand.width / (gc.width * LO), gh * R.wetSand.height / (gc.height * LO)); c.globalAlpha = 1; }
     // litter on the paths
     if (S.litter) {
