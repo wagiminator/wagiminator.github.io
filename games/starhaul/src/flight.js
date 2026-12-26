@@ -86,12 +86,19 @@ export class Flight {
     this.shotT = 0; this.calmT = 0; this.waltz = false; this.since = 0;
     this.mood = misjumped ? "alien" : "calm"; A.playSong(this.mood);
   }
-  // How dangerous space is for this commander: low for a beginner, rising with the combat
-  // rating and the flight time (0.3 .. 1). Anarchies stay rougher than safe systems.
+  // How dangerous space is for this commander, 0.15 to 1: it grows with the kills, with a better ship, lasers and shields,
+  // and only a little with the time played. Anarchies stay rougher than safe systems.
   threat() {
-    const c = G.cmdr;
-    return U.clamp(0.3 + c.killPts / 60 + c.time / 5400, 0.3, 1);
+    const c = G.cmdr, d = shipDef();
+    let gear = ((d.shields + d.energy) / 160 - 1) * 0.5; // the first ship, a Kestrel, has 160
+    gear += { beam: 0.2, military: 0.45 }[c.lasers.front] || 0;
+    if (c.equip.shield) gear += 0.15;
+    if (c.equip.energy) gear += 0.15;
+    return U.clamp(0.15 + c.killPts / 60 + Math.max(0, gear) * 0.6 + c.time / 18000, 0.15, 1);
   }
+  // enemies at the same time: one for a beginner, five for a veteran
+  maxFoes() { return 1 + Math.floor((this.threat() - 0.15) / 0.85 * 4 + 0.25); }
+  foes() { return this.ents.filter((e) => e.alive && (e.role === "pirate" || e.role === "hunter" || e.role === "alien")).length; }
   pirateGroup(s) {
     const most = s.gov <= 1 ? 4 : 2;
     return U.randi(1, Math.max(1, Math.round(most * this.threat())));
@@ -159,16 +166,18 @@ export class Flight {
     const out = [];
     const ships = this.ents.filter((e) => e.role !== "rock" && e.role !== "cargo" && e.role !== "missile").length;
     if (ships > 14 && kind !== "aliens") return out;
+    if (kind === "pirates" || kind === "hunters") n = Math.min(n, this.maxFoes() - this.foes());
     const pl = this.player.position;
     const face = (p) => new THREE.Quaternion().setFromRotationMatrix(_m.lookAt(p, pl, UPV));
     for (let i = 0; i < n; i++) {
       const p = center.clone().add(rv(1200));
       let e;
       if (kind === "pirates") {
-        const t = Math.random() < 0.3 ? "raptor" : "jackal";
-        const th = this.threat(), hasCargo = Object.keys(G.cmdr.cargo).length > 0;
+        const th = this.threat(), t = Math.random() < 0.3 * Math.min(1, th * 1.5) ? "raptor" : "jackal";
+        const hasCargo = Object.keys(G.cmdr.cargo).length > 0;
         const aggressive = sys().gov <= 1 || Math.random() < (hasCargo ? 0.35 + 0.55 * th : 0.6 * th);
-        e = this.spawn(t, p, { quat: face(p), role: "pirate", hostile: aggressive, target: aggressive ? "player" : null, skill: U.rand(0.25, 0.6) + Math.min(0.35, G.cmdr.killPts / 600) });
+        e = this.spawn(t, p, { quat: face(p), role: "pirate", hostile: aggressive, target: aggressive ? "player" : null, skill: U.rand(0.25, 0.6) * (0.7 + 0.3 * th) + Math.min(0.35, G.cmdr.killPts / 600) });
+        if (th < 0.3) e.missiles = 0; // a single hit costs a beginner half of what the ship can take
         e.ecm = t === "raptor" && Math.random() < 0.4;
       } else if (kind === "traders") {
         const t = U.pick(["kestrel", "mule", "atlas", "wren", "mule"]);
@@ -605,8 +614,11 @@ export class Flight {
       } else if (e.role === "missile") this.missileAI(e, dt);
       else this.shipAI(e, dt);
       e.mesh.userData.thrust = 0.25 + 0.75 * U.clamp(e.speed / e.def.speed, 0, 1);
-      // despawn far away things
-      if (e.pos.distanceTo(pp) > 60000 && !this.dead) this.removeEnt(e);
+      // things far away are taken out, but not while they can be seen
+      if (!this.dead) {
+        const to = _v1.subVectors(e.pos, pp), d = to.length();
+        if (d > 60000 && (d > 150000 || this.w.camera.getWorldDirection(_v2).dot(to) < d * 0.4)) this.removeEnt(e);
+      }
     }
     this.ents = this.ents.filter((e) => e.alive);
   }
@@ -638,6 +650,7 @@ export class Flight {
       wantDir = _v2.subVectors(e.pos, from).normalize(); wantSpeed = e.def.speed;
       if (e.t > 12) e.state = "cruise";
     } else if (T) {
+      e.dock = 0;
       const to = _v2.subVectors(T.pos, e.pos), d = to.length();
       if (e.state === "break") {
         wantDir = e.breakDir; wantSpeed = e.def.speed;
@@ -660,9 +673,17 @@ export class Flight {
       // peaceful flying: traders head for the station, police patrol it
       const st = this.S.station.position;
       if (e.role === "trader" && e.goStation) {
-        const ap = _v3.copy(st).addScaledVector(this.S.stationAxis, 2500);
-        wantDir = _v2.subVectors(ap, e.pos).normalize(); wantSpeed = e.def.speed * 0.7;
-        if (e.pos.distanceTo(ap) < 600) { this.removeEnt(e); return; }
+        // 0: to a point beside the lane of the slot, 1: onto the lane, 2: into the slot; the player goes first
+        if (e.dock === 2) { this.dockTrader(e, dt); return; }
+        const ax = this.S.stationAxis, side = ax.clone().cross(UPV).normalize();
+        const rel = this.player.position.clone().sub(st), along = rel.dot(ax);
+        const busy = along > 0 && along < 4000 && rel.addScaledVector(ax, -along).length() < 400;
+        const wait = _v3.copy(st).addScaledVector(ax, 2800).addScaledVector(side, 700);
+        if (!e.dock && e.pos.distanceTo(wait) < 500 && !busy) e.dock = 1;
+        const goal = e.dock ? _v3.copy(st).addScaledVector(ax, 1500) : wait, d = e.pos.distanceTo(goal);
+        wantDir = _v2.subVectors(goal, e.pos).normalize(); wantSpeed = Math.min(e.def.speed * 0.7, 30 + d * 0.25);
+        if (!e.dock && d < 500) wantSpeed = 0;
+        if (e.dock === 1 && d < 200) e.dock = 2;
       } else if (e.role === "police" || e.role === "hunter" || e.role === "pirate") {
         if (!e.dest || e.pos.distanceTo(e.dest) < 800) e.dest = (e.role === "police" ? st.clone().addScaledVector(this.S.stationAxis, 4000) : e.pos.clone()).add(rv(6000));
         wantDir = _v2.subVectors(e.dest, e.pos).normalize();
@@ -671,6 +692,18 @@ export class Flight {
     if (wantDir) this.steer(e, wantDir, dt);
     e.speed += (wantSpeed - e.speed) * Math.min(1, dt * 1.5);
     e.pos.addScaledVector(fwdOf(e.mesh), e.speed * dt);
+  }
+  // the last stretch of a trader: in line with the slot, rolling with the station, until the ship is inside
+  dockTrader(e, dt) {
+    const st = this.S.station, L = st.worldToLocal(e.pos.clone()), P = st.worldToLocal(this.player.position.clone());
+    const blocked = P.z > 200 && P.z < L.z && Math.hypot(P.x, P.y) < 250;
+    e.quat.rotateTowards(st.quaternion, 1.2 * dt);
+    const straight = e.quat.angleTo(st.quaternion) < 0.1 && Math.hypot(L.x, L.y) < 12;
+    e.speed += ((blocked ? 0 : straight ? 150 : 25) - e.speed) * Math.min(1, dt * 1.5);
+    L.x *= 1 - Math.min(1, dt * 0.9); L.y *= 1 - Math.min(1, dt * 0.9);
+    L.z -= e.speed * dt;
+    if (L.z < 292 - e.def.size) this.removeEnt(e); // behind the face of the hub
+    e.pos.copy(st.localToWorld(L));
   }
   steer(e, dir, dt) {
     _q.setFromRotationMatrix(_m.lookAt(_v1.set(0, 0, 0), dir, UPV));
@@ -827,7 +860,7 @@ export class Flight {
     if (nearSt) { if (r < 0.5) this.encounter("traders", ahead, U.randi(1, 2)); else if (r < 0.75) this.encounter("police", ahead, 1); else if (G.cmdr.legal >= 50) this.encounter("hunters", ahead, 1); }
     else {
       const pir = (0.12 + (7 - s.gov) * 0.06) * (0.4 + 0.6 * this.threat());
-      if (r < pir) { this.encounter("pirates", ahead, this.pirateGroup(s)); if (p.jump) msg("Interdiction! Hostile ships nearby", "#ff6060"); }
+      if (r < pir) { if (this.encounter("pirates", ahead, this.pirateGroup(s)).length && p.jump) msg("Interdiction! Hostile ships nearby", "#ff6060"); }
       else if (r < pir + 0.25) this.encounter("traders", ahead, U.randi(1, 2));
       else if (r < pir + 0.4) this.encounter("rocks", ahead, U.randi(3, 6));
       else if (r < pir + 0.45 && G.cmdr.legal >= 50) this.encounter("hunters", ahead, U.randi(1, 2));
@@ -858,7 +891,7 @@ export class Flight {
     c.legal = Math.max(0, Math.floor(c.legal * 0.9) - (c.legal < 50 ? 2 : 0));
     const key = `${c.gi}:${c.si}`;
     if (!c.visited.includes(key)) { c.visited.push(key); addScore(25); }
-    this.misjump = !h.galactic && Math.random() < 0.025;
+    this.misjump = !h.galactic && Math.random() < 0.025 && this.threat() >= 0.5; // (the aliens there are too much for a beginner)
     this.mode = "jump";
     this.jumpFx = { t: 0, ready: false };
     this.clearEnts();

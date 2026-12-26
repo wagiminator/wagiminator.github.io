@@ -10,7 +10,7 @@ The galaxies, markets, encounters, clouds and sound effects are generated when t
 - **3D worlds:** planets with painted surfaces, clouds, an atmosphere, city lights or glowing lava, plus rings and moons. Every system also has a star, a sky with nebulae and a rotating orbital station. The planet that turns in the star map and on the system page is the one you will find there.
 - **Trading:** 17 commodities. Prices and stock depend on the economy and change on every visit. Narcotics, firearms and service droids are illegal.
 - **Ships:** 7 ships to buy, from the Wren Courier to the Seraph Explorer, with trade-in of your old ship. There are also pirates, police, bounty hunters, traders, asteroids and an alien hive ship with drones.
-- **Danger that grows with you:** as a beginner you meet pirates rarely and mostly alone. They show up more often, in larger groups and more aggressively as your combat rating and flight time grow. Anarchies are always rougher than safe systems.
+- **Danger that grows with you:** as a beginner you meet pirates rarely, one at a time and without missiles. They show up more often, in larger groups and more aggressively as your combat rating grows and your ship gets better. Anarchies are always rougher than safe systems.
 - **Equipment:**
   - Pulse, beam, military and mining lasers, front and rear.
   - Missiles with target lock and an E.C.M. system.
