@@ -12,7 +12,8 @@ const I = window.XA.Input, A = window.XA.Audio;
 export const States = (window.__S = {});
 let M = null; // main context: world, flight, setState, W, H
 export function bindUI(main) { M = main; }
-const inRect = (m, x, y, w, h) => m.inside && m.x >= x && m.x <= x + w && m.y >= y && m.y <= y + h;
+// is the pointer in this rectangle? Not while keyboard or gamepad are used: a mouse left lying somewhere would mark a second entry
+const inRect = (m, x, y, w, h) => I.lastDevice === "mouse" && m.inside && m.x >= x && m.x <= x + w && m.y >= y && m.y <= y + h;
 const SHIP_TECH = { wren: 1, kestrel: 3, mule: 4, falcon: 7, atlas: 8, vanguard: 10, seraph: 12 };
 
 function panel(g, x, y, w, h, a = 0.82) {
