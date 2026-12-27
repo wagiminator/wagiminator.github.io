@@ -150,17 +150,20 @@
     }
     const nz = vnoise(seed), nz2 = vnoise(seed + 17), nz3 = vnoise(seed + 41);
     const c = (N - 1) / 2;
-    // entrance near the bottom (south-east) corner of the island
-    const ei = N - 11, ej = N - 12;
-    S.entrance = { i: ei, j: ej, si: ei - 1, sj: ej, pi: ei + 8, pj: ej };
+    const dist = (i, j) => Math.hypot(i - c, j - c) / (N / 2) + (nz(i / 7, j / 7) - 0.5) * 0.35;      // the island is where it is below 0.84
+    const onIsland = (i, j) => i >= 2 && j >= 2 && i <= N - 3 && j <= N - 3 && dist(i, j) < 0.84;
+    // the entrance stands on the coast in the south-east: how far does the island reach in the rows around it?
+    const ej = Math.min(N - 12, Math.round(c + N * 0.29)), coast = [];
+    for (let j = ej - 3; j <= ej + 3; j++) { let i = Math.round(c); while (onIsland(i + 1, j)) i++; coast.push(i); }
+    const ei = Math.min(N - 11, coast.sort((a, b) => a - b)[3] - 3);
+    setEntrance(ei, ej);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const d = Math.hypot(i - c, j - c) / (N / 2) + (nz(i / 7, j / 7) - 0.5) * 0.35;
-      const de = Math.hypot(i - ei, j - ej);
-      let land = d < 0.84 || de < 5;
+      const d = dist(i, j), de = Math.hypot(i - ei, j - ej);
+      let land = onIsland(i, j) || de < 5;
       if (i >= ei + 4 && Math.abs(j - ej - 0.5) < 4.5) land = false;          // the bay with the boat pier
-      if (i < 2 || j < 2 || i > N - 3 || j > N - 3) land = false;
       let t = land ? 1 : 0;
-      if (land && d < 0.6 && nz2(i / 5, j / 5) > 0.74 && de > 8) t = 0;          // inland lakes
+      const road = Math.abs(j - ej) < 3 && i <= ei && i > ei - 13;                // no lake across the first path
+      if (land && d < 0.6 && nz2(i / 5, j / 5) > 0.74 && de > 8 && !road) t = 0;  // inland lakes
       if (t && nz3(i / 6, j / 6) > 0.62) t = 3;                                   // forest soil
       S.terr[idx(i, j)] = t;
     }
@@ -174,6 +177,7 @@
         else if (!t0[k] && land >= 3 && i > 2 && j > 2 && i < N - 3 && j < N - 3) S.terr[k] = 1;
       }
     }
+    oneIsland(ei - 1, ej - 1);
     beaches();
     // vegetation
     const r = U.rng(seed + 5);
@@ -193,10 +197,30 @@
       const k = idx(i, ej); S.path[k] = 1; S.fixed[k] = 1; S.deco[k] = 0;
       if (i >= ei + 4) { S.terr[k] = 0; S.pier[k] = 1; } else if (i >= ei + 3) S.terr[k] = 2;
     }
-    S.boat = { st: "away", t: 3, x: ei + 22, y: ej + 2.05, view: "b", load: 0, spawnT: 0 };
     S.cam = { i: ei - 8, j: ej - 4 };
     recalc();
     return S;
+  }
+  // the gate stands at (ei, ej); from there a pier leads to the ferry
+  function setEntrance(ei, ej) {
+    S.entrance = { i: ei, j: ej, si: ei - 1, sj: ej, pi: ei + 8, pj: ej };
+    S.boat = { st: "away", t: 3, x: ei + 22, y: ej + 2.05, view: "b", load: 0, spawnT: 0 };
+  }
+  // Land that is not connected with tile (i0, j0) sinks into the sea: there is only the main island. A connection has to be two
+  // tiles wide, a single tile would vanish in the rounded coastline. So the search moves a square of 2 x 2 tiles over the land.
+  function oneIsland(i0, j0) {
+    const seen = new Uint8Array(NN), keep = new Uint8Array(NN), q = [idx(i0, j0)]; seen[q[0]] = 1;
+    for (let h = 0; h < q.length; h++) {
+      const k = q[h], i = k % N, j = (k / N) | 0;
+      keep[k] = keep[k + 1] = keep[k + N] = keep[k + N + 1] = 1;
+      for (const [a, b] of NB) {
+        const x = i + a, y = j + b, n = idx(x, y);
+        if (x < 0 || y < 0 || x > N - 2 || y > N - 2 || seen[n]) continue;
+        seen[n] = 1;
+        if (S.terr[n] && S.terr[n + 1] && S.terr[n + N] && S.terr[n + N + 1]) q.push(n);
+      }
+    }
+    for (let k = 0; k < NN; k++) if (!keep[k]) S.terr[k] = 0;
   }
   function beaches() {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -412,6 +436,9 @@
       F[g] = f;
     }
     S.fields = F;
+    // where guests can stroll: every path tile they can reach, and how far the farthest one is from the ferry
+    S.walks = []; S.extent = 0;
+    for (let k = 0; k < NN; k++) if (S.path[k] && !S.fixed[k] && F.exit[k] >= 0) { S.walks.push(k); if (F.exit[k] > S.extent) S.extent = F.exit[k]; }
   }
 
   /* ---------- dinosaurs ---------- */
@@ -660,7 +687,11 @@
       v: (Math.random() * 9) | 0, side: U.rand(-0.24, 0.24), speed: U.rand(0.9, 1.25),
       hunger: U.rand(0, 40), thirst: U.rand(0, 40), bladder: U.rand(0, 30), joy: 60, money: U.rand(60, 190),
       seen: {}, did: {}, t: 0, stay: U.rand(DAY * 6, DAY * 11), st: "walk", goal: null, thought: "", thT: 0, use: null, z: 0, dir: 2, ap: Math.random() * 4, moving: false,
+      route: null, linger: 0, pace: 1,
     };
+    // a big park takes longer to see; its guests get tired of it more slowly
+    const more = Math.max(0, S.extent - 40) * 1.2;
+    g.pace = (1 + g.stay / (g.stay + more)) / 2; g.stay += more;
     S.guests.push(g); S.guestsTotal++;
     earn(S.fee, "entry");
   }
@@ -669,8 +700,39 @@
     if (g.st === "flee" || g.st === "gone") return;
     if (g.use) endUse(g);
     if (g.st === "queue") g.queue = null;
+    g.route = null;
     g.st = "flee"; g.goal = "exit"; g.joy = Math.max(0, g.joy - (hit ? 60 : 30)); think(g, hit ? "A dinosaur attacked me!" : "Run! A dinosaur is loose!");
     if (hit) { pay(800, "other"); S.incidents += 0.5; news("A guest was injured – $800 compensation", g.x, g.y, "alarm"); if (Sim.onEvent) Sim.onEvent("scream", g); }
+  }
+  // A guest picks the next part of the park to see. Of some random places on the paths it is the one with the fewest guests around
+  // or on their way to it, so that they spread over the whole park. g.route holds the tiles up to there, the next one last.
+  function stroll(g, from) {
+    const W = S.walks;
+    g.route = null;
+    if (!W || W.length < 8) return;
+    let aim = -1, best = 1e9;
+    for (let n = 0; n < 12; n++) {
+      const k = W[(Math.random() * W.length) | 0], i = k % N, j = (k / N) | 0;
+      let c = Math.random() * 0.5 + (Math.abs(i - from % N) + Math.abs(j - ((from / N) | 0))) / (S.extent + 1);
+      for (const d of S.dinos) if (!g.seen[d.sp] && d.state !== "crate" && !d.dead && !d.escaped && U.dist2(d.x, d.y, i + 0.5, j + 0.5) < 20) { c -= 2; break; }      // animals they do not know yet
+      for (const o of S.guests) {
+        if (o === g || o.st === "leave" || o.st === "wait" || o.st === "gone") continue;
+        const a = o.route ? o.route[0] : idx(o.ti, o.tj);
+        if (Math.abs(a % N - i) < 6 && Math.abs(((a / N) | 0) - j) < 6) c++;
+      }
+      if (c < best) { best = c; aim = k; }
+    }
+    if (aim === from) return;
+    // search from the aim back to the guest; the order of the directions varies, so that not everybody takes the same way
+    const prev = new Int32Array(NN).fill(-1), q = [aim], dirs = shuffled(NB); prev[aim] = aim;
+    for (let h = 0; h < q.length && prev[from] < 0; h++) {
+      const k = q[h], i = k % N, j = (k / N) | 0;
+      for (const [a, b] of dirs) if (inMap(i + a, j + b)) { const n = idx(i + a, j + b); if (S.path[n] && prev[n] < 0) { prev[n] = k; q.push(n); } }
+    }
+    if (prev[from] < 0) return;
+    const way = [];
+    for (let k = from; k !== aim;) { k = prev[k]; way.push(k); }
+    g.route = way.reverse();
   }
   function guestUpdate(g, dt) {
     g.t += dt; g.thT -= dt;
@@ -680,7 +742,10 @@
       const b = g.queue;
       if (!S.buildings.includes(b)) { g.st = "walk"; g.queue = null; return; }
       if (freeSpot(b, 0) >= 0) { g.st = "walk"; g.queue = null; startUse(g, b); return; }
-      if ((g.qT -= dt) <= 0) { g.st = "walk"; g.queue = null; g.goal = null; think(g, "The queue is far too long!"); g.joy -= 3; g.p = 1; }
+      if ((g.qT -= dt) <= 0) {
+        const a = ITEMS[b.type].attr; if (a) g.did[a] = 1;           // no second try, there is more to see
+        g.st = "walk"; g.queue = null; g.goal = null; think(g, "The queue is far too long!"); g.joy -= 3; g.p = 1;
+      }
       return;
     }
     if (g.st === "wait") {          // waiting at the pier for the ferry home
@@ -689,7 +754,7 @@
     }
     for (const n of NEEDS) g[n] = Math.min(100, g[n] + dt * (n === "thirst" ? 0.5 : n === "hunger" ? 0.38 : 0.32));
     // movement from tile (pi,pj) to (ti,tj)
-    const sp = g.speed * (g.st === "flee" ? 2.4 : 1);
+    const sp = g.speed * (g.st === "flee" ? 2.4 : g.route || g.goal ? 1.4 : 1);      // brisk with an aim, else a stroll
     g.p += dt * sp;
     if (g.p >= 1) {
       g.pi = g.ti; g.pj = g.tj; g.p = 0;
@@ -837,15 +902,19 @@
       if (g.t > g.stay || g.joy < 12) { g.st = "leave"; g.goal = "exit"; if (g.joy < 12) think(g, "This park is boring."); }
       else if (!g.goal) {
         const worst = NEEDS.reduce((a, b) => (g[a] > g[b] ? a : b));
-        if (g[worst] > 65) {
-          if (S.fields[worst] && S.fields[worst][k] >= 0) g.goal = worst;
+        const by = NEEDS.find((n) => g[n] > 50 && S.fields[n][k] >= 0 && S.fields[n][k] < 7);      // on the way: saves walking back later
+        const way = S.fields[worst][k];
+        if (by) g.goal = by;
+        else if (g[worst] > 65) {
+          if (way >= 0) g.goal = worst;
           else if (g.thT <= 0) { think(g, worst === "hunger" ? "I'm hungry – no food here!" : worst === "thirst" ? "I'm so thirsty!" : "Where are the restrooms?"); g.joy -= 4; }
         } else {
           // attractions: once per visit, now and then; children love playgrounds and the petting zoo
           const kid = g.v === 2 || g.v === 3;
           for (const a of shuffled(ATTRS)) {
             if (g.did[a] || !S.fields[a] || S.fields[a][k] < 0) continue;
-            if (Math.random() < (kid && (a === "play" || a === "petting") ? 0.3 : 0.09)) { g.goal = a; break; }
+            const near = Math.min(1, 64 / (S.fields[a][k] + 1) ** 2);      // mostly what they come across on their way
+            if (Math.random() < (kid && (a === "play" || a === "petting") ? 0.3 : 0.09) * near) { g.goal = a; break; }
           }
         }
       }
@@ -865,6 +934,16 @@
     if (f && f[k] > 0) {
       const opts = NB.map(([di, dj]) => [i + di, j + dj]).filter(([x, y]) => inMap(x, y) && f[idx(x, y)] === f[k] - 1);
       if (opts.length) next = U.pick(opts);
+    }
+    if (f) g.route = null;
+    if (!next && g.st === "walk") {
+      if (f) g.goal = null;
+      if (!g.route && g.linger-- <= 0) { stroll(g, k); g.linger = 8 + ((Math.random() * 12) | 0); }      // look around there before going on
+      if (g.route) {
+        const n = g.route.pop(), x = n % N, y = (n / N) | 0;
+        if (!g.route.length) g.route = null;
+        if (S.path[n] && Math.abs(x - i) + Math.abs(y - j) === 1) next = [x, y]; else g.route = null;
+      }
     }
     if (!next) {
       if (f) g.goal = null;
@@ -908,7 +987,7 @@
     if (dirt) { nice -= 0.04 * dirt; if (dirt > 2 && g.thT <= 0 && Math.random() < 0.2) think(g, "This park is dirty!"); }
     if (S.storm > 0) { nice -= 0.05; if (g.thT <= 0 && Math.random() < 0.05) think(g, "Oh no, it's pouring!"); }
     const crowd = S.guests.length > 60 ? (S.guests.length - 60) * 0.0006 : 0;
-    g.joy = U.clamp(g.joy + fun + Math.min(0.16, nice) - 0.12 - crowd - (g.hunger > 85 || g.thirst > 85 || g.bladder > 90 ? 0.4 : 0), 0, 100);
+    g.joy = U.clamp(g.joy + fun + Math.min(0.16, nice) - (0.12 + crowd) * g.pace - (g.hunger > 85 || g.thirst > 85 || g.bladder > 90 ? 0.4 : 0), 0, 100);
     if (Object.keys(g.seen).length === 0 && g.t > DAY * 2 && g.thT <= 0) think(g, "I came to see dinosaurs!");
   }
 
@@ -987,13 +1066,14 @@
   // the ferry: arrives, unloads new guests, takes the waiting ones home, sails off
   function ferry(dt, want) {
     const b = S.boat, e = S.entrance, dockX = e.pi - 0.9;
+    const far = Math.max(1, (N + 4 - dockX) / 18);         // it comes from beyond the map, faster if that is far away
     b.t -= dt; b.moving = 0;
     switch (b.st) {
       case "away":
-        if (b.t <= 0) { b.st = "arrive"; b.x = dockX + 18; b.view = "b"; b.load = U.clamp(Math.round(want - S.guests.length), 0, 16); if (want > S.guests.length + 1) b.load = Math.max(b.load, 3); }
+        if (b.t <= 0) { b.st = "arrive"; b.x = dockX + 18 * far; b.view = "b"; b.load = U.clamp(Math.round(want - S.guests.length), 0, 16); if (want > S.guests.length + 1) b.load = Math.max(b.load, 3); }
         break;
       case "arrive": {
-        const d = b.x - dockX, v = Math.max(0.5, Math.min(3.2, d * 0.6));
+        const d = b.x - dockX, v = Math.max(0.5, Math.min(3.2 * far, d * 0.6));
         b.x -= v * dt; b.moving = v;
         if (b.x <= dockX + 0.01) { b.x = dockX; b.st = "docked"; b.t = 3.5; b.spawnT = 0.6; if (Sim.onEvent) Sim.onEvent("horn", b); }
         break;
@@ -1007,8 +1087,8 @@
         if (b.x > dockX + 3) { b.st = "leave"; b.view = "f"; }
         break;
       case "leave":
-        b.x += 3.4 * dt; b.moving = 3.4;
-        if (b.x > dockX + 22) { b.st = "away"; b.t = U.rand(4, 7) / (1 + S.stars * 0.25); }
+        b.x += 3.4 * far * dt; b.moving = 3.4 * far;
+        if (b.x > dockX + 22 * far) { b.st = "away"; b.t = U.rand(4, 7) / (1 + S.stars * 0.25); }
         break;
     }
   }
@@ -1250,6 +1330,8 @@
       for (let y = b.j; y < b.j + b.n; y++) for (let x = b.i; x < b.i + b.n; x++) S.occ[idx(x, y)] = b.id;
       S.buildings.push(nb);
     }
+    const gate = S.buildings.find((b) => b.type === "entrance");
+    if (gate) setEntrance(gate.i, gate.j + 1);             // parks from older versions have it in the corner of the map
     S.dinos = [];
     for (const d of D.dinos) { const nd = addDino(d.sp, d.x, d.y); Object.assign(nd, d); nd.path = null; }
     S.staff = D.staff.map((p) => Object.assign({ dir: 0, ap: 0, t: 1, path: null, task: null, work: 0 }, p));
