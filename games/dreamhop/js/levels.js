@@ -192,7 +192,7 @@
         // jelly over chocolate
         o.gap(3, "~", 2).T(1, 0, "&").gap(4, "~", 2).T(2, 0, "&").gap(5, "~", 2).T(3, 0, "&").arc(-8, 6, 12, 1).E("donut", 0, 7, { span: 260 }).g(10).T(2, 1, "o").E("sour", 7, 1).T(5, 4, "?!?");
         // geysers of hot chocolate
-        o.gap(20, "~", 2); for (let i = 0; i < 4; i++) o.plat(2 + i * 5, 0, { ty: "gey", A: 230, per: 4, ph: i * 1.1, w0: 140, sk: "choc" }); o.arc(2, 6, 16, 1).T(17, 8, "*");
+        o.gap(20, "~", 1); for (let i = 0; i < 4; i++) o.plat(2 + i * 5, 0.25, { ty: "gey", A: 214, per: 4, ph: i * 1.1, w0: 140, sk: "choc" }); o.arc(2, 6, 16, 1).T(17, 8, "*");
         o.g(5).by(3).g(5).E("lolly", 3, 1).by(3).g(5).by(3).g(6).T(2, 1, "o").tip(3, "Two loops in a row? Hold on tight!");
         o.dn(11).g(5).E("loop", 3, 1, { R: 200 }).arc(0, 7, 7, 0).dn(4).g(5).E("loop", 3, 1, { R: 170 }).g(4).E("gummy", [0, 2], 1).up(3).gap(10, "~", 6).arc(0, 2, 10, 2).T(5, 4.5, "*").by(-3).g(20).E("bed", 14, 1).arc(3, 1, 8, 0);
         return o.done();
