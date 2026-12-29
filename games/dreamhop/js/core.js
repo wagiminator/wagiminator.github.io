@@ -215,8 +215,13 @@ window.XA = window.XA || {};
     }
     if (p.mode === "cannon") {
       const e = C.byId(p.ref); p.x = e.x; p.y = e.y; p.vx = p.vy = 0;
-      if ((p.buf > 0 && p.mt > 0.15) || p.mt > 3) { p.buf = 0; p.mode = "shot"; p.mt = 0; p.vx = Math.cos(e.a) * e.v; p.vy = -Math.sin(e.a) * e.v; p.face = p.vx < 0 ? -1 : 1; e.ft = 0.4; p.ref = e.id; s.shake = 0.25; snd("cannon"); fx("boom", e.x + Math.cos(e.a) * 60, e.y - 40 - Math.sin(e.a) * 60); }
+      if ((p.buf > 0 && p.mt > 0.15) || p.mt > 3) { p.buf = 0; p.mode = "shot"; p.mt = 0; p.vx = Math.cos(e.a) * e.v; p.vy = -Math.sin(e.a) * e.v; p.arc = e.dx ? C.aim(e) : null; if (p.arc) { p.vx = p.arc.vx; p.vy = p.arc.vy; } p.face = p.vx < 0 ? -1 : 1; e.ft = 0.4; p.ref = e.id; s.shake = 0.25; snd("cannon"); fx("boom", e.x + Math.cos(e.a) * 60, e.y - 40 - Math.sin(e.a) * 60); }
       return;
+    }
+    if (p.mode === "shot" && p.arc) { // on the way to the next cannon or landing place: nothing can go wrong
+      const q = p.arc, t = Math.min(p.mt, q.T); p.x = q.x + q.vx * t; p.y = q.y + q.vy * t + 750 * t * t; p.vy = q.vy + 1500 * t;
+      if (p.mt >= q.T) { p.arc = null; p.mode = ""; p.vx = 300; p.vy = 0; }
+      ends(dt); return;
     }
     if (p.mode === "shot") {
       p.vy += 1500 * dt; p.vx += mx * 500 * dt; if (moveX(p, p.vx * dt)) p.vx *= -0.3; moveY(p, p.vy * dt, true);

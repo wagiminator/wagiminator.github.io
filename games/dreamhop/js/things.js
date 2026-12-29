@@ -56,6 +56,8 @@
   function warp(p, e) { const m = C.lv.marks[e.to]; p.mode = "warp"; p.mt = 0; p.tx = m[0]; p.ty = m[1]; p.vx = p.vy = 0; C.snd("burrow"); C.fx("warp", p.x, p.y); }
   E.burrow = { w: 90, h: 30, step(e, dt, p) { if (!p.mode && p.ground && !p.dead && Math.abs(p.x - e.x) < 34 && Math.abs(p.y - e.y) < 12 && C.inp && C.inp.d) warp(p, e); } };
   E.door = { w: 80, h: 120, step(e, dt, p) { if (!p.mode && p.ground && !p.dead && Math.abs(p.x - e.x) < 40 && Math.abs(p.y - e.y) < 20 && C.inp && C.inp.u && p.mt > 0.6) warp(p, e); } };
+  // a cannon with an aim (dx, dy pixels away) hits it from every angle: the angle only decides how high the way is
+  C.aim = (e) => { const c = Math.cos(e.a), v = Math.sqrt(1500 * e.dx * e.dx / (2 * c * c * (e.dx * Math.tan(e.a) + e.dy))); return { x: e.x, y: e.y, vx: v * c, vy: -v * Math.sin(e.a), T: e.dx / (v * c) }; };
   E.cannon = {
     w: 70, h: 80, always: true, init(e) { e.v = e.v || 1500; e.a0 = e.a = e.a === undefined ? 0.9 : e.a; },
     step(e, dt, p) { const s = S(); if (e.da) e.a = e.a0 + Math.sin(e.t * (e.w0 || 1.6)) * e.da; e.ft = Math.max(0, (e.ft || 0) - dt); if (!p.dead && (!p.mode || p.mode === "shot") && !(p.mode === "shot" && p.ref === e.id && p.mt < 0.4) && !e.ft && C.hit(e, 2)) { p.mode = "cannon"; p.ref = e.id; p.mt = 0; p.pound = 0; p.slide = false; p.ground = false; p.on = -1; C.snd("load"); } },
