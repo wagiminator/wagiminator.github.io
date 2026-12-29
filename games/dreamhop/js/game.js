@@ -315,7 +315,7 @@
     for (const e of s.ents) if ((e.k === "loop" || e.k === "bed" || e.k === "door" || e.k === "stamp" || e.k === "bertha") && vis(e, 420)) thing(g, e, s);
     ground.draw(g, cx, cy);
     if (lv.def.rails) rails(g, cx, cy);
-    tiles(g, s, cx, cy);
+    tiles(g, s, cx, cy); if (lv.def.rails) rails(g, cx, cy, true);
     for (const e of s.ents) if (e.k === "plat" && vis(e, 420)) plat(g, e, s);
     for (const e of s.ents) if (!E[e.k].foe && !["plat", "mill", "deco", "loop", "bed", "door", "stamp", "bertha", "gob", "es", "shot", "zap"].includes(e.k) && vis(e)) thing(g, e, s);
     if (s.boss) boss(g, s.boss, s);
@@ -332,8 +332,19 @@
     if (s.freeze > 0) { g.fillStyle = "rgba(120,190,255,0.14)"; g.fillRect(0, 0, W, H); }
   }
   function seaLight(g, t, cx) { g.save(); g.globalCompositeOperation = "lighter"; for (let i = 0; i < 7; i++) { const x = ((i * 260 - cx * 0.3) % 1820 + 1820) % 1820 - 260 + Math.sin(t * 0.4 + i) * 40, w = 60 + 30 * Math.sin(t * 0.7 + i * 2); const l = g.createLinearGradient(0, 0, 0, H); l.addColorStop(0, "rgba(150,240,255,0.13)"); l.addColorStop(1, "rgba(150,240,255,0)"); g.fillStyle = l; g.beginPath(); g.moveTo(x, -10); g.lineTo(x + w, -10); g.lineTo(x + w - 190, H); g.lineTo(x - 260, H); g.fill(); } g.restore(); }
-  function rails(g, cx, cy) {
-    const lv = G.lv; for (let c = Math.floor(cx / TS) - 1; c <= Math.floor((cx + W) / TS) + 1; c++) { if (c < 19) continue; for (let r = 5; r < lv.h; r++) { const id = C.tile(c, r), q = C.SL[id]; if (!(q || (id === T.ROCK && !C.HARD[C.tile(c, r - 1)] && !C.SL[C.tile(c, r - 1)]))) continue; const x = c * TS, y0 = q ? (r + 1) * TS - q[0] * TS : r * TS, y1 = q ? (r + 1) * TS - q[1] * TS : r * TS; g.lineCap = "round"; for (let k = 0; k < 2; k++) { const f = 0.25 + k * 0.5, X = x + TS * f, Y = y0 + (y1 - y0) * f; g.strokeStyle = "#3a2018"; g.lineWidth = 13; g.beginPath(); g.moveTo(X, Y - 2); g.lineTo(X, Y + 10); g.stroke(); g.strokeStyle = "#a8703c"; g.lineWidth = 8; g.stroke(); } for (const [w, col, d] of [[9, "#241c3a", -4], [5, "#b8c4e8", -5]]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x - 1, y0 + d); g.lineTo(x + TS + 1, y1 + d); g.stroke(); } break; } }
+  // rails lie on everything that carries the cart: the ground, the slopes, the blocks and the planks
+  function rails(g, cx, cy, planks) {
+    const lv = G.lv; for (let c = Math.floor(cx / TS) - 1; c <= Math.floor((cx + W) / TS) + 1; c++) {
+      if (c < 19) continue;
+      for (let r = 5; r < lv.h; r++) {
+        const id = C.tile(c, r), up = C.tile(c, r - 1), q = C.SL[id];
+        if (planks ? id !== T.ONE : !(q || ((id === T.ROCK || id === T.STONE) && !C.HARD[up] && !C.SL[up]))) continue;
+        const x = c * TS, y0 = q ? (r + 1) * TS - q[0] * TS : r * TS, y1 = q ? (r + 1) * TS - q[1] * TS : r * TS;
+        g.lineCap = "round";
+        for (let k = 0; k < 2; k++) { const f = 0.25 + k * 0.5, X = x + TS * f, Y = y0 + (y1 - y0) * f; g.strokeStyle = "#3a2018"; g.lineWidth = 13; g.beginPath(); g.moveTo(X, Y - 2); g.lineTo(X, Y + 10); g.stroke(); g.strokeStyle = "#a8703c"; g.lineWidth = 8; g.stroke(); }
+        for (const [w, col, d] of [[9, "#241c3a", -4], [5, "#b8c4e8", -5]]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x - 1, y0 + d); g.lineTo(x + TS + 1, y1 + d); g.stroke(); }
+      }
+    }
   }
   function darkness(g, s, cx, cy, t) {
     const lit = clamp(s.light / 1.2, 0, 1), big = s.light > 1000, a = big ? 0.12 : 0.93 - lit * 0.6; if (!dk) { dk = Gfx.canvas(W / 4, H / 4); } const q = dk.getContext("2d"), w = W / 4, h = H / 4; q.globalCompositeOperation = "source-over"; q.clearRect(0, 0, w, h); q.fillStyle = `rgba(6,4,26,${a})`; q.fillRect(0, 0, w, h); q.globalCompositeOperation = "destination-out";
