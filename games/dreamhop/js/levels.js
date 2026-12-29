@@ -265,7 +265,7 @@
         // the staircase room
         o.g(3); c(3); o.E("door", 1, 1, { to: "attic" }).mark("atticBack", 1, 1).g(8); c(8); o.E("mouse", 6, 1).T(3, 4, "B?B").g(4); c(4); o.E("flip", 2, 4, { g: -1 }).g(16); c(16); o.R(0, 1, 16, 1, "^").R(4, 6, 1, 2, "S").R(10, 5, 1, 3, "S").E("plane", 13, 3).arc(5, 5, 4, 0).g(5); c(5); o.E("flip", 2, 5, { g: 1 }).g(6); c(6); o.E("soldier", 4, 1);
         // floating free: four arrows in a row across the abyss
-        o.gap(20); c(4, 2); o.sec(); o.E("flip", -19, 3, { g: -1 }).E("flip", -14, 7, { g: 1 }).E("flip", -9, 2, { g: -1 }).E("flip", -4, 7, { g: 1 }).cut(-20, 4, 0, 1).cut(-17, 3, 0, 1, T.ROCK).cut(-12, 3, 9, 11, T.ROCK).cut(-7, 3, 0, 1, T.ROCK).T(-11, 4, "*");
+        o.gap(20); c(4, 2); o.sec(); o.E("flip", -19, 3, { g: -1 }).E("flip", -14, 7, { g: 1 }).E("flip", -9, 2, { g: -1 }).E("flip", -1.75, 6, { g: 1 }).cut(-20, 4, 0, 1).cut(-17, 3, 0, 1, T.ROCK).cut(-12, 3, 9, 11, T.ROCK).cut(-7, 3, 0, 1, T.ROCK).T(-11, 4, "*");
         o.g(18); c(18); o.E("ball", 5, 1).E("bed", 12, 1);
         o.room(9).g(18); c(18); o.mark("attic", 2, 1).E("flip", 5, 3, { g: -1 }).R(7, 6, 6, 1, "g").R(7, 5, 6, 1, "g").T(14, 5, "*").E("flip", 14, 6, { g: 1 }).E("door", 16, 1, { to: "atticBack" });
         return o.done();
