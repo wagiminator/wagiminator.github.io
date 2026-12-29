@@ -149,7 +149,7 @@
         // the great trestle: hops over missing rails
         o.gap(3).g(4).gap(3).g(4).gap(4).g(5).arc(0, 2, 5, 0).gap(4).g(4).gap(3).g(9).E("bat", 5, 6).gu(6).g(5).E("check", 2, 1, { mode: "cart" });
         // the leap of faith
-        o.up(3).g(2).gap(13).zone("wind", 0, 12, -2, 9, { fy: -3300, max: -420 }).arc(0, 5, 13, 3).T(6, 9, "*").by(-4).g(8).T(5, 1, "S").gap(4).g(4).gap(4).g(5).dn(4).g(6).T(2, 1, "S").g(6).T(1, 1, "S").T(5, 1, "S").gap(5).arc(0, 3, 5, 1).g(8).gd(2).g(8).E("bat", [2, 6], 5).gap(4).T(0, 5, "gg*g").g(8).T(3, 1, "SS").gap(4).g(10).E("cartend", 7, 1);
+        o.up(3).g(2).gap(13).zone("wind", 0, 12, -2, 9, { fy: -3300, max: -420 }).arc(0, 5, 13, 3).T(6, 9, "*").by(-4).g(8).gap(4).g(4).gap(4).g(5).dn(4).g(6).T(2, 1, "S").g(6).T(1, 1, "S").T(5, 1, "S").gap(5).arc(0, 3, 5, 1).g(8).gd(2).g(8).E("bat", [2, 6], 5).gap(4).T(0, 5, "gg*g").g(8).T(3, 1, "SS").gap(4).g(10).E("cartend", 7, 1);
         o.to(o.gr).g(14).E("bed", 9, 1);
         return o.done();
       },
