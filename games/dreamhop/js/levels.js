@@ -215,9 +215,9 @@
     },
     {
       name: "The Leaning Cake of Pisa", sub: "The strawberry milk is rising!", world: 2, music: "cake", sky: 9, time: 340, tower: 1,
-      rise: { v: 44, gap: 900, pull: 1, start: 0, y: 0 },
+      rise: { v: 50, gap: 850, pull: 1, start: 0, y: 0 },
       build(def) {
-        const H = 92, o = Builder(H, H - 5, def); def.rise.y = (H + 4) * TS; def.rise.start = (H - 16) * TS; def.rise.end = 15 * TS;
+        const H = 92, o = Builder(H, H - 5, def); def.rise.y = (H + 4) * TS; def.rise.start = (H - 14) * TS; def.rise.end = 15 * TS;
         // walls left and right, everything in between is climbing: rows are counted from the bottom
         o.g(2).cut(0, 2, 0, H - 1, T.ROCK).g(20).tip(4, "Up, up, up - and do not look down.").T(12, 1, "gg"); const X = o.x - 20; o.sec(); const P = (c, up, s) => o.T(c, up, s, H - 5, X), Q = (k, c, up, q) => o.E(k, c, up, q, H - 5, X), PL = (c, up, q) => o.E("plat", c, up, Object.assign({ w0: 150 }, q), H - 5, X);
         P(3, 3, "SSSS"); P(9, 5, "===="); P(15, 4, "SSS"); P(15, 8, "SSSS"); P(8, 9, "SSSS"); Q("gummy", 10, 10); P(2, 11, "===="); P(3, 13, "gg"); P(9, 13, "?P?"); P(8, 9, "SSSS"); P(1, 14, "SSS"); P(6, 16, "SSSSS"); P(14, 17, "===="); P(15, 19, "gg");
@@ -244,7 +244,7 @@
         o.arc(6, 4, 6, 1).T(12, 5, "SS").T(12, 6, "SS").T(19, 3, "S").E("plane", [16, 24], 6).arc(18, 6, 4, 1).T(25, 5, "SS").T(25, 9, "*").T(24, 7, "====");
         o.by(1).g(8).T(2, 1, "o").E("ball", 6, 1).gap(3).T(0, 0, "RRR").T(0, 1, "...").g(3).R(1, 1, 1, 3, "Q").T(2, 1, "").g(5).E("mouse", 3, 1).R(4, 1, 1, 3, "R").g(5);
         // cannons
-        o.tip(2, "Climb into the cannon - and JUMP when it points where you want.").E("cannon", 4, 1, { a: 0.95, v: 1500 }).gap(34).E("cannon", 12, 3, { a: 1.0, v: 1500, da: 0.35 }).E("cannon", 24, 5, { a: 0.85, v: 1450 }).arc(3, 7, 7, 2).arc(15, 9, 7, 2).T(18, 14, "*").by(2).g(10).T(3, 1, "o").E("soldier", 8, 1).T(4, 4, "B??B");
+        o.tip(2, "Climb into the cannon - and JUMP when it points where you want.").E("cannon", 4, 1, { a: 0.95, dx: 13 * TS, dy: -2 * TS }).gap(34).E("cannon", 12, 3, { a: 0.97, da: 0.32, dx: 12 * TS, dy: -2 * TS }).E("cannon", 24, 5, { a: 0.85, dx: 12 * TS, dy: 2 * TS }).arc(3, 5.4, 7, 0.9).arc(15, 7.6, 7, 1.2).T(18, 13, "*").by(2).g(10).T(3, 1, "o").E("soldier", 8, 1).T(4, 4, "B??B");
         // a ladder of blocks
         o.gap(5).T(1, 1, "RR").T(3, 3, "QQ").by(5).g(5).E("ball", 3, 1).to(17).gap(10).T(0, 3, "QQ").T(3, 2, "RR").T(6, 1, "QQ").T(8, 0, "RR").arc(1, 5, 8, -1).g(8).E("mouse", [4, 6], 1).gap(8).T(0, 0, "QQ").T(3, 0, "RR").T(6, 0, "QQ").T(3, 4, "QQ").T(3, 6, "*").g(16).E("soldier", 5, 1).E("bed", 11, 1);
         return o.done();
