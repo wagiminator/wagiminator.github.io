@@ -297,7 +297,7 @@
         else KC.Audio.voice("ann_youlose");
       }
     },
-    pause(on) { this.menu = on; this.fight.paused = on; if (on) this.msel = 0; },
+    pause(on) { this.menu = on; this.fight.paused = on; if (on) { this.msel = 0; this.showMoves = false; } },
     update(dt) {
       const F = this.fight;
       if (this.endT) {
@@ -313,7 +313,8 @@
         }
         return;
       }
-      if (I.key("Escape") || I.key("KeyP") || I.players.some((p) => p.pressed.start && F.phase === "fight") || I.touchPause) { this.pause(!this.menu); KC.Audio.sfx("cursor"); }
+      // START (Enter, too) opens the menu; in the menu it confirms like the other buttons, on RESUME it closes it again
+      if (I.key("Escape") || I.key("KeyP") || !this.menu && I.players.some((p) => p.pressed.start) || I.touchPause) { this.pause(!this.menu); KC.Audio.sfx("cursor"); return; }
       if (this.menu) {
         const items = ["RESUME", "MOVE LIST", "QUIT"];
         this.msel = menuNav(dt, items.length, this.msel);
