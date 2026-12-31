@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>MAGIC SMOKE – Minesweeper-style logic puzzle on circuit boards in the browser</title>
+  <meta name="description" content="MAGIC SMOKE: a logic puzzle in the spirit of Minesweeper, played on circuit boards. Find the faulty parts without letting their smoke out: the numbers count the parts at the other ends of the traces. Every board can be solved by thinking – five customers, hints that explain, endless boards and a board of the day. Runs in the browser.">
+  <!-- seo: written by _tools/seo.py -->
+  <link rel="canonical" href="https://wagiminator.github.io/games/magic-smoke/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="wagiminator">
+  <meta property="og:title" content="MAGIC SMOKE – Minesweeper-style logic puzzle on circuit boards in the browser">
+  <meta property="og:description" content="MAGIC SMOKE: a logic puzzle in the spirit of Minesweeper, played on circuit boards. Find the faulty parts without letting their smoke out: the numbers count the parts at the other ends of the traces. Every board can be solved by thinking – five customers, hints that explain, endless boards and a board of the day. Runs in the browser.">
+  <meta property="og:url" content="https://wagiminator.github.io/games/magic-smoke/">
+  <meta property="og:image" content="https://wagiminator.github.io/assets/share/games/magic-smoke.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Screenshot of MAGIC SMOKE">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"MAGIC SMOKE","url":"https://wagiminator.github.io/games/magic-smoke/","description":"MAGIC SMOKE: a logic puzzle in the spirit of Minesweeper, played on circuit boards. Find the faulty parts without letting their smoke out: the numbers count the parts at the other ends of the traces. Every board can be solved by thinking – five customers, hints that explain, endless boards and a board of the day. Runs in the browser.","genre":"Puzzle","gamePlatform":"Web browser","playMode":"SinglePlayer","applicationCategory":"Game","operatingSystem":"Any","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"author":{"@type":"Person","name":"wagiminator","url":"https://github.com/wagiminator"},"inLanguage":"en","image":"https://wagiminator.github.io/assets/share/games/magic-smoke.jpg"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"wagiminator","item":"https://wagiminator.github.io/"},{"@type":"ListItem","position":2,"name":"Games","item":"https://wagiminator.github.io/#games"},{"@type":"ListItem","position":3,"name":"MAGIC SMOKE","item":"https://wagiminator.github.io/games/magic-smoke/"}]}</script>
+  <!-- /seo -->
+  <link rel="stylesheet" href="style.css">
+  <style>
+    :root { --dark: #1f4d55; --light: #f4ecd8; --accent: #ffc247; }
+    #name { left: 4.38cqw; top: 4.45cqh; font-size: 11.67cqh; line-height: 0.905; color: #f7eed8; } #name span { color: #a9cfe6; }
+  </style>
+</head>
+<body>
+  <div class="seo-text"><p>MAGIC SMOKE: a logic puzzle in the spirit of Minesweeper, played on circuit boards. Find the faulty parts without letting their smoke out: the numbers count the parts at the other ends of the traces. Every board can be solved by thinking – five customers, hints that explain, endless boards and a board of the day. Runs in the browser.</p></div>
+  <div id="stage">
+    <canvas id="scene"></canvas>
+    <canvas id="game" aria-label="MAGIC SMOKE game screen"></canvas>
+    <button id="halt" aria-label="Pause" hidden></button>
+  </div>
+  <div id="boot">
+    <h1 id="name">MAGIC <span>SMOKE</span></h1>
+    <div id="foot"><div id="track"><div id="bar"></div></div><div id="hint">Loading …</div></div>
+  </div>
+  <noscript><p class="noscript">MAGIC SMOKE needs JavaScript.</p></noscript>
+  <script>window.GAME = { id: "magicsmoke", bytes: 2158751, hold: true };</script>
+  <script src="platform.js"></script>
+</body>
+</html>

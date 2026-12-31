@@ -18,7 +18,8 @@ assets/js/c64-adapter-flash.js     Firmware update of the C64 adapters (disk and
 assets/js/c64-adapter-firmware.js  Firmware files of the C64 adapters (written by _tools/c64-adapter-firmware.py)
 assets/share/           Preview images (1200x630) for link previews and search results
 _tools/                 seo.py (search engine tags, sitemap), share-images.js (preview images),
-                        c64-adapter-firmware.py (C64 adapter firmware from the C64 Collection); not published
+                        c64-adapter-firmware.py (C64 adapter firmware from the C64 Collection),
+                        cpp-web/ (builds the native C++ games for the browser); not published
 apps/
   _template/            Starting point for a new app (not published)
   d64-viewer/           C64 Disk Viewer
@@ -69,15 +70,18 @@ games/
   dreamhop/             DREAMHOP (jump-and-run)
   deep-diner/           Deep Diner (eat-and-grow game)
   bubble-puff/          Bubble Puff (bubble-blowing platformer)
-  runway-rush/          Runway Rush (airport time-management game)
+  magic-smoke/          Magic Smoke (logic puzzle on circuit boards)
+  runway-rush/          Runway Rush (airport time-management game; not listed on the start page any more)
   dino-haven/           Dino Haven (dinosaur park builder)
   deep-time-hunter/     Deep Time Hunter (3D dinosaur hunting game)
   helix-diver/          Helix Diver (shoot 'em up inside the human body)
   break-turn/           Break Turn (3D dogfights of the Second World War)
   bedside-manor/        Bedside Manor (hospital management game)
   alien-armada/         Alien Armada (alien-invasion shooter)
-  feather-frenzy/       Feather Frenzy (grouse-shooting arcade game)
-  mossling-march/       Mossling March (Lemmings-style puzzle game)
+  odd-steps/            Odd Steps (upside-down rhythm game in a desert)
+  feather-frenzy/       Feather Frenzy (grouse-shooting arcade game; not listed on the start page any more)
+  all-as-usual/         All as Usual (spot-the-difference game from the burglar's side)
+  mossling-march/       Mossling March (Lemmings-style puzzle game; not listed on the start page any more)
   mole-mayhem/          Mole Mayhem (turn-based artillery game; not listed on the start page any more)
   pearl-panic/          Pearl Panic (marble-shooting puzzle game)
   traps-and-manners/    Traps & Manners (3D comedy of thieves and traps)
@@ -88,7 +92,7 @@ games/
   aviation-strike/      Aviation Strike (real-time strategy game with helicopters)
 ```
 
-Every app lives in its own folder under `apps/` and is reachable at `https://wagiminator.github.io/apps/<app-name>/`. Apps are plain HTML, CSS and JavaScript without a build step and run entirely in the browser. Browser games live in the same way under `games/<game-name>/` and are listed under "Games" on the start page.
+Every app lives in its own folder under `apps/` and is reachable at `https://wagiminator.github.io/apps/<app-name>/`. Apps are plain HTML, CSS and JavaScript without a build step and run entirely in the browser. Browser games live in the same way under `games/<game-name>/` and are listed under "Games" on the start page. Magic Smoke, Odd Steps and All as Usual are native C++ games compiled to WebAssembly; `_tools/cpp-web/` builds them from the sources in the [PC-Games repository](https://github.com/wagiminator/PC-Games).
 
 ## Adding a new app
 
@@ -672,7 +676,21 @@ Cute bubble-blowing platform game in the spirit of Bubble Bobble. High-resolutio
 
 See `games/bubble-puff/README.md`.
 
+### Magic Smoke
+
+Logic puzzle in the spirit of Minesweeper, played on circuit boards: find the faulty parts without letting their smoke out. The neighbours of a part are not the ones nearby but those at the other ends of its traces. Painted workbench and devices, music for guitar, flute and accordion that is played live in the browser.
+
+- Five orders from customers with peculiar devices, from the doorbell to the synthesizer, up to three stars each; LEDs that only know green and red, and diodes that look in one direction only.
+- Every board can be solved by thinking; the hint button explains the next step and what follows from it.
+- A board of the day that is the same for everybody, with days in a row, and new boards without end in three sizes with best times.
+- Mouse, keyboard, touch (hold a part for the red tape) and gamepad controls, fullscreen mode (F); results are saved in the browser.
+- The native C++ game from the PC-Games repository, compiled to WebAssembly.
+
+See `games/magic-smoke/README.md`.
+
 ### Runway Rush
+
+Not listed on the start page any more since Magic Smoke took its place, but still playable at `games/runway-rush/`.
 
 Comic airport time-management game in the spirit of Airport Mania: First Flight. High-resolution painted planes with faces, buildings, icons, three airports and a painted start screen; runways and taxiways are drawn at runtime, music and sounds are synthesized with the Web Audio API.
 
@@ -756,7 +774,21 @@ Cute and cheeky comic jump-and-run as a homage to the 8- and 16-bit classics, ab
 
 Code: `js/core.js` (rules, movement), `js/things.js` (items, contraptions, enemies), `js/bosses.js` (bosses), `js/levels.js` (level builder, levels), `js/gfx.js` (sprites, particles, scenery), `js/game.js` (camera, picture), `js/audio.js`, `js/music.js` and `js/sfx.js` (sound), `js/ui.js` (screens, HUD), `js/main.js` (main loop); see `games/dreamhop/README.md`.
 
+### Odd Steps
+
+Rhythm game turned upside down: something enormous listens below the desert and learns how you walk, so whoever keeps time gets eaten. Painted deserts and figures that are bent on a grid in every frame, music that has no beat on purpose, played live in the browser.
+
+- One button, one step: only the pause between two steps counts. Rings in the sand show what the listener expects from your last pauses and your habits.
+- Eight crossings with rules of their own – booming sand, a feast with treacherously good music, quicksand, a sandstorm, a canyon that answers, a goat that comes along – and a last one where everything is the other way round.
+- An open desert without end, a desert of the day that is the same for everybody, three levels of difficulty, and three ways to play: with rings, with rings that only flash up, or by ear alone.
+- Keyboard, mouse, touch and gamepad controls, fullscreen mode (F); results are saved in the browser.
+- The native C++ game from the PC-Games repository, compiled to WebAssembly.
+
+See `games/odd-steps/README.md`.
+
 ### Feather Frenzy
+
+Not listed on the start page any more since Odd Steps took its place, but still playable at `games/feather-frenzy/`.
 
 Grouse-shooting arcade game as a homage to the PC classic Moorhuhn (Witan Entertainment / Phenomedia, 1999), with eight different hunting grounds instead of one. All graphics are drawn by code, music and sound effects are synthesized with the Web Audio API; names and artwork are original.
 
@@ -769,7 +801,22 @@ Grouse-shooting arcade game as a homage to the PC classic Moorhuhn (Witan Entert
 
 Code: `js/scenes.js` (levels, layers, props), `js/birds.js` (grouse, animals and other sprites), `js/game.js` (round, shooting, scoring, HUD), `js/draw.js` (drawing and landscape helpers), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/db.js` (database of all systems), `js/main.js` (main loop); see `games/feather-frenzy/README.md`.
 
+### All as Usual
+
+Spot-the-difference game played from the other side, with voices: hang from the window frame with one endlessly long arm, swap the golden egg for a potato and the general for a walrus, and hope that nobody notices. Everybody only remembers what they saw last, so small steps lead far.
+
+- Four homes whose owners see badly in a way of their own: short-sighted, with a parrot that tells on you, in the dark, or without glasses.
+- 32 treasures and 64 stand-ins; how alike two things look is measured on the pictures themselves.
+- A band plays as long as the gramophone is there; afterwards the burglar has to make the music himself.
+- An order of the day that is the same for everybody, a catalogue to fill, three levels of difficulty and a finale.
+- Mouse, keyboard, touch and gamepad controls, fullscreen mode (F); results are saved in the browser.
+- The native C++ game from the PC-Games repository, compiled to WebAssembly.
+
+See `games/all-as-usual/README.md`.
+
 ### Mossling March
+
+Not listed on the start page any more since All as Usual took its place, but still playable at `games/mossling-march/`.
 
 Puzzle game as a homage to the classic Lemmings (DMA Design / Psygnosis, 1991). Little round moss sprites with a sprout on their heads march out of a hollow log and walk straight on; give them jobs so that enough of them reach the round door. All graphics are drawn by code, music and sound effects are synthesized with the Web Audio API; names, characters and levels are original.
 

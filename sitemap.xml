@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://wagiminator.github.io/</loc>
-    <lastmod>2026-12-24</lastmod>
+    <lastmod>2026-12-31</lastmod>
     <priority>1.0</priority>
   </url>
   <url>
@@ -186,6 +186,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://wagiminator.github.io/games/all-as-usual/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://wagiminator.github.io/games/aviation-general/</loc>
     <lastmod>2026-12-01</lastmod>
     <priority>0.8</priority>
@@ -256,6 +261,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://wagiminator.github.io/games/magic-smoke/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://wagiminator.github.io/games/mole-mayhem/</loc>
     <lastmod>2026-11-29</lastmod>
     <priority>0.8</priority>
@@ -263,6 +273,11 @@
   <url>
     <loc>https://wagiminator.github.io/games/mossling-march/</loc>
     <lastmod>2026-11-29</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://wagiminator.github.io/games/odd-steps/</loc>
+    <lastmod>2026-12-31</lastmod>
     <priority>0.8</priority>
   </url>
   <url>

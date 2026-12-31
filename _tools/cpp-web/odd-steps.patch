@@ -1,0 +1,65 @@
+--- a/menus.cpp
++++ b/menus.cpp
+@@ -25,7 +25,7 @@
+   float t = 0; enum { GO = 1, HELP, OPT, QUIT };
+   void enter(const Arg&) override { A::music("listening_sand", 0.55f); focus(GO); }
+   void update(double dt) override { t += (float)dt; A::loop("wind", 0.35f); }
+-  void input(double) override { int c = clicked(); if (c < 0) return; A::sfx("tick", 0.7f); if (c == GO) Main::setState("journey"); else if (c == HELP) Main::setState("help"); else if (c == OPT) Main::setState("options"); else if (c == QUIT) Main::quit(); }
++  void input(double) override { int c = clicked(); if (c < 0) return; A::sfx("tick", 0.7f); if (c == GO) Main::setState("journey"); else if (c == HELP) Main::setState("help"); else if (c == OPT) Main::setState("options"); else if (c == QUIT) Main::toggleFullscreen(); }
+   void draw(Canvas& c) override {
+     back(c, t, 0); c.fillStyle(linear(0, 0, 640, 0).stop(0, rgba(10, 8, 28, 0.50f)).stop(0.7, rgba(10, 8, 28, 0.20f)).stop(1, rgba(10, 8, 28, 0))); c.fillRect(0, 0, 640, H);
+     // no letter keeps in step
+@@ -33,7 +33,7 @@
+     hand(c, T("Walk as if nobody were walking.", "Geh so, als ginge niemand."), 74, 330, 34, "#ffcf9a", Align::Left, 560);
+     int sum = 0; for (int i = 0; i < CROSSINGS; i++) sum += petals(i);
+     button(c, GO, 72, 384, 330, 66, done(0) ? T("CONTINUE", "WEITERGEHEN") : T("SET OUT", "LOSGEHEN"), PRIMARY, true, 28); if (sum) { flower(c, 436, 417, 17, true); text(c, std::to_string(sum) + T(" of ", " von ") + std::to_string(3 * CROSSINGS), 464, 418, 20, "#ffe0b8", Align::Left, 600, 160); }
+-    button(c, HELP, 72, 466, 330, 50, T("How to walk", "Wie man geht"), NORMAL, true, 22); button(c, OPT, 72, 530, 160, 46, T("Options", "Optionen"), QUIET, true, 20); button(c, QUIT, 242, 530, 160, 46, T("Quit", "Beenden"), QUIET, true, 20);
++    button(c, HELP, 72, 466, 330, 50, T("How to walk", "Wie man geht"), NORMAL, true, 22); button(c, OPT, 72, 530, 160, 46, T("Options", "Optionen"), QUIET, true, 20); button(c, QUIT, 242, 530, 160, 46, Main::isFullscreen() ? "Window" : "Full screen", QUIET, true, 20);
+     text(c, "CC-BY-SA 3.0   wagiminator.github.io   Version " OS_VERSION, 74, 690, 14, "#b7a3ae", Align::Left, 500);
+   }
+ };
+@@ -93,12 +93,12 @@
+     int c = clicked(); if (c == 1 || I::hit("back")) { A::sfx("tick", 0.7f); Main::setState("title"); return; }
+     auto step = [](float v, int d) { return U::clamp(std::round(v * 10 + d) / 10, 0, 1); };
+     if (c == 2 || c == 3) A::setMusicVol(step(A::musicVol, c == 2 ? -1 : 1)); if (c == 4 || c == 5) { A::setSfxVol(step(A::sfxVol, c == 4 ? -1 : 1)); A::sfx("boom", 0.8f); }
+-    if (c == 6) Main::toggleFullscreen(); if (c == 7) setEnglish(!english); if (c == 6 || c == 7) A::sfx("tick", 0.7f);
++    if (c == 6) Main::toggleFullscreen(); if (c == 6 || c == 7) A::sfx("tick", 0.7f);
+   }
+   void draw(Canvas& c) override {
+     back(c, t, 0.5f); paper(c, 340, 130, 600, 440, PAPER, 0); label(c, T("Options", "Optionen"), 640, 178, 44, INK, Align::Center);
+     auto bar = [&](int id, float y, const char* n, float v) { text(c, n, 380, y + 22, 21, INK, Align::Left, 600, 210); button(c, id, 600, y, 44, 42, "–", QUIET, v > 0.01f, 22); button(c, id + 1, 856, y, 44, 42, "+", QUIET, v < 0.99f, 22); for (int i = 0; i < 10; i++) { c.fillStyle(i < std::lround(v * 10) ? css("#c8742f") : rgba(43, 42, 38, 0.18f)); c.fillRect(656 + i * 19.2f, y + 9, 14, 24); } };
+-    bar(2, 226, T("Music", "Musik"), A::musicVol); bar(4, 290, T("Sounds", "Geräusche"), A::sfxVol); text(c, T("Full screen", "Vollbild"), 380, 376, 21); button(c, 6, 600, 354, 300, 42, Main::isFullscreen() ? T("On", "An") : T("Off", "Aus"), QUIET, true, 21); text(c, T("Language", "Sprache"), 380, 440, 21); button(c, 7, 600, 418, 300, 42, english ? "English" : "Deutsch", QUIET, true, 21); button(c, 1, 540, 496, 200, 50, T("Back", "Zurück"), PRIMARY, true, 23);
++    bar(2, 226, T("Music", "Musik"), A::musicVol); bar(4, 290, T("Sounds", "Geräusche"), A::sfxVol); text(c, T("Full screen", "Vollbild"), 380, 396, 21); button(c, 6, 600, 374, 300, 42, Main::isFullscreen() ? T("On", "An") : T("Off", "Aus"), QUIET, true, 21); button(c, 1, 540, 496, 200, 50, T("Back", "Zurück"), PRIMARY, true, 23);
+   }
+ };
+ }  // namespace
+--- a/walk.cpp
++++ b/walk.cpp
+@@ -108,6 +108,7 @@
+     if (ph == GO) {
+       if (I::keyHit({"Escape", "Backspace"}) || I::hit("pause")) { pause = true; focus(B_CONT); return; }   // (button B of the gamepad is the thumper here)
+       if (I::keyHit({"KeyT", "ArrowDown", "KeyS"}) || I::mouse.mclicked || I::pad.pressed.count(1) || I::pad.pressed.count(2)) thump();
++      if (I::touch && I::mouse.clicked && I::mouse.x > 1096 && I::mouse.y < 80 && (S->thumpers || thumpers)) { thump(); return; }   // a finger on the thumper
+       if (phT > 0.25f && (k == 0 || since > 0.16f) && !Test::autoplay && (I::keyHit({"ArrowLeft", "ArrowRight", "KeyA", "KeyD", "Space"}) || I::mouse.clicked || I::mouse.rclicked || I::pad.pressed.count(0) || I::pad.pressed.count(4) || I::pad.pressed.count(5))) step();
+       return;
+     }
+@@ -174,7 +175,7 @@
+     c.fillStyle("#fff8e8"); c.beginPath(); c.arc(px, y, 8, 0, U::TAU); c.fill(); text(c, endless() ? U::fmt(k) : std::to_string(S->call ? NOTES - all : to - k), 984, y + 1, 26, "#fff3dc", Align::Left, 700);
+     // water
+     c.fillStyle(rgba(18, 10, 24, 0.55f)); c.beginPath(); c.roundRect(22, 14, 236, 50, 25); c.fill(); float w = U::clamp(water / full, 0, 1); bool low = w < 0.22f; c.fillStyle(low && std::fmod(t, 0.7f) < 0.35f ? "#ff7a58" : "#8fd6e0"); c.beginPath(); c.moveTo(50, 22); c.bezierCurveTo(58, 34, 63, 39, 63, 45); c.arc(50, 45, 13, 0, U::PI); c.bezierCurveTo(37, 39, 42, 34, 50, 22); c.closePath(); c.fill(); c.fillStyle(rgba(255, 255, 255, 0.18f)); c.beginPath(); c.roundRect(78, 32, 160, 13, 6); c.fill(); if (w > 0.02f) { c.fillStyle(low ? "#ff7a58" : "#8fd6e0"); c.beginPath(); c.roundRect(78, 32, 160 * w, 13, std::min(6.f, 80 * w)); c.fill(); }
+-    if (S->thumpers || thumpers) { c.fillStyle(rgba(18, 10, 24, 0.55f)); c.beginPath(); c.roundRect(1106, 14, 152, 50, 25); c.fill(); c.globalAlpha(thumpers ? 1 : 0.35f); drawThumper(c, 3, 1140, 58, 0.54f, 0.3f); c.globalAlpha(1); text(c, "×" + std::to_string(thumpers), 1162, 40, 22, "#fff3dc", Align::Left, 700); text(c, T("Down", "Runter"), 1194, 40, 15, "#cdb7a8", Align::Left, 600, 56); }
++    if (S->thumpers || thumpers) { c.fillStyle(rgba(18, 10, 24, 0.55f)); c.beginPath(); c.roundRect(1106, 14, 152, 50, 25); c.fill(); c.globalAlpha(thumpers ? 1 : 0.35f); drawThumper(c, 3, 1140, 58, 0.54f, 0.3f); c.globalAlpha(1); text(c, "×" + std::to_string(thumpers), 1162, 40, 22, "#fff3dc", Align::Left, 700); text(c, I::touch ? "Tap" : T("Down", "Runter"), 1194, 40, 15, "#cdb7a8", Align::Left, 600, 56); }
+     // the verse as dots: their distance is the pause
+     if (S->call && verse < 4) {
+       const Verse& v = VERSES[verse]; float sum = 0; for (float p : v.p) sum += p; const float P = 118; float wd = sum * P, x = W / 2 - wd / 2; c.fillStyle(rgba(18, 10, 24, 0.55f)); c.beginPath(); c.roundRect(W / 2 - 230, 76, 460, 68, 22); c.fill(); text(c, v.name[!english], W / 2, 95, 19, "#ffe0b8", Align::Center, 600, 420);
+@@ -184,8 +185,8 @@
+   }
+   void hint(Canvas& c) {
+     std::string s; if (ph != GO) return;
+-    if (st == 0) { if (k < 2) s = T("Left or right arrow: one step.", "Pfeil links oder rechts: ein Schritt."); else if (k < 9 && sight) s = sight == 1 ? T("The red rings are the moments at which the listener expects your next step. They only flash up, so remember the gaps.", "Die roten Ringe sind die Augenblicke, in denen der Lauscher deinen nächsten Schritt erwartet. Sie blitzen nur auf, merk dir die Lücken.") : T("When the sand hums, the listener expects your next step. Go while it is silent.", "Summt der Sand, erwartet der Lauscher deinen nächsten Schritt. Geh, solange er still ist."); else if (k < 9) s = T("The red rings are the moments at which the listener expects your next step. Go while the wave is white.", "Die roten Ringe sind die Augenblicke, in denen der Lauscher deinen nächsten Schritt erwartet. Geh, solange die Welle weiß ist."); else if (k < 18) s = T("Every pause leaves a ring, and it fades from step to step. So keep changing: short, long, in between. It also notices habits.", "Jede Pause hinterlässt einen Ring, der mit jedem Schritt blasser wird. Wechsle also ab: kurz, lang, dazwischen. Gewohnheiten merkt er sich auch."); else if (k < 24) s = T("Do not wait for too long either. The water is running out.", "Trödle aber nicht. Das Wasser geht zur Neige."); }
+-    else if (st == 1 && k < 9) s = T("On the shining plates every step is loud. The thumper lures the listener away for eight paces: arrow down.", "Auf den glänzenden Platten ist jeder Schritt laut. Der Klopfer lockt den Lauscher für acht Schritte fort: Pfeil runter.");
++    if (st == 0) { if (k < 2) s = T(I::touch ? "One tap: one step." : "Left or right arrow: one step.", "Pfeil links oder rechts: ein Schritt."); else if (k < 9 && sight) s = sight == 1 ? T("The red rings are the moments at which the listener expects your next step. They only flash up, so remember the gaps.", "Die roten Ringe sind die Augenblicke, in denen der Lauscher deinen nächsten Schritt erwartet. Sie blitzen nur auf, merk dir die Lücken.") : T("When the sand hums, the listener expects your next step. Go while it is silent.", "Summt der Sand, erwartet der Lauscher deinen nächsten Schritt. Geh, solange er still ist."); else if (k < 9) s = T("The red rings are the moments at which the listener expects your next step. Go while the wave is white.", "Die roten Ringe sind die Augenblicke, in denen der Lauscher deinen nächsten Schritt erwartet. Geh, solange die Welle weiß ist."); else if (k < 18) s = T("Every pause leaves a ring, and it fades from step to step. So keep changing: short, long, in between. It also notices habits.", "Jede Pause hinterlässt einen Ring, der mit jedem Schritt blasser wird. Wechsle also ab: kurz, lang, dazwischen. Gewohnheiten merkt er sich auch."); else if (k < 24) s = T("Do not wait for too long either. The water is running out.", "Trödle aber nicht. Das Wasser geht zur Neige."); }
++    else if (st == 1 && k < 9) s = T(I::touch ? "On the shining plates every step is loud. The thumper lures the listener away for eight paces: tap it, top right." : "On the shining plates every step is loud. The thumper lures the listener away for eight paces: arrow down.", "Auf den glänzenden Platten ist jeder Schritt laut. Der Klopfer lockt den Lauscher für acht Schritte fort: Pfeil runter.");
+     else if (st == 2 && k < 9) s = T("The goat hops after you, and its hooves leave a ring too. If you step before it jumps, you land together, and nobody hears it.", "Die Ziege hüpft dir nach, und auch ihre Hufe hinterlassen einen Ring. Gehst du, bevor sie springt, landet ihr zugleich, und keiner hört sie.");
+     else if (st == 3 && k < 8) s = T("In the violet quicksand you sink as soon as you stand still. And do not dance.", "Im violetten Treibsand sinkst du ein, sobald du stehen bleibst. Und nicht tanzen.");
+     else if (st == 4 && k < 9) s = T("During a gust the rings are gone, but you can hardly be heard. Remember the gaps, and walk boldly.", "In der Böe sind die Ringe weg, aber man hört dich kaum. Merk dir die Lücken, und geh beherzt.");
