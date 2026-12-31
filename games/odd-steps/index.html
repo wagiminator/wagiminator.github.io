@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>ODD STEPS – upside-down rhythm game in a desert in the browser</title>
+  <meta name="description" content="ODD STEPS: a rhythm game turned upside down. Something enormous listens below the desert and learns how you walk, so cross the sand without ever keeping time. One button, eight crossings with rules of their own, a goat, an open desert and a desert of the day. Runs in the browser.">
+  <!-- seo: written by _tools/seo.py -->
+  <link rel="canonical" href="https://wagiminator.github.io/games/odd-steps/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="wagiminator">
+  <meta property="og:title" content="ODD STEPS – upside-down rhythm game in a desert in the browser">
+  <meta property="og:description" content="ODD STEPS: a rhythm game turned upside down. Something enormous listens below the desert and learns how you walk, so cross the sand without ever keeping time. One button, eight crossings with rules of their own, a goat, an open desert and a desert of the day. Runs in the browser.">
+  <meta property="og:url" content="https://wagiminator.github.io/games/odd-steps/">
+  <meta property="og:image" content="https://wagiminator.github.io/assets/share/games/odd-steps.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Screenshot of ODD STEPS">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"ODD STEPS","url":"https://wagiminator.github.io/games/odd-steps/","description":"ODD STEPS: a rhythm game turned upside down. Something enormous listens below the desert and learns how you walk, so cross the sand without ever keeping time. One button, eight crossings with rules of their own, a goat, an open desert and a desert of the day. Runs in the browser.","genre":"Rhythm","gamePlatform":"Web browser","playMode":"SinglePlayer","applicationCategory":"Game","operatingSystem":"Any","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"author":{"@type":"Person","name":"wagiminator","url":"https://github.com/wagiminator"},"inLanguage":"en","image":"https://wagiminator.github.io/assets/share/games/odd-steps.jpg"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"wagiminator","item":"https://wagiminator.github.io/"},{"@type":"ListItem","position":2,"name":"Games","item":"https://wagiminator.github.io/#games"},{"@type":"ListItem","position":3,"name":"ODD STEPS","item":"https://wagiminator.github.io/games/odd-steps/"}]}</script>
+  <!-- /seo -->
+  <link rel="stylesheet" href="style.css">
+  <style>
+    :root { --dark: rgba(30, 14, 22, 0.8); --light: #fbeeda; --accent: #f2b45c; }
+    #name { left: 5.4cqw; top: 8.6cqh; font-size: 16.9cqh; line-height: 1.02; color: #fbeeda; }
+  </style>
+</head>
+<body>
+  <div class="seo-text"><p>ODD STEPS: a rhythm game turned upside down. Something enormous listens below the desert and learns how you walk, so cross the sand without ever keeping time. One button, eight crossings with rules of their own, a goat, an open desert and a desert of the day. Runs in the browser.</p></div>
+  <div id="stage">
+    <canvas id="scene"></canvas>
+    <canvas id="game" aria-label="ODD STEPS game screen"></canvas>
+    <button id="halt" aria-label="Pause" hidden></button>
+  </div>
+  <div id="boot">
+    <h1 id="name">ODD <span>STEPS</span></h1>
+    <div id="foot"><div id="track"><div id="bar"></div></div><div id="hint">Loading …</div></div>
+  </div>
+  <noscript><p class="noscript">ODD STEPS needs JavaScript.</p></noscript>
+  <script>window.GAME = { id: "oddsteps", bytes: 6319098 };</script>
+  <script src="platform.js"></script>
+</body>
+</html>

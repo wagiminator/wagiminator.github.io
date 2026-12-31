@@ -1,0 +1,61 @@
+--- a/menus.cpp
++++ b/menus.cpp
+@@ -30,12 +30,12 @@
+   float t = 0; enum { GO = 1, DAILY, HELP, OPT, QUIT };
+   void enter(const Arg&) override { tidy(); A::band(""); A::music("usual_title", 0.75f); focus(GO); std::string now = std::to_string(today()); for (auto& k : Store::keys("day2")) if (k != "day" + now) Store::drop(k); }
+   void update(double dt) override { t += (float)dt; }
+-  void input(double) override { int c = clicked(); if (c < 0) return; A::sfx("put", 0.7f); if (c == GO) Main::setState("route"); else if (c == DAILY) Main::setState("daily"); else if (c == HELP) Main::setState("help"); else if (c == OPT) Main::setState("options"); else if (c == QUIT) Main::quit(); }
++  void input(double) override { int c = clicked(); if (c < 0) return; A::sfx("put", 0.7f); if (c == GO) Main::setState("route"); else if (c == DAILY) Main::setState("daily"); else if (c == HELP) Main::setState("help"); else if (c == OPT) Main::setState("options"); else if (c == QUIT) Main::toggleFullscreen(); }
+   void draw(Canvas& c) override {
+     picture(c, "title"); const char* rows[2] = {T("ALL AS", "ALLES WIE"), T("USUAL", "IMMER")}; int n = 0;
+     for (int r = 0; r < 2; r++) { float x = 56; float size = r ? 128 : (english ? 104 : 92); for (const char* p = rows[r]; *p; p++, n++) { std::string l(1, *p); c.font(400, size, Family::Display); float w = (float)c.measureText(l); float sneak = std::fmod(t * 0.7f + 20 - n * 0.35f, 9.f), up = sneak < 0.5f ? 16 * std::sin(sneak / 0.5f * U::PI) : 0; c.save(); c.translate(x + w / 2, 112 + r * 112 - up); c.rotate(0.08f * ((float)U::hash(n, 34) - 0.5f)); for (int i = 0; i < 8; i++) label(c, l, 4.5f * std::cos(i * U::PI / 4), 4.5f * std::sin(i * U::PI / 4) + 2, size, INK, Align::Center); label(c, l, 0, 0, size, r ? "#ef7b63" : "#fff3d2", Align::Center); c.restore(); x += w + 3; } }
+     hand(c, T("Nobody will notice a thing.", "Merkt bestimmt keiner."), 62, 300, 33, INK, Align::Left, 500); bool daily = unlocked(1), done = Store::getNum("day" + std::to_string(today()), -1) >= 0;
+-    button(c, GO, 60, 338, 360, 66, T("IN THROUGH THE WINDOW", "REIN DURCHS FENSTER"), PRIMARY, true, 27); button(c, DAILY, 60, 418, 360, 46, daily ? (done ? T("Order of the day: done", "Auftrag des Tages: erledigt") : T("Order of the day", "Auftrag des Tages")) : T("Order of the day (after the first home)", "Auftrag des Tages (nach dem ersten Haus)"), NORMAL, daily, 21); button(c, HELP, 60, 478, 360, 46, T("How to burgle politely", "Wie man höflich einbricht"), NORMAL, true, 21); button(c, OPT, 60, 538, 174, 44, T("Options", "Optionen"), QUIET, true, 20); button(c, QUIT, 246, 538, 174, 44, T("Quit", "Beenden"), QUIET, true, 20);
++    button(c, GO, 60, 338, 360, 66, T("IN THROUGH THE WINDOW", "REIN DURCHS FENSTER"), PRIMARY, true, 27); button(c, DAILY, 60, 418, 360, 46, daily ? (done ? T("Order of the day: done", "Auftrag des Tages: erledigt") : T("Order of the day", "Auftrag des Tages")) : T("Order of the day (after the first home)", "Auftrag des Tages (nach dem ersten Haus)"), NORMAL, daily, 21); button(c, HELP, 60, 478, 360, 46, T("How to burgle politely", "Wie man höflich einbricht"), NORMAL, true, 21); button(c, OPT, 60, 538, 174, 44, T("Options", "Optionen"), QUIET, true, 20); button(c, QUIT, 246, 538, 174, 44, Main::isFullscreen() ? "Window" : "Full screen", QUIET, true, 20);
+     text(c, "CC-BY-SA 3.0   wagiminator.github.io   Version " AU_VERSION, 62, 696, 14, "#f3dcb4", Align::Left, 600);
+   }
+ };
+@@ -100,12 +100,12 @@
+   float t = 0; void enter(const Arg&) override { focus(1); } void update(double dt) override { t += (float)dt; }
+   void input(double) override {
+     int c = clicked(); if (c == 1 || I::hit("back")) { A::sfx("put", 0.7f); Main::setState("title"); return; } auto step = [](float v, int d) { return U::clamp(std::round(v * 10 + d) / 10, 0, 1); };
+-    if (c == 2 || c == 3) A::setMusicVol(step(A::musicVol, c == 2 ? -1 : 1)); if (c == 4 || c == 5) { A::setSfxVol(step(A::sfxVol, c == 4 ? -1 : 1)); A::voice("lady/hm"); } if (c == 6) Main::toggleFullscreen(); if (c == 7) { setEnglish(!english); A::voice("lady/usual"); } if (c == 6) A::sfx("put", 0.7f);
++    if (c == 2 || c == 3) A::setMusicVol(step(A::musicVol, c == 2 ? -1 : 1)); if (c == 4 || c == 5) { A::setSfxVol(step(A::sfxVol, c == 4 ? -1 : 1)); A::voice("lady/hm"); } if (c == 6) Main::toggleFullscreen(); if (c == 6) A::sfx("put", 0.7f);
+   }
+   void draw(Canvas& c) override {
+     picture(c, "title"); c.fillStyle(rgba(40, 20, 24, 0.5f)); c.fillRect(0, 0, W, H); paper(c, 340, 130, 600, 440); label(c, T("Options", "Optionen"), 640, 178, 42, INK, Align::Center);
+     auto bar = [&](int id, float y, const char* n, float v) { text(c, n, 380, y + 22, 21, INK, Align::Left, 600, 210); button(c, id, 600, y, 44, 42, "–", QUIET, v > 0.01f, 22); button(c, id + 1, 856, y, 44, 42, "+", QUIET, v < 0.99f, 22); for (int i = 0; i < 10; i++) { c.fillStyle(i < std::lround(v * 10) ? css(RED) : rgba(43, 42, 38, 0.18f)); c.fillRect(656 + i * 19.2f, y + 9, 14, 24); } };
+-    bar(2, 226, T("Music", "Musik"), A::musicVol); bar(4, 290, T("Voice and sounds", "Stimme und Geräusche"), A::sfxVol); text(c, T("Full screen", "Vollbild"), 380, 376, 21); button(c, 6, 600, 354, 300, 42, Main::isFullscreen() ? T("On", "An") : T("Off", "Aus"), QUIET, true, 21); text(c, T("Language", "Sprache"), 380, 440, 21); button(c, 7, 600, 418, 300, 42, english ? "English" : "Deutsch", QUIET, true, 21); button(c, 1, 540, 496, 200, 50, T("Back", "Zurück"), PRIMARY, true, 23);
++    bar(2, 226, T("Music", "Musik"), A::musicVol); bar(4, 290, T("Voice and sounds", "Stimme und Geräusche"), A::sfxVol); text(c, T("Full screen", "Vollbild"), 380, 396, 21); button(c, 6, 600, 374, 300, 42, Main::isFullscreen() ? T("On", "An") : T("Off", "Aus"), QUIET, true, 21); button(c, 1, 540, 496, 200, 50, T("Back", "Zurück"), PRIMARY, true, 23);
+   }
+ };
+ // the police station, or the drive home and the same room twice
+--- a/visit.cpp
++++ b/visit.cpp
+@@ -162,9 +162,13 @@
+     if (botSlot >= 0) { float x, y; grip(botSlot, x, y); to(x, y); if (std::hypot(hx - x, hy - y) < 20) I::mouse.clicked = true, botWait = 0.5f, botSlot = -1; } else to(HX, HY);
+   }
+ 
+-  void input(double) override {
++  void input(double now) override {
+     if (over) return; if (paused) { int c = clicked(); if (c == B_RESUME || I::hit("back") || I::hit("pause")) { paused = false; A::sfx("put", 0.6f); focus(-1); } else if (c == B_QUIT) { A::band(""); Main::setState(job.daily ? "title" : "route"); } return; }
+     if (I::hit("back") || I::hit("pause")) { pause(); return; }
++    // a tap sends the arm; it takes hold when it has arrived and the finger is up
++    static float tap = 0, px = 0, py = 0; float still = std::hypot(hx - px, hy - py); px = hx; py = hy;
++    if (I::touch && I::mouse.clicked && I::mouse.y < TRAY - 6 && hovered() < 0) { tap = 2.5f; I::mouse.clicked = false; } else if (I::mouse.clicked) tap = 0;
++    if (tap > 0) { tap -= (float)now; if (tap < 2.4f && still < 0.5f && !(I::mouse.buttons & 1)) { tap = 0; I::mouse.clicked = true; } }
+     if (!I::mouse.clicked || mood == SCREAM) return; int c = hovered(); if (c == B_LEAVE && I::lastDevice != "keyboard") { if (result.count) finish(false); return; }
+     if (c >= PROP && c < PROP + THINGS && !crate[c - PROP]) { putBack = true; return; }
+     if (c >= PROP && c < PROP + THINGS) { putBack = false; if (held != NONE && isGem(held)) return; want = base + c - PROP; A::sfx("put", 0.5f); return; }
+@@ -235,9 +239,9 @@
+     // what they remember of this place, what is coming, and how it would strike them
+     int s2 = I::mouse.y < TRAY - 6 && !inside() ? slotAt(hx, hy) : -1; if (s2 >= 0 && held != NONE && mood != SCREAM && THING[held].kind == slot(s2).kind && busy <= 0) { bool wall = slot(s2).kind == WALL, dim = at->eyes != (FORM | COLOUR); float x = wall ? slot(s2).x - 144 : U::clamp(slot(s2).x, 96, W - 96), y = slot(s2).kind == TALL ? slot(s2).y - 372 : wall ? 190 : slot(s2).y - standing(s2) - 62; y = std::max(y, s2 < 4 && (learnt < 4 || ruleT > 0) ? 164.f : 104.f); paper(c, x - 86, y - 32, 172, 64, at->eyes == COLOUR ? "#cdb890" : "#fffdf4"); asSeen(c, memory[s2], x - 56, y, "memo"); UI::text(c, "→", x - 25, y, 22, SOFT, Align::Center, 700); asSeen(c, held, x + 7, y, "memo"); (void)dim; face(c, x + 58, y, 20, crowd(s2, held)); }
+     if (learnt < 4 && mood != SCREAM) {
+-      const char* tip[4] = {T("Pick something from the crate that looks like one of the treasures.", "Such dir unten etwas aus, das einem der Schätze ähnlich sieht."), T("Move the arm to the treasure and click: one goes in, the other comes out.", "Führ den Arm zum Schatz und klick: Eins kommt hin, das andere nimmst du mit."), T("Now back to the window with it, before anybody looks up!", "Jetzt zurück zum Fenster damit, bevor jemand aufschaut!"), T("If somebody looks and your arm is out: do not move! Space bar helps.", "Schaut jemand hin und dein Arm ist draußen: nicht bewegen! Die Leertaste hilft.")};
++      const char* tip[4] = {T("Pick something from the crate that looks like one of the treasures.", "Such dir unten etwas aus, das einem der Schätze ähnlich sieht."), T(I::touch ? "Tap the treasure: the arm goes there and swaps the two." : "Move the arm to the treasure and click: one goes in, the other comes out.", "Führ den Arm zum Schatz und klick: Eins kommt hin, das andere nimmst du mit."), T(I::touch ? "Now tap the window with it, before anybody looks up!" : "Now back to the window with it, before anybody looks up!", "Jetzt zurück zum Fenster damit, bevor jemand aufschaut!"), T(I::touch ? "If somebody looks and your arm is out: do not move! Tap the hand to stop." : "If somebody looks and your arm is out: do not move! Space bar helps.", "Schaut jemand hin und dein Arm ist draußen: nicht bewegen! Die Leertaste hilft.")};
+       paper(c, 14, 62, 430, 62, "#fff7cf", -0.006f); box(c, tip[learnt], 26, 66, 406, 54, 22, INK, Align::Left, true, Family::Hand);
+-    } else if (ruleT > 0 && mood != SCREAM) { c.globalAlpha(U::clamp(ruleT * 2, 0, 1)); paper(c, 14, 62, 430, 62, "#fff7cf", -0.006f); std::string r = english ? at->ruleEn : at->ruleDe; if (home == 1) r += T(" Shift: move slowly.", " Umschalttaste: langsam."); box(c, r, 26, 66, 406, 54, 22, INK, Align::Left, true, Family::Hand); c.globalAlpha(1); }
++    } else if (ruleT > 0 && mood != SCREAM) { c.globalAlpha(U::clamp(ruleT * 2, 0, 1)); paper(c, 14, 62, 430, 62, "#fff7cf", -0.006f); std::string r = english ? at->ruleEn : at->ruleDe; if (home == 1 && !I::touch) r += T(" Shift: move slowly.", " Umschalttaste: langsam."); box(c, r, 26, 66, 406, 54, 22, INK, Align::Left, true, Family::Hand); c.globalAlpha(1); }
+     if (job.daily) for (int i = 0; i < 2; i++) { float x = 398 + i * 48; c.beginPath(); c.arc(x, 32, 21, 0, U::TAU); c.fillStyle("#fff7cf"); c.fill(); c.strokeStyle(ORANGE); c.lineWidth(3); c.stroke(); Img& im = pic(THING[base + job.wish[i]].img, "wish"); float k = std::min(30 / im.h, 30 / im.w); c.drawImage(im, x - im.w * k / 2, 32 - im.h * k / 2, im.w * k, im.h * k); }
+   }
+   void draw(Canvas& c) override {

@@ -1,0 +1,70 @@
+--- a/job.cpp
++++ b/job.cpp
+@@ -55,7 +55,7 @@
+   /* ---------- the work ---------- */
+   void measure(int i) {
+     Part& p = b.parts[i];
+-    if (p.state == UNKNOWN && p.mark) { A::sfx("deny", 0.5f); setTip(T("There is tape on it. Take it off first (right click).", "Da klebt Band drauf. Zieh es erst ab (Rechtsklick).")); return; }
++    if (p.state == UNKNOWN && p.mark) { A::sfx("deny", 0.5f); setTip(T(I::touch ? "There is tape on it. Take it off first (touch and hold)." : "There is tape on it. Take it off first (right click).", "Da klebt Band drauf. Zieh es erst ab (Rechtsklick).")); return; }
+     if (p.state == BURNT) return;
+     if (p.state == MEASURED) { chord(i); return; }
+     measured = true; tip = {}; probe = i; probeT = 0;
+@@ -108,16 +108,16 @@
+     if (!tip.s.empty()) return tip.s;
+     if (level == 0) {
+       if (!measured) return T("The first parts have been measured. A number tells how many of the directly connected parts are faulty. Point at a part to see its traces.", "Die ersten Teile sind schon gemessen. Die Zahl sagt, wie viele der direkt verbundenen Teile defekt sind. Zeig auf ein Teil, um seine Leitungen zu sehen.");
+-      if (!taped) return T("Left click measures. If you measure a faulty part, its smoke escapes. Right click puts red tape on a part that must be faulty.", "Linksklick misst. Triffst du ein defektes Teil, entweicht sein Rauch. Rechtsklick klebt rotes Band auf ein Teil, das defekt sein muss.");
++      if (!taped) return T(I::touch ? "Tap a part to measure it. If it is faulty, its smoke escapes. Touch and hold puts red tape on a part that must be faulty." : "Left click measures. If you measure a faulty part, its smoke escapes. Right click puts red tape on a part that must be faulty.", "Linksklick misst. Triffst du ein defektes Teil, entweicht sein Rauch. Rechtsklick klebt rotes Band auf ein Teil, das defekt sein muss.");
+       return T("The order is done when every good part has been measured. You never have to guess.", "Fertig ist der Auftrag, wenn alle heilen Teile gemessen sind. Raten musst du nie.");
+     }
+-    if (level == 1 && !chorded) return T("Quicker: click on a number that has enough tape around it, and the rest is measured at once.", "Schneller geht es so: Klick auf eine Zahl, an der genug Band klebt. Der Rest wird auf einmal gemessen.");
++    if (level == 1 && !chorded) return T(I::touch ? "Quicker: tap a number that has enough tape around it, and the rest is measured at once." : "Quicker: click on a number that has enough tape around it, and the rest is measured at once.", "Schneller geht es so: Klick auf eine Zahl, an der genug Band klebt. Der Rest wird auf einmal gemessen.");
+     if (level == 2) return T("New: LEDs. They cannot count. Green: nothing faulty next to it. Red: at least one part is.", "Neu: Leuchtdioden. Sie können nicht zählen. Grün: daneben ist alles heil. Rot: mindestens ein Teil ist defekt.");
+     if (level == 3) return T("New: diodes. They look in one direction only: their number counts just the part the arrow points at.", "Neu: Dioden. Sie schauen nur in eine Richtung: Ihre Zahl gilt nur für das Teil, auf das der Pfeil zeigt.");
+     if (hover >= 0 && b.parts[hover].kind == LED) return T("An LED cannot count. Green: nothing faulty next to it. Red: at least one part is.", "Eine Leuchtdiode kann nicht zählen. Grün: daneben ist alles heil. Rot: mindestens ein Teil ist defekt.");
+     if (hover >= 0 && b.parts[hover].kind == DIODE) return T("A diode looks in one direction only: its number counts just the part the arrow points at.", "Eine Diode schaut nur in eine Richtung: Ihre Zahl gilt nur für das Teil, auf das der Pfeil zeigt.");
+-    if (level == 7 || daily() || level == 6 || level == 5) return T("A number counts the faulty parts at the other ends of its traces. Left click measures, right click tapes, H gives a hint.", "Eine Zahl zählt die defekten Teile am anderen Ende ihrer Leitungen. Linksklick misst, Rechtsklick klebt Band, H gibt einen Tipp.");
+-    return T("Left click measures, right click tapes. The number of faults on the slip often helps at the end.", "Linksklick misst, Rechtsklick klebt Band. Am Ende hilft oft die Zahl der Defekte auf dem Zettel.");
++    if (level == 7 || daily() || level == 6 || level == 5) return T(I::touch ? "A number counts the faulty parts at the other ends of its traces. A tap measures, touch and hold puts tape on." : "A number counts the faulty parts at the other ends of its traces. Left click measures, right click tapes, H gives a hint.", "Eine Zahl zählt die defekten Teile am anderen Ende ihrer Leitungen. Linksklick misst, Rechtsklick klebt Band, H gibt einen Tipp.");
++    return T(I::touch ? "A tap measures, touch and hold puts tape on. The number of faults on the slip often helps at the end." : "Left click measures, right click tapes. The number of faults on the slip often helps at the end.", "Linksklick misst, Rechtsklick klebt Band. Am Ende hilft oft die Zahl der Defekte auf dem Zettel.");
+   }
+ 
+   int step(int i, int dx, int dy) const {
+--- a/menus.cpp
++++ b/menus.cpp
+@@ -46,7 +46,7 @@
+     A::sfx("tick", 0.7f);
+     if ((c >= 1 && c <= 8) || c == 11) Main::setState("job", {"", "", c == 11 ? 8 : c - 1});
+     else if (c == 9) Main::setState("options");
+-    else if (c == 10) Main::quit();
++    else if (c == 10) Main::toggleFullscreen();
+   }
+   void draw(Canvas& ctx) override {
+     picture(ctx, "title", 0, 0, W, H);
+@@ -73,7 +73,7 @@
+     std::string r = solved == d.number ? clockText((float)Store::getNum("dayTime", 0)) : SZ[english][d.size]; if (row > 1) r += T(" · day ", " · Tag ") + std::to_string(row); text(ctx, r, 474, 543, 18, solved == d.number ? "#3f7a34" : INK, Align::Right, 600, 160);
+     text(ctx, T("Odds and ends", "Bastelkiste"), 58, 594, 18, "#cfdedd", Align::Left, 600, 104);
+     for (int i = 0; i < 3; i++) { double b = Store::getNum("best" + std::to_string(i), 0); button(ctx, 6 + i, 168 + i * 107, 575, 104, 38, std::string(SZ[english][i]) + (b > 0 ? " " + clockText((float)b) : ""), QUIET, true, b >= 600 ? 14 : b > 0 ? 15 : 16); }
+-    button(ctx, 9, 56, 626, 210, 44, T("OPTIONS", "OPTIONEN"), NORMAL, true, 19); button(ctx, 10, 276, 626, 210, 44, T("QUIT", "BEENDEN"), NORMAL, true, 19);
++    button(ctx, 9, 56, 626, 210, 44, T("OPTIONS", "OPTIONEN"), NORMAL, true, 19); button(ctx, 10, 276, 626, 210, 44, Main::isFullscreen() ? "WINDOW" : "FULL SCREEN", NORMAL, true, 19);
+     text(ctx, "CC-BY-SA 3.0   wagiminator.github.io   Version " MS_VERSION, 56, 696, 14, "#a4b9b9", Align::Left, 500);
+   }
+ };
+@@ -85,7 +85,6 @@
+     if (c == 2 || c == 3) A::setMusicVol(step(A::musicVol, c == 2 ? -1 : 1));
+     if (c == 4 || c == 5) { A::setSfxVol(step(A::sfxVol, c == 4 ? -1 : 1)); A::sfx("beep1", 0.9f); }
+     if (c == 6) Main::toggleFullscreen();
+-    if (c == 7) setEnglish(!english);
+     if (c == 6 || c == 7) A::sfx("tick", 0.7f);
+   }
+   void draw(Canvas& ctx) override {
+@@ -95,8 +94,7 @@
+       text(ctx, n, 380, y + 22, 21, INK, Align::Left, 600, 210); button(ctx, id, 600, y, 44, 42, "–", QUIET, v > 0.01f, 22); button(ctx, id + 1, 856, y, 44, 42, "+", QUIET, v < 0.99f, 22);
+       for (int i = 0; i < 10; i++) { ctx.fillStyle(i < std::lround(v * 10) ? css(ORANGE) : rgba(43, 42, 38, 0.18f)); ctx.fillRect(656 + i * 19.2f, y + 9, 14, 24); } };
+     bar(2, 226, T("Music", "Musik"), A::musicVol); bar(4, 290, T("Sounds", "Geräusche"), A::sfxVol);
+-    text(ctx, T("Full screen", "Vollbild"), 380, 376, 21); button(ctx, 6, 600, 354, 300, 42, Main::isFullscreen() ? T("ON", "AN") : T("OFF", "AUS"), QUIET, true, 18);
+-    text(ctx, T("Language", "Sprache"), 380, 440, 21); button(ctx, 7, 600, 418, 300, 42, english ? "ENGLISH" : "DEUTSCH", QUIET, true, 18);
++    text(ctx, T("Full screen", "Vollbild"), 380, 396, 21); button(ctx, 6, 600, 374, 300, 42, Main::isFullscreen() ? T("ON", "AN") : T("OFF", "AUS"), QUIET, true, 18);
+     button(ctx, 1, 540, 496, 200, 50, T("BACK", "ZURÜCK"), PRIMARY);
+   }
+ };
