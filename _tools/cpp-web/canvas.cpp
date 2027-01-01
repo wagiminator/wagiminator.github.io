@@ -23,13 +23,21 @@ BLArray<uint8_t> loadBytes(const std::string& path) {
   if (js_has(n.data(), (int)n.size())) a.append_data((const uint8_t*)n.data(), n.size()); return a;
 }
 #ifndef FACES
-#define FACES 3                                                            // display, sans and a hand
+#define FACES 3                                                            // display, sans and a hand; a fourth if the game has one
 #endif
-static double metric[3][2];
+static double metric[4][2];
 bool loadFonts(const std::string&) { for (int f = 0; f < FACES; f++) js_metrics(f, metric[f]); return true; }
 
 void Canvas::begin(BLImage& img, double scale, int) { c.begin(img); target_ = &img; scale_ = scale; c.scale(scale, scale); st_ = State(); stack_.clear(); alpha_ = 1; }
 void Canvas::end() { c.end(); }
+#ifdef PIXELS
+// what has been drawn so far, pixel by pixel: slow, only where the page cannot do an effect by itself (effects.js)
+void Canvas::pixels(const std::function<void(uint32_t*, intptr_t, int, int)>& fn) {
+  if (!target_) return; const int id = target_->page(), w = target_->width(), h = target_->height(); static std::vector<uint32_t> px; px.resize((size_t)w * h); js_imgGet(id, (uint8_t*)px.data(), w, h);
+  auto turn = [] { for (uint32_t& p : px) p = 0xFF000000u | (p & 255) << 16 | (p & 0xFF00) | (p >> 16 & 255); }; turn(); fn(px.data(), w, w, h); turn(); js_imgPut(id, (const uint8_t*)px.data(), w, h);
+}
+void Canvas::rows(const std::function<void(uint32_t*, int, int, int)>& fn) { pixels([&](uint32_t* p, intptr_t row, int w, int h) { for (int y = 0; y < h; y++) fn(p + y * row, y, w, h); }); }
+#endif
 void Canvas::save() { st_.alpha = alpha_; stack_.push_back(st_); c.save(); }
 void Canvas::restore() { if (stack_.empty()) return; st_ = stack_.back(); stack_.pop_back(); alpha_ = st_.alpha; c.restore(); }
 void Canvas::comp(Comp op) { static const BLCompOp o[] = {BL_COMP_OP_SRC_OVER, BL_COMP_OP_PLUS, BL_COMP_OP_SRC_ATOP, BL_COMP_OP_DST_IN, BL_COMP_OP_MULTIPLY, BL_COMP_OP_DST_OUT}; c.set_comp_op(o[(int)op]); }

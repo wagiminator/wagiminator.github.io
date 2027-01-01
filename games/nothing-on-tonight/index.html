@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>NOTHING ON TONIGHT – Moorhuhn-style shooting gallery in the browser</title>
+  <meta name="description" content="NOTHING ON TONIGHT: a shooting gallery in the spirit of Moorhuhn for people who cannot sleep. It is seven minutes past three in the morning, and the only weapon in the house is the remote control. Shoot eight television programmes to pieces: wild concert grands, falling grannies, a tenor who dies in fourteen farewells, teleshopping, art, the moon and a murder. With voices. Runs in the browser.">
+  <!-- seo: written by _tools/seo.py -->
+  <link rel="canonical" href="https://wagiminator.github.io/games/nothing-on-tonight/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="wagiminator">
+  <meta property="og:title" content="NOTHING ON TONIGHT – Moorhuhn-style shooting gallery in the browser">
+  <meta property="og:description" content="NOTHING ON TONIGHT: a shooting gallery in the spirit of Moorhuhn for people who cannot sleep. It is seven minutes past three in the morning, and the only weapon in the house is the remote control. Shoot eight television programmes to pieces: wild concert grands, falling grannies, a tenor who dies in fourteen farewells, teleshopping, art, the moon and a murder. With voices. Runs in the browser.">
+  <meta property="og:url" content="https://wagiminator.github.io/games/nothing-on-tonight/">
+  <meta property="og:image" content="https://wagiminator.github.io/assets/share/games/nothing-on-tonight.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Screenshot of NOTHING ON TONIGHT">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"NOTHING ON TONIGHT","url":"https://wagiminator.github.io/games/nothing-on-tonight/","description":"NOTHING ON TONIGHT: a shooting gallery in the spirit of Moorhuhn for people who cannot sleep. It is seven minutes past three in the morning, and the only weapon in the house is the remote control. Shoot eight television programmes to pieces: wild concert grands, falling grannies, a tenor who dies in fourteen farewells, teleshopping, art, the moon and a murder. With voices. Runs in the browser.","genre":"Shooting gallery","gamePlatform":"Web browser","playMode":"SinglePlayer","applicationCategory":"Game","operatingSystem":"Any","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"author":{"@type":"Person","name":"wagiminator","url":"https://github.com/wagiminator"},"inLanguage":"en","image":"https://wagiminator.github.io/assets/share/games/nothing-on-tonight.jpg"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"wagiminator","item":"https://wagiminator.github.io/"},{"@type":"ListItem","position":2,"name":"Games","item":"https://wagiminator.github.io/#games"},{"@type":"ListItem","position":3,"name":"NOTHING ON TONIGHT","item":"https://wagiminator.github.io/games/nothing-on-tonight/"}]}</script>
+  <!-- /seo -->
+  <link rel="stylesheet" href="style.css">
+  <style>
+    :root { --dark: rgba(6, 6, 14, 0.85); --light: #8dff9a; --accent: #8dff9a; }
+    #boot::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(6, 6, 14, 0.72), rgba(6, 6, 14, 0.4) 28%, rgba(6, 6, 14, 0) 41%); }
+    #name { left: 3.9cqw; top: 9cqh; line-height: 0.92; color: #fff4d6; text-shadow: -0.03em 0 #35d8e8, 0.03em 0 #ff3a5c, 0.05em 0.06em #000; } #name span:nth-child(1) { font-size: 11.2cqh; } #name span:nth-child(2) { font-size: 15cqh; } #name span:nth-child(3) { font-size: 11.2cqh; }
+    #foot { left: 3.9cqw; bottom: 34cqh; } #hint { font-family: Hand, monospace; font-weight: 400; font-size: max(17px, 4.6cqh); }
+  </style>
+</head>
+<body>
+  <div class="seo-text"><p>NOTHING ON TONIGHT: a shooting gallery in the spirit of Moorhuhn for people who cannot sleep. It is seven minutes past three in the morning, and the only weapon in the house is the remote control. Shoot eight television programmes to pieces: wild concert grands, falling grannies, a tenor who dies in fourteen farewells, teleshopping, art, the moon and a murder. With voices. Runs in the browser.</p></div>
+  <div id="stage">
+    <canvas id="scene"></canvas>
+    <canvas id="game" aria-label="NOTHING ON TONIGHT game screen"></canvas>
+    <button id="halt" aria-label="Pause" hidden></button>
+  </div>
+  <div id="boot">
+    <h1 id="name"><span>NOTHING</span><span>ON</span><span>TONIGHT</span></h1>
+    <div id="foot"><div id="track"><div id="bar"></div></div><div id="hint">Loading …</div></div>
+  </div>
+  <noscript><p class="noscript">NOTHING ON TONIGHT needs JavaScript.</p></noscript>
+  <script>window.GAME = { id: "nothingon", bytes: 25445922, faces: 4, notes: true };</script>
+  <script src="effects.js"></script>
+  <script src="platform.js"></script>
+</body>
+</html>

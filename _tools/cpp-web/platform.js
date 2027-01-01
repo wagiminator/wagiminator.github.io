@@ -27,6 +27,7 @@
   /* ---------- pictures and contexts ---------- */
   const pics = [], free = [], pool = [];                                             // every picture: { el, g, w, h, half }; 0 the texts, 1 the scene below them
   let g = null, depth = [], base = 0, curPath = null, curVer = -1;
+  let arrow = true;                                                                  // does the game want to see the pointer?
   const colours = new Map();
   const colour = (c) => { c >>>= 0; let s = colours.get(c); if (!s) { if (colours.size > 4000) colours.clear(); s = "rgba(" + (c >>> 16 & 255) + "," + (c >>> 8 & 255) + "," + (c & 255) + "," + (c >>> 24) / 255 + ")"; colours.set(c, s); } return s; };
   const COMP = ["source-over", "lighter", "source-atop", "destination-in", "multiply", "destination-out", "copy"], CAPS = ["butt", "square", "round"], JOINS = ["miter", "miter", "miter", "bevel", "round"];
@@ -62,7 +63,7 @@
     }
     return p.half[n - 1];
   }
-  const FONT = ["Display", "Sans", "Hand"].slice(0, GAME.faces || 3); let fontOf = new WeakMap(); const widths = new Map();
+  const FONT = ["Display", "Sans", "Hand", "Film"].slice(0, GAME.faces || 3); let fontOf = new WeakMap(); const widths = new Map();
   function font(f, w, s) { const k = w + " " + Math.round(s * 100) / 100 + "px " + FONT[f] + ", Symbols, sans-serif"; if (fontOf.get(g) !== k) { g.font = k; fontOf.set(g, k); } return k; }
   let measure = null, scratch = null;
   const js = {
@@ -114,11 +115,16 @@
     metrics(f, p) { g = measure; font(f, f === 1 ? 600 : 400, 1000); const m = g.measureText("Hx"); views(); F64[p >> 3] = (m.fontBoundingBoxAscent || 900) / 1000; F64[(p >> 3) + 1] = (m.fontBoundingBoxDescent || 250) / 1000; },
     shadow(c, blur) { g.shadowColor = colour(c); g.shadowBlur = blur; },
 
+    effect(kind, scale, a) { return window.EFFECTS && EFFECTS.draw(g, kind, scale, a) ? 1 : 0; },      // effects.js, if the game uses it
+    mask(id, out, w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; const k = context(c, true); k.drawImage(pics[id].el, 0, 0, w, h); const d = k.getImageData(0, 0, w, h).data; views(); for (let i = 0; i < w * h; i++) U8[out + i] = d[4 * i + 3]; },   // what is solid
+    decode(p, n) { const id = images.get(str(p, n)); if (id !== undefined && pics[id].el.decode) pics[id].el.decode().catch(() => {}); },   // will be needed soon
+
     /* the clock, the storage, the window */
     now: () => performance.now(),
     seed: () => Math.random(),
     load(p, max) { let t = ""; try { t = localStorage.getItem(GAME.id) || ""; } catch (e) { /* no storage */ } views(); const b = enc.encode(t); if (b.length > max) return 0; U8.set(b, p); return b.length; },
     save(p, n) { try { localStorage.setItem(GAME.id, str(p, n)); } catch (e) { /* no storage */ } },
+    cursor(on) { arrow = !!on; stage.style.cursor = on ? "" : "none"; },
     full(toggle) { if (toggle) fullscreen(); return document.fullscreenElement || document.webkitFullscreenElement ? 1 : 0; },
 
     /* sound */
@@ -172,7 +178,7 @@
       for (const q of groups.slice()) { if (q.dying ? t > q.dying : q.end && t > q.frame / ac.sampleRate) { for (const s of q.src) { s.onended = null; try { s.stop(); } catch (e) { /* over */ } s.disconnect(); } q.fade.disconnect(); worker.postMessage({ do: "close", decks: q.decks }); groups.splice(groups.indexOf(q), 1); } else if (!q.asked && !q.end && q.frame / ac.sampleRate - t < AHEAD) ask(q); }
     }
     return {
-      give(files, wasm) { for (const [n, b] of files) if (n.endsWith(".cho")) texts.set(n, b); pack = { files, wasm }; if (ac) this.start(); },
+      give(files, wasm) { for (const [n, b] of files) if (/\.(cho|txt)$/.test(n)) { texts.set(n, b); files.delete(n); } pack = { files, wasm }; if (ac) this.start(); },
       start() {
         if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ac = new C(); out = ac.createGain(); out.connect(ac.destination); setInterval(tick, 60); } if (ac.state !== "running") ac.resume();
         if (!pack || worker || !window.Worker) return; const url = URL.createObjectURL(new Blob(["(" + engine + ")()"], { type: "text/javascript" })); worker = new Worker(url); URL.revokeObjectURL(url); worker.onmessage = (e) => gather(e.data); worker.onerror = (e) => console.warn("sound: " + e.message);
@@ -234,7 +240,7 @@
   addEventListener("keyup", (e) => { if (!running) return; word(e.code); X.key(0, 0); });
   addEventListener("pointerdown", (e) => { if (!running) return; Sound.wake(); const [x, y] = at(e); if (e.pointerType === "touch") { touched(); if (e.target === halt) return; if (GAME.hold) press(e.pointerId, x, y); else X.finger(1, e.pointerId, x, y); } else { if (e.button === 1) e.preventDefault(); X.mouse(1, x, y, e.button); } });
   addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
-  addEventListener("pointermove", (e) => { if (!running) return; stage.style.cursor = ""; const [x, y] = at(e); if (e.pointerType === "touch") { if (GAME.hold) { if (held && held.id === e.pointerId && Math.hypot(x - held.x, y - held.y) > 40) drop(); } else X.finger(0, e.pointerId, x, y); } else X.mouse(0, x, y, 0); });
+  addEventListener("pointermove", (e) => { if (!running) return; if (arrow) stage.style.cursor = ""; const [x, y] = at(e); if (e.pointerType === "touch") { if (GAME.hold) { if (held && held.id === e.pointerId && Math.hypot(x - held.x, y - held.y) > 40) drop(); } else X.finger(0, e.pointerId, x, y); } else X.mouse(0, x, y, 0); });
   addEventListener("pointerup", (e) => { if (!running) return; const [x, y] = at(e); if (e.pointerType === "touch") { if (GAME.hold) lift(e.pointerId); else X.finger(2, e.pointerId, x, y); } else X.mouse(2, x, y, e.button); });
   addEventListener("pointercancel", (e) => { if (running && e.pointerType === "touch") { drop(); X.finger(2, e.pointerId, 0, 0); } });
   addEventListener("wheel", (e) => { if (running && e.deltaY) X.mouse(3, 0, e.deltaY < 0 ? 1 : -1, 0); }, { passive: true });
