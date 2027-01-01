@@ -857,7 +857,7 @@ Code: `js/levels.js` (track shapes, worlds, levels), `js/game.js` (chains, shots
 
 ### Traps & Manners
 
-3D comedy of thieves and traps for one or two players, the browser edition of the native game from the [PC-Games repository](https://github.com/wagiminator/PC-Games). A badger and a stoat plunder the same party on the same evening: search the furniture, hide the loot in the laundry hampers, leave surprises for the rival and keep your countenance in front of the guests.
+3D comedy of thieves and traps for one or two players in the spirit of Spy vs. Spy (First Star Software, 1984), the browser edition of the native game from the [PC-Games repository](https://github.com/wagiminator/PC-Games). A badger and a stoat plunder the same party on the same evening: search the furniture, hide the loot in the laundry hampers, leave surprises for the rival and keep your countenance in front of the guests.
 
 - Eleven traps for furniture, doors and floors that push the victim from one into the next; long chains pay best.
 - Guests, a butler and good manners: bows, slaps without witnesses, poisonous compliments with them, and a bar of suspicion.
