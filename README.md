@@ -69,7 +69,8 @@ games/
   ironfall/             Ironfall (run-and-gun action platformer)
   dreamhop/             DREAMHOP (jump-and-run)
   deep-diner/           Deep Diner (eat-and-grow game)
-  bubble-puff/          Bubble Puff (bubble-blowing platformer)
+  not-tired/            Not Tired! (platformer about putting monster children to bed, for one or two players)
+  bubble-puff/          Bubble Puff (bubble-blowing platformer; not listed on the start page any more)
   magic-smoke/          Magic Smoke (logic puzzle on circuit boards)
   runway-rush/          Runway Rush (airport time-management game; not listed on the start page any more)
   dino-haven/           Dino Haven (dinosaur park builder)
@@ -92,7 +93,7 @@ games/
   aviation-strike/      Aviation Strike (real-time strategy game with helicopters)
 ```
 
-Every app lives in its own folder under `apps/` and is reachable at `https://wagiminator.github.io/apps/<app-name>/`. Apps are plain HTML, CSS and JavaScript without a build step and run entirely in the browser. Browser games live in the same way under `games/<game-name>/` and are listed under "Games" on the start page. Magic Smoke, Odd Steps and All as Usual are native C++ games compiled to WebAssembly; `_tools/cpp-web/` builds them from the sources in the [PC-Games repository](https://github.com/wagiminator/PC-Games).
+Every app lives in its own folder under `apps/` and is reachable at `https://wagiminator.github.io/apps/<app-name>/`. Apps are plain HTML, CSS and JavaScript without a build step and run entirely in the browser. Browser games live in the same way under `games/<game-name>/` and are listed under "Games" on the start page. Magic Smoke, Odd Steps, All as Usual and Not Tired! are native C++ games compiled to WebAssembly; `_tools/cpp-web/` builds them from the sources in the [PC-Games repository](https://github.com/wagiminator/PC-Games).
 
 ## Adding a new app
 
@@ -662,7 +663,23 @@ Comic underwater eat-and-grow game in the spirit of Feeding Frenzy. High-resolut
 
 See `games/deep-diner/README.md`.
 
+### Not Tired!
+
+An homage to the arcade classic Bubble Bobble (1986) for one or two players, with voices. Two dormice cannot stop yawning, and yawning is catching: send the monster children of a whole house to sleep in snore bubbles, pop the bubbles, and they plop into bed.
+
+- A hundred rooms on eight floors with trampolines, a toy train, soap on the floor, boards that keep time with the music, fans, little gravity and a dark attic.
+- Ten kinds of children, each with an excuse of its own, and eight big ones.
+- Two players on one computer or tablet: yawns that meet become a giant yawn, you can stand on each other's heads and hug each other awake.
+- Pillow fights and dream rain in between, sixty dreams to collect, three stars in every room.
+- The music falls asleep as well: with every child in bed an instrument goes quiet, and the sleepers snore in tune.
+- Keyboard, touch and gamepad controls, fullscreen mode (F); progress is saved in the browser.
+- The native C++ game from the PC-Games repository, compiled to WebAssembly.
+
+See `games/not-tired/README.md`.
+
 ### Bubble Puff
+
+Not listed on the start page any more since Not Tired! took its place, but still playable at `games/bubble-puff/`.
 
 Cute bubble-blowing platform game in the spirit of Bubble Bobble. High-resolution painted sprites for the dragon (walking, jumping, blinking, blowing), the monsters (two-pose walk, flap and hop animations, red when angry), King Grumble, fruit, power-ups and shots, plus a painted start screen. Playfield and backgrounds are drawn at runtime, music and sounds are synthesized with the Web Audio API.
 

@@ -1,4 +1,4 @@
-// The orchestra of the games (sources/src/music) in the browser: it renders pieces on eight decks and unpacks the sound effects. Runs in a worker.
+// The orchestra of the games (sources/src/music) in the browser: it renders pieces on sixteen decks and unpacks the sound effects. Runs in a worker.
 #include "music/generator.h"
 #include "music/parts.h"
 #include "music/resample.h"
@@ -8,7 +8,7 @@
 #define STB_VORBIS_NO_STDIO
 #include "stb_vorbis.c"
 using namespace Gen;
-namespace { const int DECKS = 8; std::unique_ptr<Resampler> deck[DECKS]; std::vector<float> out; double rate = 48000; std::string text; int ch = 0, hz = 0, frames = 0; }
+namespace { const int DECKS = 16; std::unique_ptr<Resampler> deck[DECKS]; std::vector<float> out; double rate = 48000; std::string text; int ch = 0, hz = 0, frames = 0; }
 extern "C" { void* __cxa_allocate_exception(size_t) { std::abort(); } void __cxa_throw(void*, void*, void (*)(void*)) { std::abort(); } }   // out of memory: stop
 #define API(name) extern "C" __attribute__((export_name(#name)))
 API(take) void* take(int n) { return std::malloc(n); }

@@ -22,8 +22,11 @@ BLArray<uint8_t> loadBytes(const std::string& path) {
   BLArray<uint8_t> a; size_t p = path.rfind("data/"); std::string n = p == std::string::npos ? path : path.substr(p + 5);
   if (js_has(n.data(), (int)n.size())) a.append_data((const uint8_t*)n.data(), n.size()); return a;
 }
+#ifndef FACES
+#define FACES 3                                                            // display, sans and a hand
+#endif
 static double metric[3][2];
-bool loadFonts(const std::string&) { for (int f = 0; f < 3; f++) js_metrics(f, metric[f]); return true; }
+bool loadFonts(const std::string&) { for (int f = 0; f < FACES; f++) js_metrics(f, metric[f]); return true; }
 
 void Canvas::begin(BLImage& img, double scale, int) { c.begin(img); target_ = &img; scale_ = scale; c.scale(scale, scale); st_ = State(); stack_.clear(); alpha_ = 1; }
 void Canvas::end() { c.end(); }

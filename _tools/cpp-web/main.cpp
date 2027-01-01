@@ -71,9 +71,15 @@ API(mouse) void mouse(int what, double x, double y, int button) {         // 0 m
   SDL_Event e; if (what == 0) { e.type = SDL_EVENT_MOUSE_MOTION; e.motion.x = (float)x; e.motion.y = (float)y; } else if (what < 3) { e.type = what == 1 ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP; e.button.x = (float)x; e.button.y = (float)y; e.button.button = button + 1; }
   else if (what == 3) { e.type = SDL_EVENT_MOUSE_WHEEL; e.wheel.y = (float)y; } else e.type = SDL_EVENT_WINDOW_MOUSE_LEAVE; I::event(e, same);
 }
-API(finger) void finger(int what, int id, double x, double y) { SDL_Event e; e.type = what == 0 ? SDL_EVENT_FINGER_MOTION : what == 1 ? SDL_EVENT_FINGER_DOWN : SDL_EVENT_FINGER_UP; e.tfinger.fingerID = id; e.tfinger.x = (float)x; e.tfinger.y = (float)y; if (what < 2 && !GAME::touchUI) GAME::touchUI = true; I::event(e, same); }
+#ifndef FINGER
+#define FINGER                                                            // a game with buttons for several fingers at once takes them from here
+#endif
+API(finger) void finger(int what, int id, double x, double y) { SDL_Event e; e.type = what == 0 ? SDL_EVENT_FINGER_MOTION : what == 1 ? SDL_EVENT_FINGER_DOWN : SDL_EVENT_FINGER_UP; e.tfinger.fingerID = id; e.tfinger.x = (float)x; e.tfinger.y = (float)y; if (what < 2 && !GAME::touchUI) GAME::touchUI = true; FINGER; I::event(e, same); }
 API(blur) void blur() { GAME::pauseGame(); SDL_Event e; e.type = SDL_EVENT_WINDOW_FOCUS_LOST; I::event(e, same); }
 
+#ifndef POINTER
+#define POINTER GAME::UI::padPointer((float)dt)                         // the gamepad moves a pointer
+#endif
 /* ---------- one picture ---------- */
 static BLImage frameIm, sceneIm; static Canvas canvas; static double acc = 0; static const double STEP = 1.0 / 60;
 #ifdef LAYERED
@@ -89,7 +95,7 @@ API(start) void start(int touch) {
 API(frame) int frame(double dt, int w, int h, int sw, int sh) {
   if (frameIm.width() != w || frameIm.height() != h) frameIm = BLImage::screen(0, w, h); if (sceneIm.width() != sw || sceneIm.height() != sh) sceneIm = BLImage::screen(1, sw, sh);
   if (dt > 0.25) dt = 0.25; if (dt < 0) dt = 0;
-  I::poll((float)dt); GAME::UI::padPointer((float)dt); A::tick((float)dt); if (I::pressed.count("KeyF") || I::pressed.count("F11")) Main::toggleFullscreen(); if (I::pressed.count("KeyM")) A::toggleMute();
+  I::poll((float)dt); POINTER; A::tick((float)dt); if (I::pressed.count("KeyF") || I::pressed.count("F11")) Main::toggleFullscreen(); if (I::pressed.count("KeyM")) A::toggleMute();
   if (cur) cur->input(dt);
   acc += dt; int n = 0; while (acc >= STEP * 0.98 && n < 6) { if (cur) cur->update(STEP); Main::runTimers((float)STEP); acc -= STEP; n++; } if (n == 6) acc = 0;
   int r = 0; const std::string& s = Main::state; if (AWAKE) r |= 4; if (PLAYING) r |= 8;
@@ -103,5 +109,8 @@ API(frame) int frame(double dt, int w, int h, int sw, int sh) {
 }
 /* ---------- for tests: where the game is, and how to put it somewhere else ---------- */
 API(probe) const char* probe() { static std::string t; t = Main::state + " " + (GAME::Test::info ? GAME::Test::info() : ""); return t.c_str(); }
-API(go) void go(int level, int seed, int bot) { GAME::Test::level = level; GAME::Test::seed = seed; GAME::Test::autoplay = bot; Main::setState(word, {"", "", level}); }
+#ifndef PREPARE
+#define PREPARE GAME::Test::level = level; GAME::Test::seed = seed
+#endif
+API(go) void go(int level, int seed, int bot) { PREPARE; GAME::Test::autoplay = bot; Main::setState(word, {"", "", level}); }
 API(put) void put() { std::string v = word; size_t e = v.find('='); std::string k = v.substr(0, e); v.erase(0, e + 1); int n = std::atoi(v.c_str()); PLACE; Store::set(k, v); }
