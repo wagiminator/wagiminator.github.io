@@ -47,10 +47,10 @@
      for (int i = 0; i < 3; i++) { double b = Store::getNum("best" + std::to_string(i), 0); button(ctx, 6 + i, 168 + i * 107, 575, 104, 38, std::string(SZ[english][i]) + (b > 0 ? " " + clockText((float)b) : ""), QUIET, true, b >= 600 ? 14 : b > 0 ? 15 : 16); }
 -    button(ctx, 9, 56, 626, 210, 44, T("OPTIONS", "OPTIONEN"), NORMAL, true, 19); button(ctx, 10, 276, 626, 210, 44, T("QUIT", "BEENDEN"), NORMAL, true, 19);
 +    button(ctx, 9, 56, 626, 210, 44, T("OPTIONS", "OPTIONEN"), NORMAL, true, 19); button(ctx, 10, 276, 626, 210, 44, Main::isFullscreen() ? "WINDOW" : "FULL SCREEN", NORMAL, true, 19);
-     text(ctx, "CC-BY-SA 3.0   wagiminator.github.io   Version " MS_VERSION, 56, 696, 14, "#a4b9b9", Align::Left, 500);
+     text(ctx, T("An homage to the classic Minesweeper (1990)", "Eine Hommage an den Klassiker Minesweeper (1990)"), 56, 685, 15, "#cfdedd", Align::Left, 600, 430);
+     text(ctx, "CC-BY-SA 3.0   wagiminator.github.io   Version " MS_VERSION, 56, 704, 14, "#a4b9b9", Align::Left, 500);
    }
- };
-@@ -85,7 +85,6 @@
+@@ -86,7 +86,6 @@
      if (c == 2 || c == 3) A::setMusicVol(step(A::musicVol, c == 2 ? -1 : 1));
      if (c == 4 || c == 5) { A::setSfxVol(step(A::sfxVol, c == 4 ? -1 : 1)); A::sfx("beep1", 0.9f); }
      if (c == 6) Main::toggleFullscreen();
@@ -58,7 +58,7 @@
      if (c == 6 || c == 7) A::sfx("tick", 0.7f);
    }
    void draw(Canvas& ctx) override {
-@@ -95,8 +94,7 @@
+@@ -96,8 +95,7 @@
        text(ctx, n, 380, y + 22, 21, INK, Align::Left, 600, 210); button(ctx, id, 600, y, 44, 42, "–", QUIET, v > 0.01f, 22); button(ctx, id + 1, 856, y, 44, 42, "+", QUIET, v < 0.99f, 22);
        for (int i = 0; i < 10; i++) { ctx.fillStyle(i < std::lround(v * 10) ? css(ORANGE) : rgba(43, 42, 38, 0.18f)); ctx.fillRect(656 + i * 19.2f, y + 9, 14, 24); } };
      bar(2, 226, T("Music", "Musik"), A::musicVol); bar(4, 290, T("Sounds", "Geräusche"), A::sfxVol);

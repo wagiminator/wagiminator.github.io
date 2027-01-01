@@ -1,6 +1,6 @@
 # Traps & Manners
 
-A 3D comedy of thieves and traps for one or two players in the browser. Lord Barnaby Sett, a badger, and Madame Odette Vair, a stoat, plunder the same party on the same evening. Search the furniture, hide the loot in the laundry hampers and leave surprises for your rival: boxing gloves in drawers, pudding above doors, marbles on the parquet. But mind your manners, the guests are watching.
+A 3D comedy of thieves and traps for one or two players in the browser. Lord Barnaby Sett, a badger, and Madame Odette Vair, a stoat, plunder the same party on the same evening. Search the furniture, hide the loot in the laundry hampers and leave surprises for your rival: boxing gloves in drawers, pudding above doors, marbles on the parquet. But mind your manners, the guests are watching. The game is an homage to the 8-bit classic Spy vs. Spy (First Star Software, 1984).
 
 This is the browser edition of the native game in the [PC-Games repository](https://github.com/wagiminator/PC-Games). It is in English; the native version for Linux, Windows and macOS also speaks German.
 
