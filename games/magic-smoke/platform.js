@@ -133,7 +133,7 @@
   const Sound = (() => {
     const BLOCK = 0.5, AHEAD = 2;
     let ac = null, out = null, worker = null, ready = false, pack = null, ids = 0;
-    const bufs = new Map(), playing = new Map(), loops = new Map(), groups = [], want = [null, null], level = [[0, 0, 0], [0, 0, 0]];
+    const bufs = new Map(), playing = new Map(), loops = new Map(), groups = [], missing = new Set(), want = [null, null], level = [[0, 0, 0], [0, 0, 0]];
     function engine() {                                                              // runs in the worker
       let M; const text = new TextDecoder(), enc = new TextEncoder(), mem = () => new Uint8Array(M.memory.buffer), put = (b) => { const p = M.take(b.length); mem().set(b, p); return p; }, name = (s) => put(enc.encode(s + "\0"));
       const say = {
@@ -153,7 +153,7 @@
     }
     function gather(m) {
       if (m.ready) { ready = true; want.forEach((w, d) => { if (w) open(d); }); return; } if (m.error) { console.warn("sound: " + m.error); return; }
-      if (m.sound) { const n = m.pcm.length / m.ch, b = ac.createBuffer(2, Math.max(1, n), m.rate); for (let c = 0; c < 2; c++) { const o = b.getChannelData(c), k = Math.min(c, m.ch - 1); for (let i = 0; i < n; i++) o[i] = m.pcm[i * m.ch + k] / 32768; } bufs.set(m.sound, b); return; }
+      if (m.sound) { const n = m.pcm.length / m.ch, b = ac.createBuffer(2, Math.max(1, n), m.rate); for (let c = 0; c < 2; c++) { const o = b.getChannelData(c), k = Math.min(c, m.ch - 1); for (let i = 0; i < n; i++) o[i] = m.pcm[i * m.ch + k] / 32768; } bufs.set(m.sound.replace(/\.ogg$/, ""), b); return; }
       const q = groups.find((x) => x.id === m.id); if (!q) return; q.asked = false; const sr = ac.sampleRate, first = Math.ceil((ac.currentTime + 0.04) * sr);
       if (!q.frame) { q.frame = first; const t = first / sr; q.fade.gain.setValueAtTime(0, t); if (!q.dying) q.fade.gain.linearRampToValueAtTime(1, t + q.rise); } else if (q.frame < first) q.frame = first;   // the page was asleep
       if (m.s.every((x) => !x)) { q.end = true; return; }
@@ -179,7 +179,7 @@
       song(d, names, fade) { for (const q of groups) if (q.d === d && !q.dying) { const t = ac.currentTime, v = q.fade.gain, len = d ? 0.5 : 0.8; q.dying = t + len + 0.05; const now = v.value; v.cancelScheduledValues(t); v.setValueAtTime(now, t); v.linearRampToValueAtTime(0, t + len); } level[d] = [0, 0, 0]; want[d] = names.length ? { names, fade } : null; if (ready && want[d]) open(d); },
       gain(d, i, v) { if (level[d][i] === v) return; level[d][i] = v; for (const q of groups) if (q.d === d && !q.dying && q.part[i]) q.part[i].gain.setTargetAtTime(v, ac.currentTime, 0.015); },
       play(name, vol, pan, pitch) {
-        const b = bufs.get(name); if (!b || !ac || ac.state !== "running") return; let l = playing.get(name); if (!l) playing.set(name, l = []); if (l.length >= 3) { const o = l.shift(); o.onended = null; o.stop(); }
+        const b = bufs.get(name); if (ready && !b) missing.add(name); if (!b || !ac || ac.state !== "running") return; let l = playing.get(name); if (!l) playing.set(name, l = []); if (l.length >= 3) { const o = l.shift(); o.onended = null; o.stop(); }
         const s = ac.createBufferSource(), v = ac.createGain(); s.buffer = b; s.playbackRate.value = pitch; v.gain.value = vol; s.connect(v);
         if (pan) { const a = ac.createChannelSplitter(2), l = ac.createGain(), r = ac.createGain(), m = ac.createChannelMerger(2); l.gain.value = Math.min(1, 1 - pan); r.gain.value = Math.min(1, 1 + pan); v.connect(a); a.connect(l, 0); a.connect(r, 1); l.connect(m, 0, 0); r.connect(m, 0, 1); m.connect(out); } else v.connect(out);   // a balance, as in the native game
          s.onended = () => { v.disconnect(); const k = l.indexOf(s); if (k >= 0) l.splice(k, 1); }; l.push(s); s.start();
@@ -191,7 +191,7 @@
       },
       wake() { if (ac && ac.state !== "running" && !document.hidden) ac.resume(); },               // a phone call, or a game begun with the gamepad
       sleep(on) { if (!ac) return; if (on) ac.suspend(); else ac.resume(); },
-      state: () => ({ ac: ac && ac.state, ready, sounds: bufs.size, groups: groups.map((q) => ({ d: q.d, n: q.decks.length, ahead: ac ? q.frame / ac.sampleRate - ac.currentTime : 0, dying: !!q.dying })), out, ctx: ac }),
+      state: () => ({ ac: ac && ac.state, ready, sounds: bufs.size, missing: [...missing], groups: groups.map((q) => ({ d: q.d, n: q.decks.length, ahead: ac ? q.frame / ac.sampleRate - ac.currentTime : 0, dying: !!q.dying })), out, ctx: ac }),
     };
   })();
 
