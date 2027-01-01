@@ -47,6 +47,7 @@ for d in ('sfx', 'voice/en', 'banks', 'music'):
             b = open(p, 'rb').read()
             if p.endswith('.orc'): b = b'\n'.join(l for l in b.split(b'\n') if l and l[:1] != b';') + b'\n'
             sound[os.path.relpath(p, data)] = b
+if os.path.exists(data + '/voice/times.txt'): sound['voice/times.txt'] = '\n'.join(l for l in open(data + '/voice/times.txt').read().split('\n') if l.startswith('en/')).encode()
 if os.environ.get('TUNES'):
     json.dump({n: sound.pop(n).decode() for n in list(sound) if n.startswith('music/')}, open(out + '/data/music.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 pack(out + '/data/sound.bin', sound)

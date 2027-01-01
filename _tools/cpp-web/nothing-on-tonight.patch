@@ -1,0 +1,185 @@
+--- a/game.h
++++ b/game.h
+@@ -86,6 +86,6 @@
+ extern std::vector<Splat> splats; void splat(float x, float y, int type);
+ 
+ void initMenus(); void initShows();
+-void pauseGame();
++void pauseGame(); void finger(int what, int id, float x, float y);   // 0 moved, 1 down, 2 up
+ namespace Test { extern int level, seed, power, carry; extern float from; extern bool autoplay; extern double sizes[3], frames; extern float most; extern std::function<std::string()> info; }
+ }  // namespace NT
+--- a/menus.cpp
++++ b/menus.cpp
+@@ -34,7 +34,7 @@
+   float t = 0; enum { GO = 1, BOOK, OPT, QUIT, FRESH };
+   void enter(const Arg&) override { tidy(); theme(); focus(GO); Main::setCursor(true); }
+   void update(double dt) override { t += (float)dt; }
+-  void input(double) override { int c = clicked(); if (c < 0) return; A::sfx("button", 0.8f); if (c == GO && onTonight() > 0) evenOn(onTonight()); else if (c == GO || c == FRESH) switchOn(0, true); else if (c == BOOK) Main::setState("guide"); else if (c == OPT) Main::setState("options"); else if (c == QUIT) Main::quit(); }
++  void input(double) override { int c = clicked(); if (c < 0) return; A::sfx("button", 0.8f); if (c == GO && onTonight() > 0) evenOn(onTonight()); else if (c == GO || c == FRESH) switchOn(0, true); else if (c == BOOK) Main::setState("guide"); else if (c == OPT) Main::setState("options"); else if (c == QUIT) Main::toggleFullscreen(); }
+   void draw(Canvas& c) override {
+     picture(c, "title"); glow(c, t, 1); c.fillStyle(linear(0, 0, 520, 0).stop(0, rgba(6, 6, 14, 0.72f)).stop(0.7, rgba(6, 6, 14, 0.4f)).stop(1, rgba(6, 6, 14, 0))); c.fillRect(0, 0, 520, H);
+     const char* rows[3] = {T("NOTHING", "HEUTE"), T("ON", "LÄUFT"), T("TONIGHT", "NICHTS")}; float big[3]; for (int i = 0; i < 3; i++) { c.font(400, 100, Family::Display); big[i] = std::min(english ? 108.f : 98.f, 100 * 380 / (float)c.measureText(rows[i])); }
+@@ -42,7 +42,7 @@
+     hand(c, onTonight() > 0 ? std::string(GUIDE[onTonight()].time) + T(" a.m. Next: ", " Uhr. Gleich: ") + (english ? NEXT_E : NEXT_D)[onTonight()] + "." : T("3:07 a.m. You cannot sleep.", "3:07 Uhr. Du kannst nicht schlafen."), 52, y + 22, 28, SCREEN, Align::Left, 400);
+     const int on = onTonight(); float b = 408; button(c, GO, 50, b, 330, 66, on ? T("KEEP WATCHING", "WEITERSEHEN") : T("SWITCH ON", "EINSCHALTEN"), PRIMARY, true, 30); b += 80;
+     if (on) { button(c, FRESH, 50, b, 330, 46, T("Start the night again", "Die Nacht von vorn"), NORMAL, true, 21); b += 58; }
+-    button(c, BOOK, 50, b, 330, on ? 46 : 50, T("Programme guide", "Programmheft"), NORMAL, true, on ? 21 : 23); b += on ? 58 : 64; button(c, OPT, 50, b, 159, 46, T("Options", "Optionen"), QUIET, true, 20); button(c, QUIT, 221, b, 159, 46, T("Quit", "Beenden"), QUIET, true, 20);
++    button(c, BOOK, 50, b, 330, on ? 46 : 50, T("Programme guide", "Programmheft"), NORMAL, true, on ? 21 : 23); b += on ? 58 : 64; button(c, OPT, 50, b, 159, 46, T("Options", "Optionen"), QUIET, true, 20); button(c, QUIT, 221, b, 159, 46, Main::isFullscreen() ? "Window" : "Full screen", QUIET, true, 20);
+     text(c, T("An homage to the PC classic Moorhuhn (1999)", "Eine Hommage an den PC-Klassiker Moorhuhn (1999)"), 50, 676, 16, "#d8cfba", Align::Left, 600, 400);
+     text(c, "CC-BY-SA 3.0   wagiminator.github.io   Version " NT_VERSION, 50, 698, 14, "#b9b2a4", Align::Left, 600);
+   }
+@@ -62,12 +62,12 @@
+   void enter(const Arg&) override { focus(1); Main::setCursor(true); }
+   void input(double) override {
+     int c = clicked(); if (c == 1 || I::hit("back")) { A::sfx("button", 0.8f); Main::setState("title"); return; } auto step = [](float v, int d) { return U::clamp(std::round(v * 10 + d) / 10, 0, 1); };
+-    if (c == 2 || c == 3) A::setMusicVol(step(A::musicVol, c == 2 ? -1 : 1)); if (c == 4 || c == 5) { A::setSfxVol(step(A::sfxVol, c == 4 ? -1 : 1)); A::voice("gra_man"); } if (c == 6) { Main::toggleFullscreen(); A::sfx("button", 0.8f); } if (c == 7) { setEnglish(!english); A::voice("gra_never"); }
++    if (c == 2 || c == 3) A::setMusicVol(step(A::musicVol, c == 2 ? -1 : 1)); if (c == 4 || c == 5) { A::setSfxVol(step(A::sfxVol, c == 4 ? -1 : 1)); A::voice("gra_man"); } if (c == 6) { Main::toggleFullscreen(); A::sfx("button", 0.8f); }
+   }
+   void draw(Canvas& c) override {
+     picture(c, "title"); c.fillStyle(rgba(8, 8, 18, 0.6f)); c.fillRect(0, 0, W, H); paper(c, 340, 120, 600, 450); label(c, T("OPTIONS", "OPTIONEN"), 640, 170, 40, RED, Align::Center);
+     auto bar = [&](int id, float y, const char* n, float v) { text(c, n, 380, y + 22, 21, INK, Align::Left, 600, 210); button(c, id, 600, y, 44, 42, "–", QUIET, v > 0.01f, 22); button(c, id + 1, 856, y, 44, 42, "+", QUIET, v < 0.99f, 22); for (int i = 0; i < 10; i++) { c.fillStyle(i < std::lround(v * 10) ? css(RED) : rgba(43, 42, 38, 0.18f)); c.fillRect(656 + i * 19.2f, y + 9, 14, 24); } };
+-    bar(2, 226, T("Music", "Musik"), A::musicVol); bar(4, 290, T("Voices and sounds", "Stimmen, Geräusche"), A::sfxVol); text(c, T("Full screen", "Vollbild"), 380, 376, 21); button(c, 6, 600, 354, 300, 42, Main::isFullscreen() ? T("On", "An") : T("Off", "Aus"), QUIET, true, 21); text(c, T("Language", "Sprache"), 380, 440, 21); button(c, 7, 600, 418, 300, 42, english ? "English" : "Deutsch", QUIET, true, 21); button(c, 1, 540, 496, 200, 50, T("Back", "Zurück"), PRIMARY, true, 23);
++    bar(2, 226, T("Music", "Musik"), A::musicVol); bar(4, 290, T("Voices and sounds", "Stimmen, Geräusche"), A::sfxVol); text(c, T("Full screen", "Vollbild"), 380, 406, 21); button(c, 6, 600, 384, 300, 42, Main::isFullscreen() ? T("On", "An") : T("Off", "Aus"), QUIET, true, 21); button(c, 1, 540, 496, 200, 50, T("Back", "Zurück"), PRIMARY, true, 23);
+   }
+ };
+ /* ---------- how many were watching ---------- */
+--- a/paint.cpp
++++ b/paint.cpp
+@@ -9,9 +9,10 @@
+ static inline int lum(uint32_t q) { return (int)(((q >> 16 & 255) * 77 + (q >> 8 & 255) * 150 + (q & 255) * 29) >> 8); }
+ static inline uint32_t rgb(int r, int g, int b) { auto k = [](int v) { return (uint32_t)(v < 0 ? 0 : v > 255 ? 255 : v); }; return 0xFF000000u | k(r) << 16 | k(g) << 8 | k(b); }
+ static inline uint32_t mul(uint32_t q, int k) { return 0xFF000000u | ((q >> 16 & 255) * k >> 8) << 16 | ((q >> 8 & 255) * k >> 8) << 8 | ((q & 255) * k >> 8); }
++JS(effect) int js_effect(int kind, double scale, double a);       // the page does it on the graphics card, 0: it cannot
+ static void brush(uint32_t* p, intptr_t row, int w, int h, double q, int style);
+ void paint(Canvas& c, int style, float t) {
+-  if (style <= OIL || style >= STYLES) return;
++  if (style <= OIL || style >= STYLES) return; c.c.go(); if (js_effect(style, c.scale(), t)) return;
+   c.pixels([&](uint32_t* full, intptr_t fullRow, int fw, int fh) {
+     if (style == FLIP) { for (int y = 0; y < fh / 2; y++) std::swap_ranges(full + y * fullRow, full + y * fullRow + fw, full + (fh - 1 - y) * fullRow); return; }
+     /* on large screens every second (or third) pixel is enough for a brush this coarse, and it takes a quarter of the time */
+--- a/show.cpp
++++ b/show.cpp
+@@ -99,8 +99,9 @@
+   {"ann_intro", {"Dear viewers, that was our programme. Please go to bed. … Somebody is still sitting there.", "Liebe Zuschauer, das war unser Programm. Bitte gehen Sie ins Bett. … Da sitzt ja noch einer."}},
+   {"ann_set", {"Do not adjust your set. Your set is adjusting you.", "Bitte nicht am Gerät drehen. Das Gerät dreht an Ihnen."}}, {"ann_feathers", {"We have a disturbance. It has feathers.", "Wir haben eine Bildstörung. Sie hat Federn."}}, {"ann_sofa", {"It is sitting on your sofa.", "Sie sitzt auf Ihrem Sofa."}}, {"ann_off", {"Not the off switch!", "Nicht auf den Ausschalter!"}}, {"ann_end", {"Good night.", "Gute Nacht."}},
+ };
++JS(read) int js_read(const char* name, int n, char* out, int max);
+ static float lengthOf(const std::string& who) {               // of the recording
+-  static std::map<std::string, float> t; if (t.empty()) { auto d = loadBytes(dataDir + "/voice/times.txt"); std::istringstream in(std::string((const char*)d.data(), d.size())); std::string k; float v; while (in >> k >> v) t[k] = v; if (t.empty()) t["-"] = 0; }
++  static std::map<std::string, float> t; if (t.empty()) { std::string d(8192, 0); d.resize(js_read("voice/times.txt", 15, d.data(), (int)d.size())); std::istringstream in(d); std::string k; float v; while (in >> k >> v) t[k] = v; if (t.empty()) t["-"] = 0; }
+   auto it = t.find(std::string(english ? "en/" : "de/") + who); return it == t.end() ? 2.5f : it->second;
+ }
+ void Show::say(const std::string& who, int p) {
+@@ -191,7 +192,7 @@
+   if (veil(x, y)) return true;
+   std::vector<int> order(acts.size()); for (size_t i = 0; i < order.size(); i++) order[i] = (int)i; std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return acts[a].depth > acts[b].depth; });
+   for (int i : order) {
+-    Act& a = acts[i]; if (a.dead || !hittable(a) || !covers(a, x, y, 7)) continue; burst(x, y, 5, 0, BLRgba32(0xFFFFFFFF), 220);
++    Act& a = acts[i]; if (a.dead || !hittable(a) || !covers(a, x, y, I::touch ? 20 : 7)) continue; burst(x, y, 5, 0, BLRgba32(0xFFFFFFFF), 220);
+     if (a.kind == HEN) { a.dead = true; points(a.x - a.dir * 60, y - 30, 77, "#ffd0a0"); luggage.hens++; burst(x, y, 22, 3, rgba(176, 90, 40, 1), 330, 160); fx("cluck", 1, x, 1.25f); note("a hen that has no business here", "ein Huhn, das hier nichts zu suchen hat"); return true; }
+     { Pose p; if (ch != STEPPE && look(a, p)) { Img& im = pic(p.img); float z = std::sqrt(im.w * p.k * im.h * p.k); worth = z > 260 ? 1 : U::clamp(std::sqrt(115 / z), 0.85f, 1.8f); } }   // small things are harder to hit, and worth more
+     struck(a, x, y); worth = 1; if (power != MUTE) bang(x, y, true); return true;
+@@ -201,12 +202,22 @@
+ }
+ 
+ /* ---------- one step ---------- */
++/* Fingers: a tap is a shot, a finger that moves pushes the picture, a tap on the batteries slaps the remote control. Several at once are fine */
++struct Finger { float x0, y0, x, y, pushed; bool drag; }; static std::map<int, Finger> fingers; static std::vector<std::pair<float, float>> taps;
++void finger(int what, int id, float x, float y) {
++  if (!onAir || Main::current() != onAir || onAir->paused) { fingers.clear(); taps.clear(); return; } if (what == 1) { fingers[id] = {x, y, x, y, 0, false}; return; } auto it = fingers.find(id); if (it == fingers.end()) return; Finger& f = it->second;
++  if (what == 2) { if (!f.drag) taps.push_back({f.x0, f.y0}); fingers.erase(it); return; } if (!f.drag && std::hypot(x - f.x0, y - f.y0) > 26) f.drag = true; if (f.drag) f.pushed += f.x - x; f.x = x; f.y = y;
++}
+ void Show::input(double ddt) {
+   float dt = (float)ddt;
+   if (I::hit("pause") || I::hit("back")) { paused = !paused; focus(1); Main::setCursor(paused); A::sfx("button", 0.6f); return; }
+   if (paused) { int c = clicked(); if (c == 1) { paused = false; Main::setCursor(false); A::sfx("button", 0.6f); } if (c == 2) { A::band(""); A::sfx("switch"); Main::setState("title"); } if (c == 3) Main::toggleFullscreen(); return; }
+   if (over > 0) return;
+   if (Test::autoplay) { bot(dt); return; }
++  if (I::touch) {
++    for (auto& [id, f] : fingers) { if (steers()) cam = U::clamp(cam + f.pushed * 1.35f, 0, WORLD - W); f.pushed = 0; } auto now2 = taps; taps.clear(); I::mouse.clicked = false; if (I::held("left") || I::held("right") || !I::pads.empty()) I::touch = false;
++    for (auto& [x, y] : now2) { I::mouse.x = x; I::mouse.y = y; if (shells <= 0 || (x < 230 && y > H - 130)) reload(); else shoot(x, y); } return;
++  }
+   float go = 0; if (I::held("left")) go -= 1; if (I::held("right")) go += 1;
+   if (I::mouse.inside || padUsed) { if (I::mouse.x < 110) go -= 1 - std::max(0.f, I::mouse.x) / 110 * 0.8f; if (I::mouse.x > W - 110) go += 1 - std::max(0.f, W - I::mouse.x) / 110 * 0.8f; }
+   if (steers()) cam = U::clamp(cam + U::clamp(go, -1.2f, 1.2f) * 1050 * dt, 0, WORLD - W);
+@@ -319,8 +330,8 @@
+   const Programme& pr = GUIDE[ch]; osd(std::string(T("CH ", "PR ")) + std::to_string(pr.number), 44, 40, 46, SCREEN, Align::Left); osd(english ? pr.osdEn : pr.osdDe, pr.number > 9 ? 150 : 130, 40, 32, SCREEN, Align::Left, 330); if (over <= 0) hud(c);
+   osd(viewers(rating[ch].viewers), W - 44, 38, 46, SCREEN, Align::Right); osd(T("viewers", "Zuschauer"), W - 44, 72, 27, SCREEN, Align::Right);
+   float f = U::clamp(left / LENGTH, 0, 1); c.fillStyle(rgba(0, 0, 0, 0.45f)); c.beginPath(); c.roundRect(500, 32, 280, 14, 7); c.fill(); c.fillStyle(left < 10 && std::fmod(left, 0.5f) > 0.25f ? RED : SCREEN); c.beginPath(); c.roundRect(502, 34, std::max(10.f, 276 * f), 10, 5); c.fill();
+-  for (int i = 0; i < 6; i++) { float x = 48 + i * 24, y = H - 72; c.fillStyle(rgba(0, 0, 0, 0.45f)); c.beginPath(); c.roundRect(x, y, 18, 40, 4); c.fill(); if (i < shells) { c.fillStyle(shells <= 2 ? "#ff8a4a" : SCREEN); c.beginPath(); c.roundRect(x + 2, y + 2, 14, 36, 3); c.fill(); } } if (shells == 0 && slap <= 0 && over <= 0 && std::fmod(now, 0.6f) < 0.4f) osd(T("BATTERY! RIGHT CLICK: SLAP IT", "BATTERIE! RECHTSKLICK: DRAUFHAUEN"), 48, H - 96, 30, "#ffb08a", Align::Left);
+-  if (now < 11 && opening <= 0 && card <= 0 && (ch == 0 || !evening)) { static const char* EN[3] = {"LEFT CLICK: ZAP", "RIGHT CLICK: SLAP IT, NEW BATTERIES", "SCREEN EDGE: LOOK AROUND"}; static const char* DE[3] = {"LINKSKLICK: ZAPPEN", "RECHTSKLICK: DRAUFHAUEN, NEUE BATTERIEN", "BILDSCHIRMRAND: UMSEHEN"}; for (int i = 0; i < 3; i++) if (now > i * 0.8f) osd(english ? EN[i] : DE[i], 44, 122 + i * 30, 30, "#ffffff", Align::Left, 700); }
++  for (int i = 0; i < 6; i++) { float x = 48 + i * 24, y = H - 72; c.fillStyle(rgba(0, 0, 0, 0.45f)); c.beginPath(); c.roundRect(x, y, 18, 40, 4); c.fill(); if (i < shells) { c.fillStyle(shells <= 2 ? "#ff8a4a" : SCREEN); c.beginPath(); c.roundRect(x + 2, y + 2, 14, 36, 3); c.fill(); } } if (shells == 0 && slap <= 0 && over <= 0 && std::fmod(now, 0.6f) < 0.4f) osd(T(I::touch ? "BATTERY! TAP HERE: SLAP IT" : "BATTERY! RIGHT CLICK: SLAP IT", "BATTERIE! RECHTSKLICK: DRAUFHAUEN"), 48, H - 96, 30, "#ffb08a", Align::Left);
++  if (now < 11 && opening <= 0 && card <= 0 && (ch == 0 || !evening)) { static const char* EN[3] = {"LEFT CLICK: ZAP", "RIGHT CLICK: SLAP IT, NEW BATTERIES", "SCREEN EDGE: LOOK AROUND"}; static const char* DE[3] = {"LINKSKLICK: ZAPPEN", "RECHTSKLICK: DRAUFHAUEN, NEUE BATTERIEN", "BILDSCHIRMRAND: UMSEHEN"}; static const char* TO[3] = {"TAP: ZAP", "TAP THE BATTERIES BELOW: SLAP IT, NEW ONES", "DRAG: LOOK AROUND"}; for (int i = 0; i < 3; i++) if (now > i * 0.8f) osd(I::touch ? TO[i] : english ? EN[i] : DE[i], 44, 122 + i * 30, 30, "#ffffff", Align::Left, 700); }
+   if (power == MUTE && card <= 0) osd(T("MUTE  x2", "STUMM  x2"), W - 44, H - 52, 40, "#f0ead0", Align::Right); if (power == REWIND) osd("<< REW", 44, 92, 54, "#ffffff", Align::Left);
+   if (power == FORWARD) osd(T(">> FORWARD  x1.5", ">> VORSPULEN  x1,5"), W - 44, H - 52, 40, "#ffffff", Align::Right);
+   if (power == WORDS) osd(T("SUBTITLES: ON", "UNTERTITEL: EIN"), W - 44, H - 52, 40, SCREEN, Align::Right);
+--- a/things.cpp
++++ b/things.cpp
+@@ -2,8 +2,6 @@
+ #include <algorithm>
+ #include <cmath>
+ #include <cstdio>
+-#include <chrono>
+-#include <future>
+ #include <map>
+ #include <SDL3/SDL.h>
+ #include "game.h"
+@@ -14,14 +12,12 @@
+ /* Called when a screen opens: pictures that have not been shown for a while make room. */
+ void tidy() { Uint64 now = SDL_GetTicks(); for (auto it = all.begin(); it != all.end();) it = now - it->second.used > 3000 ? all.erase(it) : std::next(it); }
+ void trimCopies() { Uint64 now = SDL_GetTicks(); for (auto it = all.begin(); it != all.end();) it = it->first.back() != '@' && now - it->second.used > 2500 ? all.erase(it) : std::next(it); }
+-/* The wide pictures take a tenth of a second to unpack: that is done in the background, before they are wanted. */
+-static std::map<std::string, std::future<BLImage>> coming;
+-void ahead(const std::string& name) {
+-  if (all.count(name + '@') || coming.count(name)) return; coming[name] = std::async(std::launch::async, [name] { BLImage im; for (const char* e : {".png", ".jpg"}) { auto d = loadBytes(dataDir + "/img/" + name + e); if (!d.is_empty() && im.read_from_data(d) == BL_SUCCESS) { im.convert(BL_FORMAT_PRGB32); break; } } return im; });
+-}
+-void forget() { for (auto it = coming.begin(); it != coming.end();) it = it->second.wait_for(std::chrono::seconds(0)) == std::future_status::ready ? coming.erase(it) : std::next(it); }
++JS(decode) void js_decode(const char* name, int n);
++JS(effect) int js_effect(int kind, double scale, double a);      // the page does it on the graphics card, 0: it cannot
++JS(mask) void js_mask(int id, uint8_t* out, int w, int h);
++void ahead(const std::string& name) { const std::string f = "img/" + name + ".jpg"; js_decode(f.data(), (int)f.size()); }
++void forget() {}
+ static bool loadPicture(const std::string& name, BLImage& im) {
+-  auto c = coming.find(name); if (c != coming.end()) { im = c->second.get(); coming.erase(c); if (!im.is_empty()) return true; }
+   for (const char* e : {".png", ".jpg"}) { auto d = loadBytes(dataDir + "/img/" + name + e); if (!d.is_empty() && im.read_from_data(d) == BL_SUCCESS) { im.convert(BL_FORMAT_PRGB32); return true; } } return false;
+ }
+ Img& pic(const std::string& name, const char* use) {
+@@ -33,8 +29,7 @@
+     im.img = o.img; im.halves = o.halves; im.w = o.w; im.h = o.h; return im;
+   }
+   if (name.back() == '~') {                                    // mirrored
+-    const Img& o = pic(name.substr(0, name.size() - 1)); const int w = o.pw(), h = o.ph(); im.img.create(w, h, BL_FORMAT_PRGB32); BLImageData a, b; o.img.get_data(&a); im.img.make_mutable(&b);
+-    for (int y = 0; y < h; y++) { const uint32_t* p = (const uint32_t*)((const uint8_t*)a.pixel_data + (intptr_t)y * a.stride); uint32_t* q = (uint32_t*)((uint8_t*)b.pixel_data + (intptr_t)y * b.stride); for (int x = 0; x < w; x++) q[x] = p[w - 1 - x]; }
++    const Img& o = pic(name.substr(0, name.size() - 1)); const int w = o.pw(), h = o.ph(); im.img.create(w, h, BL_FORMAT_PRGB32); { Canvas c; c.begin(im.img, 1); c.drawImage(o, w, 0, -w, h); c.end(); }
+     im.w = o.w; im.h = o.h; im.halves = std::make_shared<std::vector<BLImage>>(); return im;
+   }
+   {
+@@ -56,12 +51,14 @@
+ 
+ int alphaAt(const Img& im, float x, float y) {
+   int ix = (int)std::floor(x), iy = (int)std::floor(y); if (ix < 0 || iy < 0 || ix >= im.pw() || iy >= im.ph()) return 0;
+-  BLImageData d; im.img.get_data(&d); return ((const uint32_t*)((const uint8_t*)d.pixel_data + (intptr_t)iy * d.stride))[ix] >> 24;
++  struct Mask { int w, h; std::vector<uint8_t> v; }; static std::map<int, Mask> masks; const int id = im.img.page(); Mask& m = masks[id];   // half as large is fine enough
++  if (m.v.empty()) { m.w = (im.pw() + 1) / 2; m.h = (im.ph() + 1) / 2; m.v.resize((size_t)m.w * m.h); js_mask(id, m.v.data(), m.w, m.h); } return m.v[(size_t)std::min(m.h - 1, iy / 2) * m.w + std::min(m.w - 1, ix / 2)];
+ }
+ 
+ /* ---------- a bad aerial ---------- */
+ static inline uint32_t step(uint32_t& s) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
+ void noise(Canvas& c, float much) {
++  c.c.go(); if (much <= 0 || js_effect(9, c.scale(), much)) return;
+   static uint32_t seed = 88172645u; const int m = (int)(U::clamp(much, 0, 1) * 256); if (m <= 0) return; const int cell = std::max(1, (int)std::lround(c.scale() * 2)); std::vector<uint8_t> line;
+   c.rows([&](uint32_t* p, int y, int w, int) {
+     if (y % cell == 0) { line.resize(w / cell + 2); for (auto& v : line) v = (uint8_t)(step(seed) >> 24); int band = (int)(step(seed) & 63); if (band < 2) for (auto& v : line) v = (uint8_t)std::min(255, v + 90); }
+@@ -69,10 +66,12 @@
+   });
+ }
+ void grey(Canvas& c, float flicker) {
++  c.c.go(); if (js_effect(7, c.scale(), flicker)) return;
+   const int k = (int)(256 * flicker);
+   c.rows([&](uint32_t* p, int, int w, int) { for (int x = 0; x < w; x++) { uint32_t q = p[x]; int v = (int)(((q >> 16 & 255) * 77 + (q >> 8 & 255) * 150 + (q & 255) * 29) >> 8); v = (v - 118) * 300 / 256 + 122; v = v * k >> 8; v = v < 0 ? 0 : v > 255 ? 255 : v; int b = v * 222 >> 8, g = v * 244 >> 8; p[x] = 0xFF000000u | v << 16 | g << 8 | b; } });
+ }
+ void tracking(Canvas& c, double t) {
++  c.c.go(); if (js_effect(8, c.scale(), std::fmod(t, 1000))) return;
+   static uint32_t seed = 2463534242u; std::vector<uint32_t> copy;
+   c.rows([&](uint32_t* p, int y, int w, int h) {
+     float v = (float)y / h, a = std::fmod(v + (float)t * 1.7f, 1.f), b = std::fmod(v * 1.0f + (float)t * 0.9f + 0.45f, 1.f); bool in = a < 0.07f || b < 0.045f; int shift = (int)(std::sin(v * 40 + t * 30) * w * 0.0025f); if (in) shift += (int)((int)(step(seed) & 255) - 128) * w / 5200;

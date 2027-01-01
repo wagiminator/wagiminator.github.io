@@ -84,7 +84,8 @@ games/
   all-as-usual/         All as Usual (spot-the-difference game from the burglar's side)
   mossling-march/       Mossling March (Lemmings-style puzzle game; not listed on the start page any more)
   mole-mayhem/          Mole Mayhem (turn-based artillery game; not listed on the start page any more)
-  pearl-panic/          Pearl Panic (marble-shooting puzzle game)
+  nothing-on-tonight/   Nothing On Tonight (shooting gallery through a night of television)
+  pearl-panic/          Pearl Panic (marble-shooting puzzle game; not listed on the start page any more)
   traps-and-manners/    Traps & Manners (3D comedy of thieves and traps)
   woolly-wallop/        Woolly Wallop (slingshot physics game; not listed on the start page any more)
   starlane-command/     Starlane Command (real-time fleet command game)
@@ -93,7 +94,7 @@ games/
   aviation-strike/      Aviation Strike (real-time strategy game with helicopters)
 ```
 
-Every app lives in its own folder under `apps/` and is reachable at `https://wagiminator.github.io/apps/<app-name>/`. Apps are plain HTML, CSS and JavaScript without a build step and run entirely in the browser. Browser games live in the same way under `games/<game-name>/` and are listed under "Games" on the start page. Magic Smoke, Odd Steps, All as Usual and Not Tired! are native C++ games compiled to WebAssembly; `_tools/cpp-web/` builds them from the sources in the [PC-Games repository](https://github.com/wagiminator/PC-Games).
+Every app lives in its own folder under `apps/` and is reachable at `https://wagiminator.github.io/apps/<app-name>/`. Apps are plain HTML, CSS and JavaScript without a build step and run entirely in the browser. Browser games live in the same way under `games/<game-name>/` and are listed under "Games" on the start page. Magic Smoke, Odd Steps, All as Usual, Not Tired! and Nothing On Tonight are native C++ games compiled to WebAssembly; `_tools/cpp-web/` builds them from the sources in the [PC-Games repository](https://github.com/wagiminator/PC-Games).
 
 ## Adding a new app
 
@@ -859,7 +860,22 @@ Turn-based artillery game as a homage to the classic Worms (Team17, 1995). Teams
 
 Code: `js/terrain.js` (island generator, textures, craters), `js/moles.js` (moles, weapons, objects), `js/game.js` (turns, physics, weapons, explosions), `js/ai.js` (computer players), `js/play.js` (camera, HUD, weapon menu, controls), `js/draw.js` (drawing helpers and widgets), `js/audio.js` (music, sound and voice), `js/ui.js` (screens), `js/db.js` (database of all systems), `js/main.js` (main loop); see `games/mole-mayhem/README.md`.
 
+### Nothing On Tonight
+
+A shooting gallery in the spirit of the PC classic Moorhuhn (1999) for people who cannot sleep, with voices. It is seven minutes past three in the morning, there is nothing on, and the only weapon in the house is the remote control.
+
+- Eight programmes of a minute and a half, and none of them is like the others: wild concert grands in the steppe, a weather forecast with falling grannies, a tenor who dies in fourteen farewells, teleshopping where every hit makes two of it, an art gallery that repaints the whole picture, live from the moon on strings, a murder in the dining car, and the close of transmission.
+- What is shot out of one programme turns up in the next.
+- Five forbidden buttons: silent film, rewind, subtitles that fall on people, fast forward, and a picture in the picture.
+- More than a hundred surprises to discover, and a hen that has no business here.
+- Mouse, touch, keyboard and gamepad controls, fullscreen mode (F); the night is saved in the browser after every programme.
+- The native C++ game from the PC-Games repository, compiled to WebAssembly.
+
+See `games/nothing-on-tonight/README.md`.
+
 ### Pearl Panic
+
+Not listed on the start page any more since Nothing On Tonight took its place, but still playable at `games/pearl-panic/`.
 
 Marble-shooting puzzle game as a homage to the classic Zuma (PopCap, 2003). Chains of pearls roll along winding grooves towards a giant clam; Puff the pufferfish spits pearls into the chains, and three or more of the same colour pop. All graphics are drawn by code, music and sound effects are synthesized with the Web Audio API; names and characters are original.
 

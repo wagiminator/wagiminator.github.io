@@ -16,6 +16,7 @@
 JS(now) double js_now();
 JS(seed) double js_seed();
 JS(full) int js_full(int toggle);
+JS(cursor) void js_cursor(int on);
 bool Prof::on = false; std::map<std::string, double> Prof::ms;
 std::mt19937 U::rngEngine; float U::stepK = 1;
 std::string U::fmt(double n) { long long v = (long long)std::floor(n); bool neg = v < 0; std::string s = std::to_string(neg ? -v : v), o; int k = 0; for (int i = (int)s.size() - 1; i >= 0; i--) { o.insert(o.begin(), s[i]); if (++k % 3 == 0 && i > 0) o.insert(o.begin(), ','); } return neg ? "-" + o : o; }
@@ -34,7 +35,7 @@ State* get(const std::string& name) { auto it = stateMap().find(name); return it
 bool isFullscreen() { return js_full(0); }
 void toggleFullscreen() { js_full(1); }
 void quit() {}
-void setCursor(bool) {}
+void setCursor(bool on) { js_cursor(on); }
 double clock() { return js_now() / 1000; }
 struct Timer { float t; std::function<void()> fn; }; static std::vector<Timer> timers;
 void later(float seconds, std::function<void()> fn) { timers.push_back({seconds, std::move(fn)}); }

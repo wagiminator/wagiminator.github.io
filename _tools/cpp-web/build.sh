@@ -49,9 +49,25 @@ X
 #define SFX_VOL 0.7
 X
   ;;
+  nothing-on-tonight) FACE=Bungee-400; HAND=VT323-400; FILM=Limelight-400; EXTRA=effects.js; export QUALITY="80 84" TUNES=1 SMALL="0.75 [.]jpg$"; cat > "$C" <<'X'
+#define GAME NT
+#define SETUP NT::initMenus(), NT::initShows()
+#define AWAKE cur && cur->layered()
+#define PLAYING AWAKE
+#define LAYERED
+#define PIXELS
+#define FACES 4
+#define FINGER NT::finger(what, id, (float)x, (float)y)
+#define PREPARE U::rngEngine.seed(seed); NT::Test::level = 0; NT::Test::seed = seed; NT::Test::autoplay = bot; NT::channel = level
+#define PLACE if (k == "@evening") { NT::evening = n; return; } if (k == "@power") { NT::Test::power = n; return; } if (k == "@from") { NT::Test::from = n; return; } if (k == "@carry") { NT::Test::carry = n; return; }
+#define SFX_VOL 0.7
+#define SFX_GAIN 0.52
+#define VOICE_VOL 2.8f
+X
+  ;;
   *) echo "unknown game $1"; exit 1 ;;
 esac
-SANS=${SANS:-BarlowSemiCondensed}; FONTS=Display=$FACE${HAND:+,Hand=$HAND},Sans500=$SANS-500,Sans600=$SANS-600,Sans700=$SANS-700,Symbols=DejaVuSans-Bold-symbols
+SANS=${SANS:-BarlowSemiCondensed}; FONTS=Display=$FACE${HAND:+,Hand=$HAND}${FILM:+,Film=$FILM},Sans500=$SANS-500,Sans600=$SANS-600,Sans700=$SANS-700,Symbols=DejaVuSans-Bold-symbols
 mkdir -p "$O"
 # the sources with the few changes for the browser; window, drawing, sound and storage come from here
 cp -r "$S/src" "$T/src"; patch -s -p1 -d "$T/src" < "$D/$1.patch"
@@ -65,7 +81,7 @@ for f in "$T"/src/music/*.cpp; do $CXX -I"$S/third_party/stb" -c "$f" -o "$T/m_$
 $L "$T/v.o" "$T"/m_*.o -o "$T/music.wasm"
 for w in game music; do wasm-opt -O3 --enable-simd --enable-bulk-memory --enable-sign-ext --enable-mutable-globals --enable-nontrapping-float-to-int "$T/$w.wasm" -o "$O/$w.wasm"; done
 [ -n "$KEEP" ] || python3 "$D/pack.py" "$S/data" "$O" "$FONTS"
-cp "$D/platform.js" "$D/style.css" "$O/"
+cp "$D/platform.js" "$D/style.css" ${EXTRA:+"$D/$EXTRA"} "$O/"
 N=$(($(wc -c < "$O/game.wasm") + $(wc -c < "$O/music.wasm") + $(wc -c < "$O/data/game.bin") + $(wc -c < "$O/data/sound.bin") + $(cat "$O/data/music.json" 2>/dev/null | wc -c)))   # for the loading bar
 [ -f "$O/index.html" ] && sed -i "s/bytes: [0-9]*/bytes: $N/" "$O/index.html"
 rm -r "$T"; ls -la "$O" "$O/data"; echo "$N bytes"

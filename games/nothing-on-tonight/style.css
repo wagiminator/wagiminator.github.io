@@ -1,0 +1,30 @@
+@font-face { font-family: Display; src: url(fonts/Display.woff2) format("woff2"); font-weight: 100 900; }
+@font-face { font-family: Hand; src: url(fonts/Hand.woff2) format("woff2"); font-weight: 100 900; }
+@font-face { font-family: Film; src: url(fonts/Film.woff2) format("woff2"); font-weight: 100 900; }
+@font-face { font-family: Sans; src: url(fonts/Sans500.woff2) format("woff2"); font-weight: 100 599; }
+@font-face { font-family: Sans; src: url(fonts/Sans600.woff2) format("woff2"); font-weight: 600 699; }
+@font-face { font-family: Sans; src: url(fonts/Sans700.woff2) format("woff2"); font-weight: 700 900; }
+@font-face { font-family: Symbols; src: url(fonts/Symbols.woff2) format("woff2"); font-weight: 100 900; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; overscroll-behavior: none; }
+body { font-family: Sans, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#stage { position: fixed; inset: 0; visibility: hidden; touch-action: none; }
+canvas { position: absolute; display: block; touch-action: none; }
+#scene { display: none; }
+/* fingers have no Esc key */
+#halt { display: none; position: fixed; left: max(8px, env(safe-area-inset-left)); top: 0; bottom: 0; margin: auto 0; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.45); touch-action: manipulation; }
+#halt.on:not([hidden]) { display: block; }
+#halt::before { content: ""; position: absolute; inset: 14px 15px; border: solid #fff; border-width: 0 5px; opacity: 0.85; }
+/* the title picture while the game is loading */
+#boot { position: fixed; inset: 0; margin: auto; width: min(100vw, 177.78vh); height: min(56.25vw, 100vh); overflow: hidden; cursor: pointer; container-type: size; background: url(title.webp) center / 100% 100%; }
+#name { position: absolute; margin: 0; font-family: Display, sans-serif; font-weight: 400; line-height: 1; white-space: nowrap; }
+#name span { display: block; }
+#foot { position: absolute; left: 4.4cqw; bottom: 9cqh; display: flex; flex-direction: column; align-items: flex-start; gap: 2.4cqh; }
+#hint { padding: 1.2cqh 3cqw; border-radius: 9cqh; background: var(--dark); color: var(--light); font-weight: 600; font-size: max(14px, 3.6cqh); }
+#track { width: 32cqw; height: max(4px, 0.9cqh); border-radius: 9px; background: var(--dark); overflow: hidden; }
+#bar { height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; }
+.ready #track { visibility: hidden; }
+.ready #hint { animation: wait 1.6s ease-in-out infinite alternate; }
+@keyframes wait { to { opacity: 0.65; } }
+@media (prefers-reduced-motion: reduce) { .ready #hint { animation: none; } }
+.seo-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.noscript { position: fixed; inset: 40% 0 auto; text-align: center; color: #fff; }

@@ -39,7 +39,7 @@ CATEGORY = {
     "signal-analyzer": "UtilitiesApplication", "power-analyzer": "UtilitiesApplication", "power-profiler": "UtilitiesApplication",
 }
 GENRE = {
-    "not-tired": "Platformer", "magic-smoke": "Puzzle", "odd-steps": "Rhythm", "all-as-usual": "Stealth",
+    "not-tired": "Platformer", "nothing-on-tonight": "Shooting gallery", "magic-smoke": "Puzzle", "odd-steps": "Rhythm", "all-as-usual": "Stealth",
     "alien-armada": "Shoot 'em up", "bedside-manor": "Business simulation", "break-turn": "Air combat", "bubble-puff": "Platformer", "deep-diner": "Arcade", "deep-time-hunter": "Hunting simulation", "dino-haven": "Construction and management simulation", "dreamhop": "Platformer",
     "feather-frenzy": "Shooting gallery", "garden-siege": "Tower defense", "helix-diver": "Shoot 'em up", "ironfall": "Run and gun", "kumite-crown": "Fighting", "mole-mayhem": "Artillery",
     "aviation-general": "Turn-based strategy", "mossling-march": "Puzzle", "pearl-panic": "Puzzle", "runway-rush": "Time management", "primordia": "Shoot 'em up", "primordia-2": "Shoot 'em up", "starhaul": "Space trading and combat",
