@@ -1,0 +1,175 @@
+--- a/draw.cpp
++++ b/draw.cpp
+@@ -10,7 +10,7 @@
+ namespace Sim {
+ static Img stage, before; static int stageOf = -1; static const char* who(int i) { return i ? "nuck" : "nick"; } static bool helper(int i) { const Hero& o = H2[1 - i]; return eve.players == 2 && (o.st == OK || o.st == DIZZY || o.st == IN); }
+ void sprite(Canvas& c, const std::string& n, float x, float y, float k, int face, float rot, float sx, float sy) {
+-  Img& im = pic(face < 0 ? n + "~" : n, "k"); const float w = im.w * k, h = im.h * k; if (rot == 0 && sx == 1 && sy == 1) { c.drawImage(im, x - w / 2, y - h, w, h); return; }
++  Img& im = pic(n, "k"); const float w = im.w * k * (face < 0 ? -1 : 1), h = im.h * k; if (rot == 0 && sx == 1 && sy == 1) { c.drawImage(im, x - w / 2, y - h, w, h); return; }
+   c.save(); c.translate(x, y); c.scale(sx, sy); if (rot != 0) { c.translate(0, -h / 2); c.rotate(rot); c.translate(0, h / 2); } c.drawImage(im, -w / 2, -h, w, h); c.restore();
+ }
+ void star(Canvas& c, float x, float y, float r, float a) { c.beginPath(); for (int i = 0; i < 10; i++) { const float q = a + i * U::PI / 5, s = i % 2 ? r * 0.48f : r; i ? c.lineTo(x + std::sin(q) * s, y - std::cos(q) * s) : c.moveTo(x + std::sin(q) * s, y - std::cos(q) * s); } c.closePath(); }
+--- a/game.h
++++ b/game.h
+@@ -71,6 +71,6 @@
+ void drawHouse(Canvas& c, int done, float going, float t, int floor = -1);   // the house at night after so many rooms; the lights of the last one are going out (0 to 1); floor: this one glows
+ 
+ void initMenus(); void initPlay();
+-void pauseGame();
++void pauseGame(); void finger(int what, int id, float x, float y);   // 0 moved, 1 down, 2 up
+ namespace Test { extern int room; extern bool autoplay, two, safe, one, done; extern std::function<std::string()> info; }
+ }  // namespace GM
+--- a/menus.cpp
++++ b/menus.cpp
+@@ -58,13 +58,13 @@
+   void enter(const Arg&) override { tidy(); theme(); focus(ONE); Main::setCursor(true); t = 0; }
+   void update(double dt) override { t += (float)dt; }
+   void input(double) override {
+-    int k = clicked(); if (k < 0) return; A::sfx("button", 0.8f); if (k == ONE || k == TWO) { newEvening(k == TWO ? 2 : 1); Main::setState(!Store::getBool("helped", false) ? "help" : openTo() > 0 ? "floors" : "house", {"", "go", 0}); } else if (k == HELP) Main::setState("help", {"", "title", 0}); else if (k == ALBUM) Main::setState("album"); else if (k == OPT) Main::setState("options"); else if (k == QUIT) Main::quit();
++    int k = clicked(); if (k < 0) return; A::sfx("button", 0.8f); if (k == ONE || k == TWO) { newEvening(k == TWO ? 2 : 1); Main::setState(!Store::getBool("helped", false) ? "help" : openTo() > 0 ? "floors" : "house", {"", "go", 0}); } else if (k == HELP) Main::setState("help", {"", "title", 0}); else if (k == ALBUM) Main::setState("album"); else if (k == OPT) Main::setState("options"); else if (k == QUIT) Main::toggleFullscreen();
+   }
+   void draw(Canvas& c) override {
+     drawHouse(c, openTo(), 1, t); c.fillStyle(linear(0, 0, 620, 0).stop(0, rgba(20, 8, 60, 0.45f)).stop(1, rgba(20, 8, 60, 0))); c.fillRect(0, 0, 620, H);
+     const float w = std::sin(t * 1.5f); c.save(); c.translate(330, 146); c.rotate(-0.045f + 0.006f * w); label(c, T("NOT", "GAR NICHT"), english ? -84 : 0, english ? -56 : -78, english ? 92 : 74, CYAN, Align::Center); label(c, T("TIRED!", "MÜDE!"), 0, 40, 124, YELLOW, Align::Center); c.restore(); 
+     const int s = (int)(t / 3.2f) % 3; mouse(c, s == 0 ? "nick_yawn" : s == 1 ? "nick_wave" : "nick_stand", 506, 690, 150, t); mouse(c, s == 0 ? "nuck_stand" : s == 1 ? "nuck_yawn" : "nuck_wave", 690, 694, 156, t + 1); if (s == 0) { float u = std::fmod(t, 3.2f); if (u > 0.5f && u < 2.6f) { c.globalAlpha(U::clamp((2.6f - u) * 2, 0, 1)); fit(c, "cloud1", 594 + u * 10, 590 - u * 30, 46 + u * 10, 50, "T"); c.globalAlpha(1); } }
+-    zzz(c, 520, 96, t, 30); button(c, ONE, 60, 262, 350, 64, T("One player", "Allein"), PRIMARY, true, 32); button(c, TWO, 60, 344, 350, 64, T("Two players", "Zu zweit"), PRIMARY, true, 32); button(c, HELP, 60, 428, 350, 50, T("How to play", "So geht’s"), NORMAL, true, 25); button(c, ALBUM, 60, 494, 350, 50, T("Album of dreams", "Traumalbum"), NORMAL, true, 25); button(c, OPT, 60, 560, 167, 50, T("Options", "Optionen"), QUIET, true, 23); button(c, QUIT, 243, 560, 167, 50, T("Quit", "Beenden"), QUIET, true, 23);
++    zzz(c, 520, 96, t, 30); button(c, ONE, 60, 262, 350, 64, T("One player", "Allein"), PRIMARY, true, 32); button(c, TWO, 60, 344, 350, 64, T("Two players", "Zu zweit"), PRIMARY, true, 32); button(c, HELP, 60, 428, 350, 50, T("How to play", "So geht’s"), NORMAL, true, 25); button(c, ALBUM, 60, 494, 350, 50, T("Album of dreams", "Traumalbum"), NORMAL, true, 25); button(c, OPT, 60, 560, 167, 50, T("Options", "Optionen"), QUIET, true, 23); button(c, QUIT, 243, 560, 167, 50, Main::isFullscreen() ? "Window" : "Full screen", QUIET, true, 23);
+     const double best = Store::getNum("best", 0); if (best > 0) text(c, std::string(T("Best evening: ", "Bester Abend: ")) + U::fmt(best), 60, 640, 20, PINK, Align::Left, 600, 350); if (openTo() > 0) { fit(c, "star1", 1106, 40, 40, 40, "T"); label(c, std::to_string(starsAll()) + " / 300", 1134, 41, 27, YELLOW, Align::Left, 130); } text(c, T("An homage to the arcade classic Bubble Bobble (1986)", "Eine Hommage an den Klassiker Bubble Bobble (1986)"), 30, 678, 16, PINK, Align::Left, 600, 440);
+     text(c, "CC-BY-SA 3.0   wagiminator.github.io   Version " GM_VERSION, 30, 702, 14, "#cfc4ea", Align::Left, 600);
+   }
+@@ -80,8 +80,9 @@
+     for (int i = 0; i < 6; i++) { const float x = 40 + (i % 3) * 407, y = 84 + (i / 3) * 196; panel(c, x, y, 386, 182); if (i == 0) { mouse(c, "nick_yawn", x + 62, y + 116, 78, t); fit(c, "cloud1", x + 62, y + 148, 54, 34, "h"); } if (i == 1) { fit(c, "th_float", x + 62, y + 92, 72, 78, "h", std::sin(t) * 0.08f); c.beginPath(); c.arc(x + 62, y + 92, 46, 0, U::TAU); c.strokeStyle(WHITE); c.lineWidth(2.5); c.stroke(); } if (i == 2) { fit(c, "d_whale", x + 62, y + 66, 74, 70, "h"); fit(c, "de_awake", x + 62, y + 132, 74, 66, "h"); } if (i == 3) { mouse(c, "nuck_inhale", x + 62, y + 126, 84, t); fit(c, "cloud2", x + 62, y + 142, 60, 46, "h"); } if (i == 4) { mouse(c, "nick_hug", x + 48, y + 130, 74, t); mouse(c, "nuck_asleep", x + 92, y + 134, 52, t); } if (i == 5) { mouse(c, "nick_stand", x + 62, y + 160, 72, t); mouse(c, "nuck_cheer", x + 62, y + 98, 74, t); }
+       box(c, english ? E[i] : D[i], x + 128, y + 18, 240, 146, 19, WHITE, Align::Left, true, 600); }
+     panel(c, 40, 480, 1200, 150); const char* H1[4] = {"", T("Walk", "Laufen"), T("Jump", "Springen"), T("Yawn", "Gähnen")}; const char* R[3][4] = {{"Nick", "A  D", "W", T("Space", "Leertaste")}, {"Nuck", "←  →", "↑", "Enter"}, {T("Gamepad", "Gamepad"), T("Stick", "Stick"), "A", "X / B"}};
+-    for (int k = 0; k < 4; k++) { const float x = 90 + k * 168; text(c, H1[k], x, 508, 20, CYAN, Align::Left, 700); for (int r = 0; r < 3; r++) text(c, R[r][k], x, 538 + r * 29, 22, k ? WHITE : r == 0 ? "#9cc4ff" : r == 1 ? "#ffc285" : PINK, Align::Left, 700, 160); }
+-    box(c, T("Alone you may use all keys. Down and jump: drop through a board. Esc or P: a short nap (pause). F: full screen. M: quiet.", "Allein gelten alle Tasten. Runter und Springen: durch ein Brett fallen. Esc oder P: Nickerchen (Pause). F: Vollbild. M: Ton aus."), 786, 494, 420, 122, 20, PINK, Align::Left, true);
++    if (touchUI) box(c, "Left thumb: walk left and right.\nRight thumb: the arrow up jumps, the cloud yawns, the small arrow drops you through a board.\nTwo players on one tablet have half of it each.", 80, 494, 660, 122, 22, WHITE, Align::Left, true);
++    else for (int k = 0; k < 4; k++) { const float x = 90 + k * 168; text(c, H1[k], x, 508, 20, CYAN, Align::Left, 700); for (int r = 0; r < 3; r++) text(c, R[r][k], x, 538 + r * 29, 22, k ? WHITE : r == 0 ? "#9cc4ff" : r == 1 ? "#ffc285" : PINK, Align::Left, 700, 160); }
++    box(c, touchUI ? "Keyboard and gamepads work as well. Nick: A, D, W and Space. Nuck: arrow keys and Enter." : T("Alone you may use all keys. Down and jump: drop through a board. Esc or P: a short nap (pause). F: full screen. M: quiet.", "Allein gelten alle Tasten. Runter und Springen: durch ein Brett fallen. Esc oder P: Nickerchen (Pause). F: Vollbild. M: Ton aus."), 786, 494, 420, 122, 20, PINK, Align::Left, true);
+     button(c, 1, 490, 648, 300, 54, back == "go" ? T("Off to work", "An die Arbeit") : T("Back", "Zurück"), PRIMARY, true, 28);
+   }
+ };
+@@ -89,13 +90,13 @@
+   float t = 0; void enter(const Arg&) override { focus(1); Main::setCursor(true); } void update(double dt) override { t += (float)dt; }
+   void input(double) override {
+     int k = clicked(); if (k == 1 || I::hit("back")) { A::sfx("button", 0.8f); Main::setState("title"); return; } auto step = [](float v, int d) { return U::clamp(std::round(v * 10 + d) / 10, 0, 1); };
+-    if (k == 2 || k == 3) A::setMusicVol(step(A::musicVol, k == 2 ? -1 : 1)); if (k == 4 || k == 5) { A::setSfxVol(step(A::sfxVol, k == 4 ? -1 : 1)); A::sfx("yawn1", 0.9f); } if (k == 6) { Main::toggleFullscreen(); A::sfx("button", 0.8f); } if (k == 7) { setEnglish(!english); A::voice("de1"); } if (k == 8) { Store::setBool("kids", !Store::getBool("kids", false)); A::sfx("button", 0.8f); }
++    if (k == 2 || k == 3) A::setMusicVol(step(A::musicVol, k == 2 ? -1 : 1)); if (k == 4 || k == 5) { A::setSfxVol(step(A::sfxVol, k == 4 ? -1 : 1)); A::sfx("yawn1", 0.9f); } if (k == 6) { Main::toggleFullscreen(); A::sfx("button", 0.8f); } if (k == 8) { Store::setBool("kids", !Store::getBool("kids", false)); A::sfx("button", 0.8f); }
+   }
+   void draw(Canvas& c) override {
+     drawHouse(c, openTo(), 1, t); c.fillStyle(rgba(20, 8, 60, 0.45f)); c.fillRect(0, 0, W, H); panel(c, 290, 60, 700, 590); label(c, T("OPTIONS", "OPTIONEN"), 640, 116, 52, YELLOW, Align::Center);
+     auto bar = [&](int id, float y, const char* n, float v) { text(c, n, 340, y + 24, 25, WHITE, Align::Left, 600, 260); button(c, id, 620, y, 50, 46, "–", QUIET, v > 0.01f, 28); button(c, id + 1, 890, y, 50, 46, "+", QUIET, v < 0.99f, 28); for (int i = 0; i < 10; i++) { c.beginPath(); c.roundRect(688 + i * 18.8f, y + 10, 13, 26, 4); c.fillStyle(i < std::lround(v * 10) ? css(YELLOW) : rgba(255, 255, 255, 0.16f)); c.fill(); } };
+-    bar(2, 168, T("Music", "Musik"), A::musicVol); bar(4, 232, T("Voices and sounds", "Stimmen, Geräusche"), A::sfxVol); text(c, T("Full screen", "Vollbild"), 340, 320, 25); button(c, 6, 620, 296, 320, 48, Main::isFullscreen() ? T("On", "An") : T("Off", "Aus"), NORMAL, true, 25); text(c, T("Language", "Sprache"), 340, 384, 25); button(c, 7, 620, 360, 320, 48, english ? "English" : "Deutsch", NORMAL, true, 25);
+-    const bool kids = Store::getBool("kids", false); text(c, T("For little ones", "Für die Kleinen"), 340, 448, 25, WHITE, Align::Left, 600, 260); button(c, 8, 620, 424, 320, 48, kids ? T("On", "An") : T("Off", "Aus"), kids ? PRIMARY : NORMAL, true, 25); box(c, T("No alarm clock, nine lives, slower children who sleep longer.", "Kein Wecker, neun Leben, langsamere Kinder, die länger schlafen."), 340, 486, 600, 60, 21, PINK, Align::Center, true); button(c, 1, 500, 572, 280, 52, T("Back", "Zurück"), PRIMARY, true, 27);
++    bar(2, 168, T("Music", "Musik"), A::musicVol); bar(4, 232, T("Voices and sounds", "Stimmen, Geräusche"), A::sfxVol); text(c, T("Full screen", "Vollbild"), 340, 320, 25); button(c, 6, 620, 296, 320, 48, Main::isFullscreen() ? T("On", "An") : T("Off", "Aus"), NORMAL, true, 25);
++    const bool kids = Store::getBool("kids", false); text(c, T("For little ones", "Für die Kleinen"), 340, 406, 25, WHITE, Align::Left, 600, 260); button(c, 8, 620, 382, 320, 48, kids ? T("On", "An") : T("Off", "Aus"), kids ? PRIMARY : NORMAL, true, 25); box(c, T("No alarm clock, nine lives, slower children who sleep longer.", "Kein Wecker, neun Leben, langsamere Kinder, die länger schlafen."), 340, 452, 600, 60, 21, PINK, Align::Center, true); button(c, 1, 500, 572, 280, 52, T("Back", "Zurück"), PRIMARY, true, 27);
+   }
+ };
+ /* ---------- the house from top to bottom: a floor, and then a room on it ---------- */
+--- a/play.cpp
++++ b/play.cpp
+@@ -1,5 +1,6 @@
+ // NOT TIRED: the rooms, two dormice who cannot stop yawning, and all the monster children who are not tired at all
+ #include <algorithm>
++#include <map>
+ #include <cmath>
+ #include <cstdio>
+ #include "audio.h"
+@@ -164,15 +165,22 @@
+   stuck[i] += dt; if (std::fabs(h.x - spotX[i]) > 150 || std::fabs(h.y - spotY[i]) > 90) { spotX[i] = h.x; spotY[i] = h.y; stuck[i] = 0; } if (stuck[i] > 7) { lost[i] = U::rand(0.7f, 1.6f); stuck[i] = 0; spotY[i] = U::random() < 0.5f ? 1 : -1; } if (lost[i] > 0) { lost[i] -= dt; h.l = spotY[i] > 0; h.r = !h.l; if (U::random() < 0.05f) j = true; }
+   h.jNow = j && !h.pj; h.j = j || h.vy < 0; h.fNow = f && !h.pf; h.f = f; h.pj = j; h.pf = f;
+ }
+-static bool latchJ[2] = {false, false}, latchF[2] = {false, false};
++/* ---------- buttons for fingers: walk left and right, jump, yawn, drop through a board. Two players on one tablet have half of it each ---------- */
++struct Finger { float x, y; bool fresh, gone; }; static std::map<int, Finger> fingers;
++static void key(int i, int k, float& x, float& y, float& r) { static const float S[5][3] = {{92, 624, 62}, {232, 624, 62}, {1046, 640, 62}, {1186, 570, 66}, {1040, 500, 42}}, D[5][3] = {{62, 654, 50}, {176, 654, 50}, {330, 654, 50}, {444, 654, 50}, {387, 556, 36}}; const float* v = eve.players == 2 ? D[k] : S[k]; x = v[0] + (i ? 1280 - 506 : 0); y = v[1]; r = v[2]; }
++static int keyAt(int i, const Finger& q) { int b = -1; float d = 1.55f, x, y, r; for (int k = 0; k < 5; k++) { key(i, k, x, y, r); const float e = std::hypot(q.x - x, q.y - y) / r; if (e < d) { d = e; b = k; } } return b; }
++static bool thumbs() { return touchUI && I::lastDevice == "mouse" && I::touch; }
++static bool latchJ[2] = {false, false}, latchF[2] = {false, false}, latchD[2] = {false, false};
+ static void readKeys(bool latchOnly) {                                // two halves of the keyboard and two gamepads; alone, everything is yours
+   static const std::initializer_list<const char*> L[2] = {{"KeyA"}, {"ArrowLeft"}}, R[2] = {{"KeyD"}, {"ArrowRight"}}, D[2] = {{"KeyS"}, {"ArrowDown"}}, J[2] = {{"KeyW"}, {"ArrowUp"}}, F[2] = {{"Space", "ShiftLeft"}, {"Enter", "ShiftRight", "NumpadEnter"}};
+   for (int i = 0; i < heroes(); i++) {
+     Hero& h = H2[i]; bool l = false, r = false, d = false, j = false, f = false;
+     for (int s = 0; s < 2; s++) { if (eve.players == 2 && s != i) continue; l |= I::keyHeld(L[s]); r |= I::keyHeld(R[s]); d |= I::keyHeld(D[s]); j |= I::keyHeld(J[s]); f |= I::keyHeld(F[s]); latchJ[i] |= I::keyHit(J[s]); latchF[i] |= I::keyHit(F[s]); }
+     for (int p = 0; p < (int)I::pads.size() && p < 2; p++) { if (eve.players == 2 && (I::pads.size() == 1 ? 1 : p) != i) continue; const auto& q = I::pads[p]; l |= q.buttons[14] || q.axes[0] < -0.4f; r |= q.buttons[15] || q.axes[0] > 0.4f; d |= q.buttons[13] || q.axes[1] > 0.6f; j |= q.buttons[0] || q.buttons[3]; f |= q.buttons[1] || q.buttons[2] || q.buttons[5]; latchJ[i] |= q.pressed.count(0) || q.pressed.count(3); latchF[i] |= q.pressed.count(1) || q.pressed.count(2) || q.pressed.count(5); }
+-    if (latchOnly) continue; h.l = l; h.r = r; h.d = d; h.jNow = latchJ[i] || (j && !h.pj); h.fNow = latchF[i] || (f && !h.pf); h.j = j || latchJ[i]; h.f = f || latchF[i]; h.pj = j; h.pf = f; latchJ[i] = latchF[i] = false;
++    for (auto& [id, q] : fingers) { const int k = keyAt(i, q); if (k < 0) continue; l |= k == 0; r |= k == 1; j |= k == 2; f |= k == 3; if (q.fresh) { latchJ[i] |= k == 2 || k == 4; latchF[i] |= k == 3; latchD[i] |= k == 4; } }
++    if (latchOnly) continue; d |= latchD[i]; latchD[i] = false; h.l = l; h.r = r; h.d = d; h.jNow = latchJ[i] || (j && !h.pj); h.fNow = latchF[i] || (f && !h.pf); h.j = j || latchJ[i]; h.f = f || latchF[i]; h.pj = j; h.pf = f; latchJ[i] = latchF[i] = false;
+   }
++  for (auto it = fingers.begin(); it != fingers.end();) { it->second.fresh = false; it = it->second.gone ? fingers.erase(it) : std::next(it); }
+ }
+ 
+ static void setMusic() {
+@@ -235,14 +243,19 @@
+     else if (g.bonus) { const char* n = g.bonus == 1 ? "d_moon" : "pillow"; fit(c, n, 576, 32, 42, 40, "h"); label(c, heroes() == 2 ? std::to_string(g.got[0]) + " : " + std::to_string(g.got[1]) : std::to_string(g.got[0]), 660, 31, 36, YELLOW, Align::Center); label(c, std::to_string((int)std::ceil(std::max(0.f, g.left))), 760, 31, 30, g.left < 6 ? "#ff9a6a" : CYAN, Align::Center); }
+     else { const char* w = T("DREAM", "TRAUM"); for (int i = 0; i < 5; i++) { const bool have = eve.letters >> i & 1; label(c, std::string(1, w[i]), 556 + i * 42, 27, 34, have ? YELLOW : "#6a5a9a", Align::Center); } label(c, std::to_string(g.level + 1), 492, 29, 24, PINK, Align::Center); if (!eve.kids) { const float u = U::clamp(g.left / g.full, 0, 1), x = 800, h = 8 + 26 * u; c.beginPath(); c.roundRect(x - 8, 52 - h, 16, h, 3); c.fillStyle("#fff1d0"); c.fill(); c.strokeStyle(DARK); c.lineWidth(2.5); c.stroke(); c.beginPath(); c.roundRect(x - 18, 51, 36, 7, 3); c.fillStyle("#e0a640"); c.fill(); c.stroke(); if (u > 0) { const float f = 1 + 0.14f * std::sin(g.time * 17) + 0.1f * std::sin(g.time * 29), y = 52 - h; c.beginPath(); c.moveTo(x, y - 17 * f); c.quadraticCurveTo(x + 9, y - 6, x, y - 1); c.quadraticCurveTo(x - 9, y - 6, x, y - 17 * f); c.fillStyle(u < 0.15f ? "#ff7a3a" : "#ffc84a"); c.fill(); c.lineWidth(2); c.stroke(); } else label(c, "!", x + 26, 36, 26, "#ff9a6a", Align::Center); } }
+     if (g.ph == COME) intro(c);
+-    const int hint = g.hint & 15; if (g.ph == PLAY && hint && hint < 5 && !paused) { const char* s = hint == 1 ? (touchUI ? T("Yawn at them: the button with the cloud", "Gähn sie an: der Knopf mit der Wolke") : I::pads.empty() ? (eve.players == 2 ? T("Yawn at them: Space and Enter", "Gähn sie an: Leertaste und Enter") : T("Yawn at them: Space", "Gähn sie an: Leertaste")) : T("Yawn at them: button X or B", "Gähn sie an: Knopf X oder B")) : hint == 2 ? T("Yawning is catching. Wait for it …", "Gähnen steckt an. Abwarten …") : hint == 3 ? T("Jump against the bubble!", "Spring gegen die Blase!") : T("Catch the dream!", "Fang den Traum!"); label(c, s, 640, 150 + std::sin(g.time * 3) * 3, 30, CYAN, Align::Center, 900); }
++    const int hint = g.hint & 15; if (g.ph == PLAY && hint && hint < 5 && !paused) { const char* s = hint == 1 ? (thumbs() ? T("Yawn at them: the button with the cloud", "Gähn sie an: der Knopf mit der Wolke") : I::pads.empty() ? (eve.players == 2 ? T("Yawn at them: Space and Enter", "Gähn sie an: Leertaste und Enter") : T("Yawn at them: Space", "Gähn sie an: Leertaste")) : T("Yawn at them: button X or B", "Gähn sie an: Knopf X oder B")) : hint == 2 ? T("Yawning is catching. Wait for it …", "Gähnen steckt an. Abwarten …") : hint == 3 ? T("Jump against the bubble!", "Spring gegen die Blase!") : T("Catch the dream!", "Fang den Traum!"); label(c, s, 640, 150 + std::sin(g.time * 3) * 3, 30, CYAN, Align::Center, 900); }
+     if (g.ph == CLEAR) { const std::string n = BOSSNAME[g.boss.type][!english]; label(c, big ? T("Good night, ", "Gute Nacht, ") + n + "!" : g.bonus ? (heroes() == 2 ? "Nick " + std::to_string(g.got[0]) + "   :   " + std::to_string(g.got[1]) + " Nuck" : std::to_string(g.got[0]) + (g.bonus == 1 ? T(" dreams caught!", " Träume gefangen!") : T(" pillows on target!", " Kissen im Ziel!"))) : T("Shhh … they are all asleep.", "Pssst … jetzt schlafen alle."), 640, 170, big ? 60 : 46, big || g.bonus ? YELLOW : CYAN, Align::Center, 1100);
+       for (int s = 0; s < 3; s++) { const float a = g.t - 0.5f - s * 0.35f; if (a < 0) continue; const float k = U::backOut(U::clamp(a / 0.3f, 0, 1)) * (s == 1 ? 84 : 70); fit(c, g.stars >> s & 1 ? "star1" : "star0", 548 + s * 92, 240 + (s == 1 ? -4 : 4), k, k, "S" ); } }
+     if (g.ph == LOST) label(c, eve.players == 2 ? T("Now the dormice are asleep …", "Jetzt schlafen die Bilche …") : T("Now the dormouse is asleep …", "Jetzt schläft der Bilch …"), 640, 300, 52, PINK, Align::Center, 1100);
+-    if (touchUI && !paused && g.ph != CLEAR) touchPad(c);
++    if (thumbs() && !paused && g.ph != CLEAR) for (int i = 0; i < heroes(); i++) touchPad(c, i);
+     if (paused) { c.fillStyle(rgba(14, 6, 44, 0.62f)); c.fillRect(0, 0, W, H); panel(c, 420, 170, 440, 384); label(c, T("SHORT NAP", "NICKERCHEN"), 640, 226, 48, YELLOW, Align::Center, 390); button(c, GO, 470, 280, 340, 64, T("Keep yawning", "Weitergähnen"), PRIMARY, true, 30); button(c, AGAIN, 470, 366, 340, 56, T("This room again", "Dieses Zimmer noch mal"), NORMAL, true, 25); button(c, HOME, 470, 444, 340, 56, T("To the house", "Zum Haus"), QUIET, true, 25); }
+   }
+-  void touchPad(Canvas& c) { const float X[5] = {92, 228, 1052, 1188, 1236}, Y[5] = {628, 628, 640, 560, 96}; for (int i = 0; i < 4; i++) { c.beginPath(); c.arc(X[i], Y[i], 60, 0, U::TAU); c.fillStyle(rgba(20, 10, 60, 0.34f)); c.fill(); c.strokeStyle(rgba(255, 191, 230, 0.55f)); c.lineWidth(3); c.stroke(); if (i == 3) { fit(c, "cloud1", X[i], Y[i], 66, 50, "h"); continue; } c.save(); c.translate(X[i], Y[i]); c.rotate(i == 0 ? U::PI : i == 2 ? -U::PI / 2 : 0); c.beginPath(); c.moveTo(-16, -24); c.lineTo(24, 0); c.lineTo(-16, 24); c.closePath(); c.fillStyle(rgba(255, 250, 242, 0.7f)); c.fill(); c.restore(); } }
++  void touchPad(Canvas& c, int i) {
++    for (int k = 0; k < 5; k++) {
++      float x, y, r; key(i, k, x, y, r); bool down = false; for (auto& [id, q] : fingers) down |= keyAt(i, q) == k; c.beginPath(); c.arc(x, y, r, 0, U::TAU); c.fillStyle(rgba(20, 10, 60, down ? 0.55f : 0.32f)); c.fill(); c.strokeStyle(eve.players == 2 && i ? rgba(255, 194, 133, 0.6f) : eve.players == 2 ? rgba(156, 196, 255, 0.6f) : rgba(255, 191, 230, 0.55f)); c.lineWidth(3); c.stroke();
++      c.globalAlpha(0.8f); if (k == 3) fit(c, "cloud1", x, y, r * 1.1f, r * 0.85f, "h"); else { const float s = r / 62; c.save(); c.translate(x, y); c.scale(s, s); c.rotate(k == 0 ? U::PI : k == 1 ? 0 : k == 2 ? -U::PI / 2 : U::PI / 2); c.beginPath(); c.moveTo(-16, -24); c.lineTo(24, 0); c.lineTo(-16, 24); c.closePath(); c.fillStyle(WHITE); c.fill(); c.restore(); } c.globalAlpha(1);
++    }
++  }
+   void intro(Canvas& c) {
+     std::vector<int> fresh; for (int k = 0; k < KINDS; k++) if (firstTime(g.level, k)) fresh.push_back(k); if (fresh.size() > 2) fresh.resize(2); const float k = U::backOut(U::clamp(g.t / 0.35f, 0, 1)), out = U::clamp((come() - g.t) / 0.25f, 0, 1), h = 176 + 104.f * fresh.size(); c.globalAlpha(out); c.save(); c.translate(640, 320); c.scale(std::max(0.05f, k), std::max(0.05f, k)); panel(c, -330, -h / 2, 660, h); const Level& L = LEVEL[g.level]; const bool big = g.boss.on; float y = -h / 2;
+     label(c, big ? BOSSNAME[g.boss.type][!english] : g.bonus ? (english ? L.en : L.de) : roomName(g.level), 0, y + 66, 56, YELLOW, Align::Center, 600); text(c, std::to_string(g.level + 1) + " · " + floorName(floorOf(g.level)), 0, y + 24, 19, CYAN, Align::Center, 600, 560); text(c, g.bonus == 1 ? T("Catch as many as you can!", "Fang so viele, wie du kannst!") : g.bonus == 2 ? T("Throw with the yawn button!", "Wirf mit dem Gähnknopf!") : english ? L.en : L.de, 0, y + 124, 26, PINK, Align::Center, 600, 610);
+@@ -251,6 +264,7 @@
+ };
+ }  // namespace Sim
+ void newEvening(int players, int level) { eve = Evening{}; eve.players = players; eve.level = level; eve.kids = Store::getBool("kids", false); for (int& l : eve.lives) l = eve.kids ? 9 : 4; for (auto& h : Sim::H2) h = Sim::Hero{}; }
+-void pauseGame() { if (Main::state != "play" || paused || Sim::g.ph == Sim::LOST || Sim::g.ph == Sim::MOVE) return; paused = true; focus(1); Main::setCursor(true); A::duck(0.4f); }
++void finger(int what, int id, float x, float y) { using namespace Sim; if (what == 1) fingers[id] = {x, y, true, false}; else { auto it = fingers.find(id); if (it == fingers.end()) return; if (what == 2) it->second.gone = true; else { it->second.x = x; it->second.y = y; } } }
++void pauseGame() { Sim::fingers.clear(); if (Main::state != "play" || paused || Sim::g.ph == Sim::LOST || Sim::g.ph == Sim::MOVE) return; paused = true; focus(1); Main::setCursor(true); A::duck(0.4f); }
+ void initPlay() { registerState("play", new Sim::Play); Test::info = [] { using namespace Sim; char b[200]; int bed = 0; for (auto& k : g.kids) bed += k.st == BED; std::snprintf(b, sizeof b, "level %d phase %d, %.0f s, %d/%d in bed, score %d %d, lives %d %d, caught %d, boss %.2f st %d", g.level + 1, (int)g.ph, g.time, bed, (int)g.kids.size(), eve.score[0], eve.score[1], eve.lives[0], eve.lives[1], g.hits, g.boss.tired, (int)g.boss.st); std::string o = b; std::snprintf(b, sizeof b, " hero %d at %.0f,%.0f dizzy %.2f trap %.1f boss %.0f,%.0f", (int)H2[0].st, H2[0].x, H2[0].y, H2[0].dizzy, H2[0].trap, g.boss.x, g.boss.y); o += b; for (auto& k : g.kids) if (k.st != BED) { std::snprintf(b, sizeof b, " [%s %d at %.0f,%.0f%s]", KP[k.kind], (int)k.st, k.x, k.y, k.wild ? " wild" : ""); o += b; } return o; }; }
+ }  // namespace GM
+--- a/things.cpp
++++ b/things.cpp
+@@ -2,8 +2,6 @@
+ #include <algorithm>
+ #include <cmath>
+ #include <cstdio>
+-#include <chrono>
+-#include <future>
+ #include <map>
+ #include <SDL3/SDL.h>
+ #include "game.h"
+@@ -14,15 +12,10 @@
+ /* Called when a screen opens: pictures that have not been shown for a while make room. */
+ void tidy() { Uint64 now = SDL_GetTicks(); for (auto it = all.begin(); it != all.end();) it = now - it->second.used > 3000 ? all.erase(it) : std::next(it); }
+ void trimCopies() { Uint64 now = SDL_GetTicks(); for (auto it = all.begin(); it != all.end();) it = it->first.back() != '@' && now - it->second.used > 2500 ? all.erase(it) : std::next(it); }
+-/* The wide pictures take a tenth of a second to unpack: that is done in the background, before they are wanted. */
+-static std::map<std::string, std::future<BLImage>> coming;
+-void ahead(const std::string& name) {
+-  if (all.count(name + '@') || coming.count(name)) return; coming[name] = std::async(std::launch::async, [name] { BLImage im; for (const char* e : {".png", ".jpg"}) { auto d = loadBytes(dataDir + "/img/" + name + e); if (!d.is_empty() && im.read_from_data(d) == BL_SUCCESS) { im.convert(BL_FORMAT_PRGB32); break; } } return im; });
+-}
++void ahead(const std::string&) {}                            // the page has all pictures
+ void drop(const std::string& name) { all.erase(name + '@'); }
+-void forget() { for (auto it = coming.begin(); it != coming.end();) it = it->second.wait_for(std::chrono::seconds(0)) == std::future_status::ready ? coming.erase(it) : std::next(it); }
++void forget() {}
+ static bool loadPicture(const std::string& name, BLImage& im) {
+-  auto c = coming.find(name); if (c != coming.end()) { im = c->second.get(); coming.erase(c); if (!im.is_empty()) return true; }
+   for (const char* e : {".png", ".jpg"}) { auto d = loadBytes(dataDir + "/img/" + name + e); if (!d.is_empty() && im.read_from_data(d) == BL_SUCCESS) { im.convert(BL_FORMAT_PRGB32); return true; } } return false;
+ }
+ Img& pic(const std::string& name, const char* use) {
+@@ -33,11 +26,6 @@
+     const Img& o = pic(name); if (!o.halves) o.halves = std::make_shared<std::vector<BLImage>>();
+     im.img = o.img; im.halves = o.halves; im.w = o.w; im.h = o.h; return im;
+   }
+-  if (name.back() == '~') {                                    // mirrored
+-    const Img& o = pic(name.substr(0, name.size() - 1)); const int w = o.pw(), h = o.ph(); im.img.create(w, h, BL_FORMAT_PRGB32); BLImageData a, b; o.img.get_data(&a); im.img.make_mutable(&b);
+-    for (int y = 0; y < h; y++) { const uint32_t* p = (const uint32_t*)((const uint8_t*)a.pixel_data + (intptr_t)y * a.stride); uint32_t* q = (uint32_t*)((uint8_t*)b.pixel_data + (intptr_t)y * b.stride); for (int x = 0; x < w; x++) q[x] = p[w - 1 - x]; }
+-    im.w = o.w; im.h = o.h; im.halves = std::make_shared<std::vector<BLImage>>(); return im;
+-  }
+   {
+     if (loadPicture(name, im.img)) { auto m = loadBytes(dataDir + "/img/" + name + "_a.png"); BLImage mask;
+       if (!m.is_empty() && mask.read_from_data(m) == BL_SUCCESS && mask.width() == im.img.width() && mask.height() == im.img.height()) {   // a grey picture beside it says what is solid

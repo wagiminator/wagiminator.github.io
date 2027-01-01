@@ -276,6 +276,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://wagiminator.github.io/games/not-tired/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://wagiminator.github.io/games/odd-steps/</loc>
     <lastmod>2026-12-31</lastmod>
     <priority>0.8</priority>
