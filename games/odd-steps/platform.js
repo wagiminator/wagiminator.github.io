@@ -13,8 +13,8 @@
   const cstr = (p) => { views(); let e = p; while (U8[e]) e++; return dec.decode(U8.slice(p, e)); };
 
   /* ---------- files ---------- */
-  const files = new Map(), images = new Map();                                       // name -> bytes; name -> number of the picture
-  function unpack(buf) { const n = new DataView(buf).getUint32(0, true), list = JSON.parse(dec.decode(new Uint8Array(buf, 4, n))), out = new Map(); for (const k in list) out.set(k, new Uint8Array(buf, 4 + n + list[k][0], list[k][1])); return out; }
+  const files = new Map(), images = new Map(), big = new Map();                      // name -> bytes; name -> number of the picture; name -> the size the game reckons with, if it was packed smaller
+  function unpack(buf) { const n = new DataView(buf).getUint32(0, true), list = JSON.parse(dec.decode(new Uint8Array(buf, 4, n))), out = new Map(); for (const k in list) { out.set(k, new Uint8Array(buf, 4 + n + list[k][0], list[k][1])); if (list[k][2]) big.set(k, [list[k][2], list[k][3]]); } return out; }
   let loaded = 0;
   async function get(url) {
     const r = await fetch(url); if (!r.ok) throw new Error(url + ": " + r.status);
@@ -27,6 +27,7 @@
   /* ---------- pictures and contexts ---------- */
   const pics = [], free = [], pool = [];                                             // every picture: { el, g, w, h, half }; 0 the texts, 1 the scene below them
   let g = null, depth = [], base = 0, curPath = null, curVer = -1;
+  let arrow = true;                                                                  // does the game want to see the pointer?
   const colours = new Map();
   const colour = (c) => { c >>>= 0; let s = colours.get(c); if (!s) { if (colours.size > 4000) colours.clear(); s = "rgba(" + (c >>> 16 & 255) + "," + (c >>> 8 & 255) + "," + (c & 255) + "," + (c >>> 24) / 255 + ")"; colours.set(c, s); } return s; };
   const COMP = ["source-over", "lighter", "source-atop", "destination-in", "multiply", "destination-out", "copy"], CAPS = ["butt", "square", "round"], JOINS = ["miter", "miter", "miter", "bevel", "round"];
@@ -55,18 +56,18 @@
   // a picture that is drawn much smaller than it is comes from a copy of half its size, a quarter ...: smooth edges, and quick
   let halfBytes = 0;
   function smaller(p, device) {
-    if (!(device > 0) || p.w < device * 2) return p; if (!p.half) p.half = []; let n = 0, w = p.w; while (w >= device * 2 && n < 6) { w /= 2; n++; }
+    const real = p.w * (p.k || 1); if (!(device > 0) || real < device * 2) return p; if (!p.half) p.half = []; let n = 0, w = real; while (w >= device * 2 && n < 6) { w /= 2; n++; }
     while (p.half.length < n) {
-      const a = p.half.length ? p.half[p.half.length - 1] : p, hw = Math.max(1, a.w + 1 >> 1), hh = Math.max(1, a.h + 1 >> 1), el = document.createElement("canvas"); el.width = hw; el.height = hh; const c = context(el); c.imageSmoothingEnabled = true; c.drawImage(a.el, 0, 0, a.w, a.h, 0, 0, hw, hh);
+      const a = p.half.length ? p.half[p.half.length - 1] : p, aw = a.w * (a.k || 1), ah = a.h * (a.k || 1), hw = Math.max(1, aw + 1 >> 1), hh = Math.max(1, ah + 1 >> 1), el = document.createElement("canvas"); el.width = hw; el.height = hh; const c = context(el); c.imageSmoothingEnabled = true; c.drawImage(a.el, 0, 0, aw, ah, 0, 0, hw, hh);
       if ((halfBytes += hw * hh * 4) > 160e6) { halfBytes = 0; for (const q of pics) if (q && q !== p) q.half = null; } p.half.push({ el, w: hw, h: hh });
     }
     return p.half[n - 1];
   }
-  const FONT = ["Display", "Sans", "Hand"]; let fontOf = new WeakMap(); const widths = new Map();
+  const FONT = ["Display", "Sans", "Hand", "Film"].slice(0, GAME.faces || 3); let fontOf = new WeakMap(); const widths = new Map();
   function font(f, w, s) { const k = w + " " + Math.round(s * 100) / 100 + "px " + FONT[f] + ", Symbols, sans-serif"; if (fontOf.get(g) !== k) { g.font = k; fontOf.set(g, k); } return k; }
   let measure = null, scratch = null;
   const js = {
-    use(id) { g = ctx(pics[id]); },
+    use(id) { const p = pics[id]; p.half = null; g = ctx(p); },                       // what is drawn anew needs new small copies
     state(what) {
       if (what === 0) { g.save(); depth[depth.length - 1]++; } else if (what === 1) { if (depth[depth.length - 1] > 0) { g.restore(); depth[depth.length - 1]--; fontOf.delete(g); } }
       else if (what === 2) { g.save(); depth.push(0); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.imageSmoothingEnabled = true; g.lineCap = "butt"; g.lineJoin = "miter"; g.miterLimit = 4; g.lineWidth = 1; g.setLineDash([]); g.textBaseline = "alphabetic"; fontOf.delete(g); }
@@ -93,7 +94,7 @@
     blit(id, sx, sy, sw, sh, dx, dy, dw, dh, device) {
       const p = pics[id], q = smaller(p, device);
       if (q === p && sx === 0 && sy === 0 && sw === p.w && sh === p.h) { g.drawImage(p.el, dx, dy, dw, dh); return; }
-      const kx = q.w / p.w, ky = q.h / p.h; if (sx < 0) { dx -= sx * dw / sw; dw += sx * dw / sw; sw += sx; sx = 0; } if (sw <= 0 || sh <= 0) return;
+      const kx = q === p ? p.k || 1 : q.w / p.w, ky = q === p ? p.k || 1 : q.h / p.h; if (sx < 0) { dx -= sx * dw / sw; dw += sx * dw / sw; sw += sx; sx = 0; } if (sw <= 0 || sh <= 0) return;
       g.drawImage(q.el, sx * kx, sy * ky, sw * kx, sh * ky, dx, dy, dw, dh);
     },
     imgNew(w, h, soft) { return make(w, h, !!soft); },
@@ -101,11 +102,11 @@
     has(p, n) { return images.has(str(p, n)) ? 1 : 0; },
     imgLoad(p, n, pw, ph) { const id = images.get(str(p, n)); if (id === undefined) return -1; views(); U32[pw >> 2] = pics[id].w; U32[ph >> 2] = pics[id].h; return id; },
     imgGet(id, out, w, h) {
-      const p = pics[id]; let c = p.soft ? ctx(p) : null; if (!c) { if (!scratch) { scratch = document.createElement("canvas"); scratch.width = 0; } if (scratch.width < w || scratch.height < h) { scratch.width = Math.max(scratch.width, w); scratch.height = Math.max(scratch.height, h); } c = context(scratch, true); c.globalCompositeOperation = "copy"; c.drawImage(p.el, 0, 0); }
+      const p = pics[id]; let c = p.soft ? ctx(p) : null; if (!c) { if (!scratch) { scratch = document.createElement("canvas"); scratch.width = 0; } if (scratch.width < w || scratch.height < h) { scratch.width = Math.max(scratch.width, w); scratch.height = Math.max(scratch.height, h); } c = context(scratch, true); c.globalCompositeOperation = "copy"; c.drawImage(p.el, 0, 0, p.w, p.h); }
       const d = c.getImageData(0, 0, w, h).data; views(); U8.set(d, out);
     },
     imgPut(id, p, w, h) { views(); ctx(pics[id]).putImageData(new ImageData(new Uint8ClampedArray(U8.slice(p, p + w * h * 4).buffer), w, h), 0, 0); },
-    imgCopy(id, w, h) { const n = make(w, h, false); ctx(pics[n]).drawImage(pics[id].el, 0, 0); return n; },
+    imgCopy(id, w, h) { const n = make(w, h, false); ctx(pics[n]).drawImage(pics[id].el, 0, 0, w, h); return n; },
     text(what, f, w, s, align, x, y, p, n) {
       const t = str(p, n);
       if (what === 0) { const k = f + "|" + w + "|" + Math.round(s * 100) + "|" + t; let v = widths.get(k); if (v === undefined) { const old = g; g = measure; font(f, w, 100); v = g.measureText(t).width * s / 100; g = old; if (widths.size > 5000) widths.clear(); widths.set(k, v); } return v; }
@@ -114,11 +115,16 @@
     metrics(f, p) { g = measure; font(f, f === 1 ? 600 : 400, 1000); const m = g.measureText("Hx"); views(); F64[p >> 3] = (m.fontBoundingBoxAscent || 900) / 1000; F64[(p >> 3) + 1] = (m.fontBoundingBoxDescent || 250) / 1000; },
     shadow(c, blur) { g.shadowColor = colour(c); g.shadowBlur = blur; },
 
+    effect(kind, scale, a) { return window.EFFECTS && EFFECTS.draw(g, kind, scale, a) ? 1 : 0; },      // effects.js, if the game uses it
+    mask(id, out, w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; const k = context(c, true); k.drawImage(pics[id].el, 0, 0, w, h); const d = k.getImageData(0, 0, w, h).data; views(); for (let i = 0; i < w * h; i++) U8[out + i] = d[4 * i + 3]; },   // what is solid
+    decode(p, n) { const id = images.get(str(p, n)); if (id !== undefined && pics[id].el.decode) pics[id].el.decode().catch(() => {}); },   // will be needed soon
+
     /* the clock, the storage, the window */
     now: () => performance.now(),
     seed: () => Math.random(),
     load(p, max) { let t = ""; try { t = localStorage.getItem(GAME.id) || ""; } catch (e) { /* no storage */ } views(); const b = enc.encode(t); if (b.length > max) return 0; U8.set(b, p); return b.length; },
     save(p, n) { try { localStorage.setItem(GAME.id, str(p, n)); } catch (e) { /* no storage */ } },
+    cursor(on) { arrow = !!on; stage.style.cursor = on ? "" : "none"; },
     full(toggle) { if (toggle) fullscreen(); return document.fullscreenElement || document.webkitFullscreenElement ? 1 : 0; },
 
     /* sound */
@@ -127,13 +133,15 @@
     sfx(p, n, vol, pan, pitch) { Sound.play(str(p, n), vol, pan, pitch); },
     hush(p, n) { Sound.hush(str(p, n)); },
     loop(p, n, v) { Sound.loop(str(p, n), v); },
+    at: (deck) => Sound.at(deck),
+    read(p, n, out, max) { const b = Sound.read(str(p, n)); if (!b || b.length > max) return 0; views(); U8.set(b, out); return b.length; },
   };
 
   /* ---------- sound: effects as they are, the music played from its notes in a worker ---------- */
   const Sound = (() => {
     const BLOCK = 0.5, AHEAD = 2;
     let ac = null, out = null, worker = null, ready = false, pack = null, ids = 0;
-    const bufs = new Map(), playing = new Map(), loops = new Map(), groups = [], missing = new Set(), want = [null, null], level = [[0, 0, 0], [0, 0, 0]];
+    const bufs = new Map(), playing = new Map(), loops = new Map(), groups = [], missing = new Set(), texts = new Map(), want = [null, null, null], level = [[], [], []], silence = () => [0, 0, 0, 0, 0]; level.forEach((_, d) => { level[d] = silence(); });
     function engine() {                                                              // runs in the worker
       let M; const text = new TextDecoder(), enc = new TextEncoder(), mem = () => new Uint8Array(M.memory.buffer), put = (b) => { const p = M.take(b.length); mem().set(b, p); return p; }, name = (s) => put(enc.encode(s + "\0"));
       const say = {
@@ -155,12 +163,12 @@
       if (m.ready) { ready = true; want.forEach((w, d) => { if (w) open(d); }); return; } if (m.error) { console.warn("sound: " + m.error); return; }
       if (m.sound) { const n = m.pcm.length / m.ch, b = ac.createBuffer(2, Math.max(1, n), m.rate); for (let c = 0; c < 2; c++) { const o = b.getChannelData(c), k = Math.min(c, m.ch - 1); for (let i = 0; i < n; i++) o[i] = m.pcm[i * m.ch + k] / 32768; } bufs.set(m.sound.replace(/\.ogg$/, ""), b); return; }
       const q = groups.find((x) => x.id === m.id); if (!q) return; q.asked = false; const sr = ac.sampleRate, first = Math.ceil((ac.currentTime + 0.04) * sr);
-      if (!q.frame) { q.frame = first; const t = first / sr; q.fade.gain.setValueAtTime(0, t); if (!q.dying) q.fade.gain.linearRampToValueAtTime(1, t + q.rise); } else if (q.frame < first) q.frame = first;   // the page was asleep
+      if (!q.frame) { q.frame = first; const t = q.zero = first / sr; q.fade.gain.setValueAtTime(0, t); if (!q.dying) q.fade.gain.linearRampToValueAtTime(1, t + q.rise); } else if (q.frame < first) { q.zero += (first - q.frame) / sr; q.frame = first; }   // the page was asleep
       if (m.s.every((x) => !x)) { q.end = true; return; }
       m.s.forEach((x, i) => { if (!x) return; const b = ac.createBuffer(2, m.n, sr); b.getChannelData(0).set(x[0]); b.getChannelData(1).set(x[1]); const s = ac.createBufferSource(); s.buffer = b; s.connect(q.part[i]); s.start(q.frame / sr); s.onended = () => { s.disconnect(); q.src.delete(s); }; q.src.add(s); }); q.frame += m.n;
     }
     function open(d) {
-      const used = new Set(groups.flatMap((q) => q.decks)), names = want[d].names, decks = []; for (let i = 0; i < 8 && decks.length < names.length; i++) if (!used.has(i)) decks.push(i); if (decks.length < names.length) { setTimeout(() => { if (want[d] && want[d].names === names && !groups.some((q) => q.d === d && !q.dying)) open(d); }, 200); return; }
+      const used = new Set(groups.flatMap((q) => q.decks)), names = want[d].names, decks = []; for (let i = 0; i < 16 && decks.length < names.length; i++) if (!used.has(i)) decks.push(i); if (decks.length < names.length) { setTimeout(() => { if (want[d] && want[d].names === names && !groups.some((q) => q.d === d && !q.dying)) open(d); }, 200); return; }
       const q = { id: ++ids, d, decks, frame: 0, rise: want[d].fade, fade: ac.createGain(), part: names.map((_, i) => { const v = ac.createGain(); v.gain.value = level[d][i]; return v; }), src: new Set(), asked: false, dying: 0, end: false };
       q.fade.gain.value = 0; q.fade.connect(out); q.part.forEach((v) => v.connect(q.fade)); groups.push(q); worker.postMessage({ do: "open", decks, names }); ask(q);
     }
@@ -170,13 +178,13 @@
       for (const q of groups.slice()) { if (q.dying ? t > q.dying : q.end && t > q.frame / ac.sampleRate) { for (const s of q.src) { s.onended = null; try { s.stop(); } catch (e) { /* over */ } s.disconnect(); } q.fade.disconnect(); worker.postMessage({ do: "close", decks: q.decks }); groups.splice(groups.indexOf(q), 1); } else if (!q.asked && !q.end && q.frame / ac.sampleRate - t < AHEAD) ask(q); }
     }
     return {
-      give(files, wasm) { pack = { files, wasm }; if (ac) this.start(); },
+      give(files, wasm) { for (const [n, b] of files) if (/\.(cho|txt)$/.test(n)) { texts.set(n, b); files.delete(n); } pack = { files, wasm }; if (ac) this.start(); },
       start() {
         if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ac = new C(); out = ac.createGain(); out.connect(ac.destination); setInterval(tick, 60); } if (ac.state !== "running") ac.resume();
         if (!pack || worker || !window.Worker) return; const url = URL.createObjectURL(new Blob(["(" + engine + ")()"], { type: "text/javascript" })); worker = new Worker(url); URL.revokeObjectURL(url); worker.onmessage = (e) => gather(e.data); worker.onerror = (e) => console.warn("sound: " + e.message);
         worker.postMessage({ do: "start", wasm: pack.wasm, files: [...pack.files], rate: ac.sampleRate }); pack = null;
       },
-      song(d, names, fade) { for (const q of groups) if (q.d === d && !q.dying) { const t = ac.currentTime, v = q.fade.gain, len = d ? 0.5 : 0.8; q.dying = t + len + 0.05; const now = v.value; v.cancelScheduledValues(t); v.setValueAtTime(now, t); v.linearRampToValueAtTime(0, t + len); } level[d] = [0, 0, 0]; want[d] = names.length ? { names, fade } : null; if (ready && want[d]) open(d); },
+      song(d, names, fade) { for (const q of groups) if (q.d === d && !q.dying) { const t = ac.currentTime, v = q.fade.gain, len = d ? 0.5 : 0.8; q.dying = t + len + 0.05; const now = v.value; v.cancelScheduledValues(t); v.setValueAtTime(now, t); v.linearRampToValueAtTime(0, t + len); } level[d] = silence(); want[d] = names.length ? { names, fade } : null; if (ready && want[d]) open(d); },
       gain(d, i, v) { if (level[d][i] === v) return; level[d][i] = v; for (const q of groups) if (q.d === d && !q.dying && q.part[i]) q.part[i].gain.setTargetAtTime(v, ac.currentTime, 0.015); },
       play(name, vol, pan, pitch) {
         const b = bufs.get(name); if (ready && !b) missing.add(name); if (!b || !ac || ac.state !== "running") return; let l = playing.get(name); if (!l) playing.set(name, l = []); if (l.length >= 3) { const o = l.shift(); o.onended = null; o.stop(); }
@@ -184,6 +192,8 @@
         if (pan) { const a = ac.createChannelSplitter(2), l = ac.createGain(), r = ac.createGain(), m = ac.createChannelMerger(2); l.gain.value = Math.min(1, 1 - pan); r.gain.value = Math.min(1, 1 + pan); v.connect(a); a.connect(l, 0); a.connect(r, 1); l.connect(m, 0, 0); r.connect(m, 0, 1); m.connect(out); } else v.connect(out);   // a balance, as in the native game
          s.onended = () => { v.disconnect(); const k = l.indexOf(s); if (k >= 0) l.splice(k, 1); }; l.push(s); s.start();
       },
+      at(d) { const q = groups.find((x) => x.d === d && !x.dying); return q && q.frame && ac.state === "running" ? Math.max(0, ac.currentTime - q.zero) : -1; },   // how far the deck has come, in seconds
+      read: (name) => texts.get(name),
       hush(name) { for (const s of playing.get(name) || []) { try { s.stop(); } catch (e) { /* over */ } } },
       loop(name, vol) {
         let q = loops.get(name); if (vol <= 0) { if (q) { q.v.gain.setTargetAtTime(0, ac.currentTime, 0.03); const s = q.s; setTimeout(() => { try { s.stop(); } catch (e) { /* over */ } }, 200); loops.delete(name); } return; }
@@ -225,12 +235,12 @@
   halt.addEventListener("click", () => { if (running) key("Escape"); });
   addEventListener("keydown", (e) => {
     if (!running) { if (canStart && !e.repeat && !/^(Tab|F\d+|Shift|Control|Alt|Meta)/.test(e.key)) { e.preventDefault(); begin(); } return; } if (e.ctrlKey && !e.code.startsWith("Control") || e.altKey || e.metaKey) return;
-    word(e.code); if (X.key(1, e.repeat ? 1 : 0)) e.preventDefault(); if (e.key.length === 1) { word(e.key); X.typed(); }
+    stage.style.cursor = "none"; word(e.code); if (X.key(1, e.repeat ? 1 : 0)) e.preventDefault(); if (e.key.length === 1) { word(e.key); X.typed(); }
   });
   addEventListener("keyup", (e) => { if (!running) return; word(e.code); X.key(0, 0); });
   addEventListener("pointerdown", (e) => { if (!running) return; Sound.wake(); const [x, y] = at(e); if (e.pointerType === "touch") { touched(); if (e.target === halt) return; if (GAME.hold) press(e.pointerId, x, y); else X.finger(1, e.pointerId, x, y); } else { if (e.button === 1) e.preventDefault(); X.mouse(1, x, y, e.button); } });
   addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
-  addEventListener("pointermove", (e) => { if (!running) return; const [x, y] = at(e); if (e.pointerType === "touch") { if (GAME.hold) { if (held && held.id === e.pointerId && Math.hypot(x - held.x, y - held.y) > 40) drop(); } else X.finger(0, e.pointerId, x, y); } else X.mouse(0, x, y, 0); });
+  addEventListener("pointermove", (e) => { if (!running) return; if (arrow) stage.style.cursor = ""; const [x, y] = at(e); if (e.pointerType === "touch") { if (GAME.hold) { if (held && held.id === e.pointerId && Math.hypot(x - held.x, y - held.y) > 40) drop(); } else X.finger(0, e.pointerId, x, y); } else X.mouse(0, x, y, 0); });
   addEventListener("pointerup", (e) => { if (!running) return; const [x, y] = at(e); if (e.pointerType === "touch") { if (GAME.hold) lift(e.pointerId); else X.finger(2, e.pointerId, x, y); } else X.mouse(2, x, y, e.button); });
   addEventListener("pointercancel", (e) => { if (running && e.pointerType === "touch") { drop(); X.finger(2, e.pointerId, 0, 0); } });
   addEventListener("wheel", (e) => { if (running && e.deltaY) X.mouse(3, 0, e.deltaY < 0 ? 1 : -1, 0); }, { passive: true });
@@ -259,9 +269,9 @@
 
   /* ---------- loading ---------- */
   async function load() {
-    resizeFirst(); const [prog, data, sound, tune] = await Promise.all([get("game.wasm"), get("data/game.bin"), get("data/sound.bin"), get("music.wasm"), ...FONT.map((f) => document.fonts.load((f === "Sans" ? "600" : "400") + " 20px " + f, "Aä")), document.fonts.load("500 20px Sans", "A"), document.fonts.load("700 20px Sans", "A"), document.fonts.load("400 20px Symbols", "★")]);
-    for (const [n, b] of unpack(data)) files.set(n, b); Sound.give(unpack(sound), tune);
-    await Promise.all([...files].map(([n, b]) => new Promise((ok, no) => { const el = new Image(); el.onload = () => { images.set(n, pics.length); pics.push({ el, g: null, w: el.naturalWidth, h: el.naturalHeight, soft: false }); ok(); }; el.onerror = () => no(new Error("picture " + n)); el.src = URL.createObjectURL(new Blob([b], { type: "image/webp" })); }))); files.clear();
+    resizeFirst(); const [prog, data, sound, tune, notes] = await Promise.all([get("game.wasm"), get("data/game.bin"), get("data/sound.bin"), get("music.wasm"), GAME.notes ? get("data/music.json") : null, ...FONT.map((f) => document.fonts.load((f === "Sans" ? "600" : "400") + " 20px " + f, "Aä")), document.fonts.load("500 20px Sans", "A"), document.fonts.load("700 20px Sans", "A"), document.fonts.load("400 20px Symbols", "★")]);
+    for (const [n, b] of unpack(data)) files.set(n, b); const heard = unpack(sound); if (notes) { const t = JSON.parse(dec.decode(notes)); for (const n in t) heard.set(n, enc.encode(t[n])); } Sound.give(heard, tune);
+    await Promise.all([...files].map(([n, b]) => new Promise((ok, no) => { const el = new Image(); el.onload = () => { const s = big.get(n) || [el.naturalWidth, el.naturalHeight]; images.set(n, pics.length); pics.push({ el, g: null, w: s[0], h: s[1], k: el.naturalWidth / s[0], soft: false }); ok(); }; el.onerror = () => no(new Error("picture " + n)); el.src = URL.createObjectURL(new Blob([b], { type: "image/webp" })); }))); files.clear();
     const wasi = { proc_exit() { throw new Error("the game stopped"); }, environ_sizes_get(a, b) { views(); U32[a >> 2] = 0; U32[b >> 2] = 0; return 0; }, environ_get: () => 0, random_get(p, n) { views(); crypto.getRandomValues(U8.subarray(p, p + n)); return 0; },
       clock_time_get(id, _, p) { new DataView(X.memory.buffer).setBigUint64(p, BigInt(Math.round((id === 0 ? Date.now() - new Date().getTimezoneOffset() * 60000 : performance.now()) * 1e6)), true); return 0; },   // the date is the one on the wall here
       fd_write(fd, v, n, out) { views(); let s = "", k = 0; for (let i = 0; i < n; i++) { const a = U32[(v >> 2) + 2 * i], l = U32[(v >> 2) + 2 * i + 1]; s += dec.decode(U8.slice(a, a + l)); k += l; } U32[out >> 2] = k; if (s.trim()) console.warn(s.trim()); return 0; } };
