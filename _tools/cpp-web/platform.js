@@ -63,11 +63,18 @@
     }
     return p.half[n - 1];
   }
+  // a whole picture drawn smaller than it is gets a copy of exactly the size asked for, made with care, as soon as the same size is asked for twice; it can then be copied point by point.
+  // The same picture may stand in the scene and on a card: up to five sizes are kept
+  function exact(p, w, h) {
+    const near = (a, b, t) => Math.abs(a - b) <= Math.max(1, b * t); if (!p.fit) { p.fit = []; p.wanted = []; } for (const f of p.fit) if (near(f.w, w, 0.02) && near(f.h, h, 0.02)) return f;
+    const k = p.wanted.findIndex((a) => near(a, w, 0.01)); if (k < 0) { p.wanted.push(w); if (p.wanted.length > 5) p.wanted.shift(); return null; } p.wanted.splice(k, 1);
+    const el = document.createElement("canvas"); el.width = Math.round(w); el.height = Math.round(h); if (!el.width || !el.height) return null; const c = context(el); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; const q = smaller(p, w); c.drawImage(q.el, 0, 0, q.w * (q.k || 1), q.h * (q.k || 1), 0, 0, el.width, el.height); const f = { el, w: el.width, h: el.height }; p.fit.push(f); if (p.fit.length > 5) p.fit.shift(); return f;
+  }
   const FONT = ["Display", "Sans", "Hand", "Film"].slice(0, GAME.faces || 3); let fontOf = new WeakMap(); const widths = new Map();
   function font(f, w, s) { const k = w + " " + Math.round(s * 100) / 100 + "px " + FONT[f] + ", Symbols, sans-serif"; if (fontOf.get(g) !== k) { g.font = k; fontOf.set(g, k); } return k; }
   let measure = null, scratch = null;
   const js = {
-    use(id) { const p = pics[id]; p.half = null; g = ctx(p); },                       // what is drawn anew needs new small copies
+    use(id) { const p = pics[id]; p.half = p.fit = null; g = ctx(p); },                       // what is drawn anew needs new small copies
     state(what) {
       if (what === 0) { g.save(); depth[depth.length - 1]++; } else if (what === 1) { if (depth[depth.length - 1] > 0) { g.restore(); depth[depth.length - 1]--; fontOf.delete(g); } }
       else if (what === 2) { g.save(); depth.push(0); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.imageSmoothingEnabled = true; g.lineCap = "butt"; g.lineJoin = "miter"; g.miterLimit = 4; g.lineWidth = 1; g.setLineDash([]); g.textBaseline = "alphabetic"; fontOf.delete(g); }
@@ -92,13 +99,19 @@
     clip(x, y, w, h) { g.beginPath(); g.rect(x, y, w, h); g.clip(); },
     rect(k, x, y, w, h) { if (k === 0) g.fillRect(x, y, w, h); else if (k === 1) g.strokeRect(x, y, w, h); else g.clearRect(x, y, w, h); },
     blit(id, sx, sy, sw, sh, dx, dy, dw, dh, device) {
-      const p = pics[id], q = smaller(p, device);
+      const p = pics[id];
+      if (GAME.exact && device > 4 && sx === 0 && sy === 0 && sw === p.w && sh === p.h && device < p.w * (p.k || 1) * 0.985 && device * device * sh / sw < 1e6) {
+        const high = device * Math.abs(dh / dw), f = exact(p, device, high); if (f) {
+          const m = g.getTransform(); if (m.b === 0 && m.c === 0 && m.a > 0 && m.d > 0 && Math.abs(f.w - m.a * dw) < 0.75 && Math.abs(f.h - m.d * dh) < 0.75) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(f.el, Math.round(m.a * dx + m.e), Math.round(m.d * dy + m.f)); g.setTransform(m); return; }   // neither turned nor squeezed
+          g.drawImage(f.el, dx, dy, dw, dh); return; }
+      }
+      const q = smaller(p, device);
       if (q === p && sx === 0 && sy === 0 && sw === p.w && sh === p.h) { g.drawImage(p.el, dx, dy, dw, dh); return; }
       const kx = q === p ? p.k || 1 : q.w / p.w, ky = q === p ? p.k || 1 : q.h / p.h; if (sx < 0) { dx -= sx * dw / sw; dw += sx * dw / sw; sw += sx; sx = 0; } if (sw <= 0 || sh <= 0) return;
       g.drawImage(q.el, sx * kx, sy * ky, sw * kx, sh * ky, dx, dy, dw, dh);
     },
     imgNew(w, h, soft) { return make(w, h, !!soft); },
-    imgFree(id) { const p = pics[id]; if (!p) return; pics[id] = null; free.push(id); if (p.half) p.half = null; if (pool.length > 14) pool.shift(); pool.push(p); },
+    imgFree(id) { const p = pics[id]; if (!p) return; pics[id] = null; free.push(id); p.half = p.fit = null; if (pool.length > 14) pool.shift(); pool.push(p); },
     has(p, n) { return images.has(str(p, n)) ? 1 : 0; },
     imgLoad(p, n, pw, ph) { const id = images.get(str(p, n)); if (id === undefined) return -1; views(); U32[pw >> 2] = pics[id].w; U32[ph >> 2] = pics[id].h; return id; },
     imgGet(id, out, w, h) {

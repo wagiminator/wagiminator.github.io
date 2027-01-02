@@ -28,12 +28,13 @@ def pack(path, files):
 def webp(im, q):
     o = io.BytesIO(); im.save(o, 'WEBP', quality=q, alpha_quality=100, method=int(os.environ.get('EFFORT', 6)), exact=False); return o.getvalue()
 
-pics, used = {}, set()
+pics, used, todo = {}, set(), []
 names = sorted(os.listdir(data + '/img'))
 for n in names:                                       # shape and colours in two files become one picture; _f: the near part of a figure with the same colours
     if n.endswith('_a.png') and os.path.exists(f'{data}/img/{n[:-8] if n[:-6].endswith("_f") else n[:-6]}.jpg'):
         s = n[:-6]; col = s[:-2] if s.endswith('_f') else s
-        im = Image.open(f'{data}/img/{col}.jpg').convert('RGB'); im.putalpha(Image.open(f'{data}/img/{n}').convert('RGB').getchannel('B')); pics[f'img/{s}.png'] = webp(im, 88); used |= {n, col + '.jpg'}
+        im = Image.open(f'{data}/img/{col}.jpg').convert('RGB'); im.putalpha(Image.open(f'{data}/img/{n}').convert('RGB').getchannel('B')); todo.append((f'{s}.png', im)); used |= {n, col + '.jpg'}
+with ThreadPool() as pool: pics.update(zip(['img/' + n for n, _ in todo], pool.map(lambda a: webp(smaller(*a), 88), todo, 1)))
 def plain(n):
     im = Image.open(f'{data}/img/{n}'); return webp(smaller(n, im.convert('RGBA')), Q[1]) if n.endswith('.png') else webp(smaller(n, im.convert('RGB')), Q[0])
 rest = [n for n in names if n not in used]

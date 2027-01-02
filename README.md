@@ -65,7 +65,8 @@ games/
   x-abyss/              X-Abyss (underwater shoot'em-up; not listed on the start page any more)
   primordia/            Primordia (vertical shoot'em-up; not listed on the start page any more)
   sunset-highway/       Sunset Highway (arcade road racer with pixel art)
-  garden-siege/         Garden Siege (tower-defense garden game)
+  should-be-going/      Well, We Should Be Going (defence game against party guests who will not leave)
+  garden-siege/         Garden Siege (tower-defense garden game; not listed on the start page any more)
   ironfall/             Ironfall (run-and-gun action platformer)
   dreamhop/             DREAMHOP (jump-and-run)
   deep-diner/           Deep Diner (eat-and-grow game)
@@ -94,7 +95,7 @@ games/
   aviation-strike/      Aviation Strike (real-time strategy game with helicopters)
 ```
 
-Every app lives in its own folder under `apps/` and is reachable at `https://wagiminator.github.io/apps/<app-name>/`. Apps are plain HTML, CSS and JavaScript without a build step and run entirely in the browser. Browser games live in the same way under `games/<game-name>/` and are listed under "Games" on the start page. Magic Smoke, Odd Steps, All as Usual, Not Tired! and Nothing On Tonight are native C++ games compiled to WebAssembly; `_tools/cpp-web/` builds them from the sources in the [PC-Games repository](https://github.com/wagiminator/PC-Games).
+Every app lives in its own folder under `apps/` and is reachable at `https://wagiminator.github.io/apps/<app-name>/`. Apps are plain HTML, CSS and JavaScript without a build step and run entirely in the browser. Browser games live in the same way under `games/<game-name>/` and are listed under "Games" on the start page. Magic Smoke, Odd Steps, All as Usual, Not Tired!, Nothing On Tonight and Well, We Should Be Going are native C++ games compiled to WebAssembly; `_tools/cpp-web/` builds them from the sources in the [PC-Games repository](https://github.com/wagiminator/PC-Games).
 
 ## Adding a new app
 
@@ -639,7 +640,22 @@ Pseudo-3D arcade road racer as a homage to the 1986 arcade classic Out Run. The 
 
 Code: `js/race.js` (route, track, pseudo-3D renderer, physics, traffic, the car and its passengers), `js/gfx.js` (sprites, landscapes, sky), `js/assets.js` (bitmaps and loader), `js/audio.js` and `js/sfx.js` (radio, engine, effects and voices), `js/ui.js` (screens, HUD, route map, goal scenes), `js/main.js` (loading, main loop, scanlines); images in `assets/spr` and `assets/bg`, music in `assets/music`; see `games/sunset-highway/README.md`.
 
+### Well, We Should Be Going
+
+An homage to the PC classic Plants vs. Zombies (2009), with voices. It is late, and nobody is leaving: guests stroll across the floor towards the best seats, and you put household remedies in their way until they are tired enough to go home by themselves.
+
+- Six parties with 31 evenings: a garden party, an eightieth birthday, Christmas Eve, New Year's Eve on the roof, a castle and a coffee parlour between here and the hereafter, each with a rule of its own and an open end.
+- Twenty-two guests with excuses of their own, and last guests who do not find the door.
+- Thirteen remedies, among them holiday slides, a niece with a recorder, a yawning grandpa and a cuckoo clock; eight of them fit on the table, and there is one taxi per evening.
+- The music says goodbye every eight bars and cannot leave either; with every guest who goes, the band gets smaller.
+- Mouse, keyboard, touch and gamepad controls, fullscreen mode (F); progress is saved in the browser.
+- The native C++ game from the PC-Games repository, compiled to WebAssembly.
+
+See `games/should-be-going/README.md`.
+
 ### Garden Siege
+
+Not listed on the start page any more since Well, We Should Be Going took its place, but still playable at `games/garden-siege/`.
 
 Tower-defense garden game as a homage to the PC classic Plants vs. Zombies (PopCap Games, 2009). High-resolution painted sprites and backgrounds; the zombies are cut-out figures on a skeleton (moving jaw, knees and elbows by inverse kinematics) that shuffle, chew and hold their doors, newspapers, flags and ladders in their hands. Music and sound effects are synthesized with the Web Audio API; names and artwork are original.
 

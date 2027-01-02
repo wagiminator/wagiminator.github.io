@@ -1,0 +1,110 @@
+--- a/draw.cpp
++++ b/draw.cpp
+@@ -17,7 +17,7 @@
+ }
+ static void shadow(Canvas& c, float x, float y, float w) { c.beginPath(); c.ellipse(x, y, w, w * 0.22f, 0, 0, U::TAU); c.fillStyle(rgba(8, 24, 18, 0.32f)); c.fill(); }
+ static void sprite(Canvas& c, const std::string& n, float x, float y, float k, bool mirror = false, float rot = 0, float sx = 1, float sy = 1, const char* use = "k") {
+-  Img& im = pic(mirror ? n + "~" : n, use); const float w = im.w * k, h = im.h * k; if (rot == 0 && sx == 1 && sy == 1) { c.drawImage(im, x - w / 2, y - h, w, h); return; } c.save(); c.translate(x, y); if (rot != 0) c.rotate(rot); c.scale(sx, sy); c.drawImage(im, -w / 2, -h, w, h); c.restore();
++  Img& im = pic(n, use); const float w = im.w * k * (mirror ? -1 : 1), h = im.h * k; if (rot == 0 && sx == 1 && sy == 1) { c.drawImage(im, x - w / 2, y - h, w, h); return; } c.save(); c.translate(x, y); if (rot != 0) c.rotate(rot); c.scale(sx, sy); c.drawImage(im, -w / 2, -h, w, h); c.restore();
+ }
+ static void star(Canvas& c, float x, float y, float r, float a) { c.beginPath(); for (int i = 0; i < 10; i++) { const float q = a + i * U::PI / 5, s = i % 2 ? r * 0.48f : r; i ? c.lineTo(x + std::sin(q) * s, y - std::cos(q) * s) : c.moveTo(x + std::sin(q) * s, y - std::cos(q) * s); } c.closePath(); }
+ static void note(Canvas& c, float x, float y, float s, BLRgba32 col, bool wrong) {
+@@ -139,7 +139,7 @@
+ void drawTalk(Canvas& c) {
+   for (auto& b : g.says) say(c, b, liftOf(b)); for (auto& p : g.pops) { const float k = U::backOut(U::clamp(p.t / 0.2f, 0, 1)); c.globalAlpha(U::clamp((1.9f - p.t) / 0.4f, 0, 1)); c.font(400, p.size, Family::Display); const float half = std::min(350.f, (float)c.measureText(p.s) / 2 + p.size * 0.15f + 6); label(c, p.s, U::clamp(p.x, half, W - half), popY(p), p.size * (p.t < 0.2f ? std::max(0.3f, k) : 1), p.color, Align::Center, 700); c.globalAlpha(1); }
+   if (g.ph == PLAY && g.wave < 2.6f && g.rush) { const float k = U::backOut(U::clamp(g.wave / 0.25f, 0, 1)); c.globalAlpha(U::clamp((2.6f - g.wave) * 2, 0, 1)); label(c, T("One more for the road!", "Einer geht noch!"), 690, 400, 66 * std::max(0.3f, k), YELLOW, Align::Center, 800); c.globalAlpha(1); }
+-  const char* h = nullptr; const bool mouse = mouseNow(); if (g.hint & 1) h = g.pick < 0 ? (mouse ? T("Click a card at the top …", "Klick oben eine Karte an …") : T("Choose a card: keys 1 and 2, or LB and RB", "Karte wählen: Tasten 1 und 2 oder LB und RB")) : (mouse ? T("… and then a square on the floor", "… und dann ein Feld auf dem Boden") : T("Arrows or stick: square. Enter or A: put it there", "Pfeile oder Stick: Feld. Enter oder A: hinstellen")); else if ((g.hint & 4) && g.hintT < 9) h = mouse ? T("Cups are nerves. Just touch them with the mouse.", "Tassen sind Nerven. Einfach mit der Maus berühren.") : T("Cups are nerves. Move the frame over them.", "Tassen sind Nerven. Einfach mit dem Rahmen berühren."); else if ((g.hint & 2) && g.hintT < 6) h = T("Somebody forgot a jacket! Quick, touch it, or they come back.", "Da hat einer die Jacke vergessen! Schnell berühren, sonst kommt er zurück."); else if ((g.hint & 8) && g.hintT < 6) h = T("Two who meet get talking, and wide awake again.", "Wenn sich zwei treffen, quatschen sie sich wieder munter.");
++  const char* h = nullptr; const bool mouse = mouseNow(); if (g.hint & 1) h = g.pick < 0 ? (touchUI ? "Pull a card from the top onto the floor, or tap both" : mouse ? T("Click a card at the top …", "Klick oben eine Karte an …") : T("Choose a card: keys 1 and 2, or LB and RB", "Karte wählen: Tasten 1 und 2 oder LB und RB")) : (mouse ? T("… and then a square on the floor", "… und dann ein Feld auf dem Boden") : T("Arrows or stick: square. Enter or A: put it there", "Pfeile oder Stick: Feld. Enter oder A: hinstellen")); else if ((g.hint & 4) && g.hintT < 9) h = touchUI ? "Cups are nerves. Just touch them." : mouse ? T("Cups are nerves. Just touch them with the mouse.", "Tassen sind Nerven. Einfach mit der Maus berühren.") : T("Cups are nerves. Move the frame over them.", "Tassen sind Nerven. Einfach mit dem Rahmen berühren."); else if ((g.hint & 2) && g.hintT < 6) h = T("Somebody forgot a jacket! Quick, touch it, or they come back.", "Da hat einer die Jacke vergessen! Schnell berühren, sonst kommt er zurück."); else if ((g.hint & 8) && g.hintT < 6) h = T("Two who meet get talking, and wide awake again.", "Wenn sich zwei treffen, quatschen sie sich wieder munter.");
+   if (h && g.ph == PLAY) { c.font(600, 22, Family::Sans); const float w = std::min(1000.f, (float)c.measureText(h) + 44); c.beginPath(); c.roundRect(690 - w / 2, 676, w, 38, 19); c.fillStyle(rgba(24, 14, 30, 0.82f)); c.fill(); text(c, h, 690, 695, 22, YELLOW, Align::Center, 600, 960); }
+ }
+ uint32_t talkBands() {
+--- a/menus.cpp
++++ b/menus.cpp
+@@ -15,11 +15,11 @@
+ void dim(Canvas& c, float a) { c.fillStyle(rgba(16, 12, 30, a)); c.fillRect(0, 0, W, H); }
+ struct Title : State {
+   float t = 0; enum { GO = 1, HELP, OPT, QUIT }; void enter(const Arg&) override { tidy(); theme(); focus(GO); Main::setCursor(true); t = 0; } void update(double dt) override { t += (float)dt; A::loop("crickets", 0.16f); A::loop("crowd", 0.06f); }
+-  void input(double) override { const int k = clicked(); if (k < 0) return; A::sfx("button", 0.8f); if (k == GO) Main::setState(Store::getBool("helped", false) ? "evening" : "help", {"", "go", 0}); else if (k == HELP) Main::setState("help", {"", "title", 0}); else if (k == OPT) Main::setState("options"); else if (k == QUIT) Main::quit(); }
++  void input(double) override { const int k = clicked(); if (k < 0) return; A::sfx("button", 0.8f); if (k == GO) Main::setState(Store::getBool("helped", false) ? "evening" : "help", {"", "go", 0}); else if (k == HELP) Main::setState("help", {"", "title", 0}); else if (k == OPT) Main::setState("options"); else if (k == QUIT) Main::toggleFullscreen(); }
+   void draw(Canvas& c) override {
+     picture(c, "title"); c.fillStyle(linear(0, 0, 560, 0).stop(0, rgba(14, 14, 40, 0.5f)).stop(1, rgba(14, 14, 40, 0))); c.fillRect(0, 0, 560, H); c.save(); c.translate(252, 150); c.rotate(-0.035f + 0.005f * std::sin(t * 1.4f));
+     if (english) { label(c, "WELL, WE", 0, -92, 66, CYAN, Align::Center); label(c, "SHOULD BE", 0, -22, 80, YELLOW, Align::Center); label(c, "GOING …", 0, 62, 96, YELLOW, Align::Center); } else { label(c, "SO, WIR", 0, -92, 70, CYAN, Align::Center); label(c, "MÜSSEN", 0, -18, 88, YELLOW, Align::Center); label(c, "DANN MAL …", -4, 62, 74, YELLOW, Align::Center); } c.restore();
+-    button(c, GO, 40, 300, 300, 66, T("Join the party", "Auf die Party"), PRIMARY, true, 32); button(c, HELP, 40, 384, 300, 54, T("How to play", "So geht’s"), NORMAL, true, 26); button(c, OPT, 40, 454, 300, 54, T("Options", "Optionen"), QUIET, true, 25); button(c, QUIT, 40, 524, 300, 54, T("Go home", "Nach Hause gehen"), QUIET, true, 25);
++    button(c, GO, 40, 300, 300, 66, T("Join the party", "Auf die Party"), PRIMARY, true, 32); button(c, HELP, 40, 384, 300, 54, T("How to play", "So geht’s"), NORMAL, true, 26); button(c, OPT, 40, 454, 300, 54, T("Options", "Optionen"), QUIET, true, 25); button(c, QUIT, 40, 524, 300, 54, Main::isFullscreen() ? "Back to the window" : "Full screen", QUIET, true, 25);
+     text(c, T("An homage to the classic Plants vs. Zombies (2009)", "Eine Hommage an den Klassiker Plants vs. Zombies (2009)"), 30, 676, 16, PINK, Align::Left, 600, 480); text(c, "CC-BY-SA 3.0   wagiminator.github.io   Version " WG_VERSION, 30, 700, 14, "#d8d2c4", Align::Left, 600);
+   }
+ };
+@@ -31,7 +31,7 @@
+     const char* E[6] = {"It is late, and nobody is leaving. Guests stroll across the floor towards the best seats.", "Put household remedies in their way. They make the guests tired until they go home by themselves.", "The price is paid in nerves. Coffee pots pour new cups, and some fall from the sky.", "Two guests who meet get talking and are wide awake again. Keep them apart!", "Somebody forgot a jacket? Touch it quickly, or its owner comes back.", "When three are sitting down, the party goes on until breakfast."};
+     const char* D[6] = {"Es ist spät, und keiner geht. Die Gäste schlendern gemütlich auf die besten Plätze zu.", "Stell ihnen Hausmittel in den Weg. Die machen müde, bis die Gäste von selbst nach Hause gehen.", "Bezahlt wird mit Nerven. Kaffeekannen schenken neue Tassen ein, manche fallen auch vom Himmel.", "Treffen sich zwei Gäste, quatschen sie sich wieder munter. Halte sie auseinander!", "Jacke vergessen? Schnell berühren, sonst kommt ihr Besitzer zurück.", "Sitzen erst mal drei, geht die Party bis zum Frühstück weiter."};
+     static const char* const P[6] = {"ka_1", "slide_a", "cup", "ge_talk", "jacket", "he_sit"}; for (int i = 0; i < 6; i++) { const float x = 40 + (i % 3) * 407, y = 80 + (i / 3) * 190; panel(c, x, y, 386, 176); fit(c, P[i], x + 72, y + 90 + std::sin(t * 2 + i) * 3, 106, 132, "h"); box(c, english ? E[i] : D[i], x + 134, y + 16, 234, 146, 19, WHITE, Align::Left, true); }
+-    panel(c, 40, 466, 1200, 168); const char* H1[6] = {"", T("Choose", "Wählen"), T("Square", "Feld"), T("Put down", "Hinstellen"), T("Clear away", "Wegräumen"), "Taxi"}; const char* R[3][6] = {{T("Mouse", "Maus"), T("Click a card", "Karte anklicken"), T("Point, or drag it", "Zeigen oder ziehen"), T("Click", "Klicken"), T("Card with cross", "Karte mit Kreuz"), T("Card, then lane", "Karte, dann Reihe")}, {T("Keys", "Tasten"), "1 – 8", T("Arrows, WASD", "Pfeile, WASD"), T("Enter, Space", "Enter, Leertaste"), "X", T("T, then Enter", "T, dann Enter")}, {"Gamepad", "LB  RB", T("Stick", "Stick"), "A", "X", T("Y, then A", "Y, dann A")}};
++    panel(c, 40, 466, 1200, 168); const char* H1[6] = {"", T("Choose", "Wählen"), T("Square", "Feld"), T("Put down", "Hinstellen"), T("Clear away", "Wegräumen"), "Taxi"}; const char* R[3][6] = {{T("Mouse", "Maus"), T("Click a card", "Karte anklicken"), T("Point, or drag it", "Zeigen oder ziehen"), T("Click", "Klicken"), T("Card with cross", "Karte mit Kreuz"), T("Card, then lane", "Karte, dann Reihe")}, {touchUI ? "Fingers" : "Keys", touchUI ? "Tap a card" : "1 – 8", touchUI ? "Pull it there" : "Arrows, WASD", touchUI ? "Let go, or tap" : "Enter, Space", touchUI ? "Card with cross" : "X", touchUI ? "Card, then lane" : "T, then Enter"}, {"Gamepad", "LB  RB", T("Stick", "Stick"), "A", "X", T("Y, then A", "Y, dann A")}};
+     static const float CX[6] = {76, 206, 416, 606, 806, 1006}; for (int k = 0; k < 6; k++) { text(c, H1[k], CX[k], 494, 20, CYAN, Align::Left, 700, 180); for (int r = 0; r < 3; r++) text(c, R[r][k], CX[k], 526 + r * 30, 20, k ? WHITE : PINK, Align::Left, 700, 184); } text(c, T("Esc or P: pause      F: full screen      M: quiet", "Esc oder P: Pause      F: Vollbild      M: Ton aus"), 640, 614, 17, PINK, Align::Center, 600, 1000);
+     button(c, 1, 490, 648, 300, 54, back == "go" ? T("Off we go", "Los geht’s") : T("Back", "Zurück"), PRIMARY, true, 28);
+   }
+@@ -40,12 +40,12 @@
+   float t = 0; void enter(const Arg&) override { focus(1); Main::setCursor(true); } void update(double dt) override { t += (float)dt; }
+   void input(double) override {
+     const int k = clicked(); if (k == 1 || I::hit("back")) { A::sfx("button", 0.8f); Main::setState("title"); return; } auto step = [](float v, int d) { return U::clamp(std::round(v * 10 + d) / 10, 0, 1); };
+-    if (k == 2 || k == 3) A::setMusicVol(step(A::musicVol, k == 2 ? -1 : 1)); if (k == 4 || k == 5) { A::setSfxVol(step(A::sfxVol, k == 4 ? -1 : 1)); A::sfx("recorder1", 0.6f); } if (k == 6) { Main::toggleFullscreen(); A::sfx("button", 0.8f); } if (k == 7) { setEnglish(!english); A::voice("ka1"); }
++    if (k == 2 || k == 3) A::setMusicVol(step(A::musicVol, k == 2 ? -1 : 1)); if (k == 4 || k == 5) { A::setSfxVol(step(A::sfxVol, k == 4 ? -1 : 1)); A::sfx("recorder1", 0.6f); } if (k == 6) { Main::toggleFullscreen(); A::sfx("button", 0.8f); }
+   }
+   void draw(Canvas& c) override {
+     picture(c, "title"); dim(c, 0.5f); panel(c, 290, 90, 700, 520); label(c, T("OPTIONS", "OPTIONEN"), 640, 148, 52, YELLOW, Align::Center);
+     auto bar = [&](int id, float y, const char* n, float v) { text(c, n, 340, y + 24, 25, WHITE, Align::Left, 600, 264); button(c, id, 620, y, 50, 46, "–", QUIET, v > 0.01f, 28); button(c, id + 1, 890, y, 50, 46, "+", QUIET, v < 0.99f, 28); for (int i = 0; i < 10; i++) { c.beginPath(); c.roundRect(688 + i * 18.8f, y + 10, 13, 26, 4); c.fillStyle(i < std::lround(v * 10) ? css(YELLOW) : rgba(255, 255, 255, 0.16f)); c.fill(); } };
+-    bar(2, 212, T("Music", "Musik"), A::musicVol); bar(4, 282, T("Voices and sounds", "Stimmen, Geräusche"), A::sfxVol); text(c, T("Full screen", "Vollbild"), 340, 376, 25); button(c, 6, 620, 352, 320, 48, Main::isFullscreen() ? T("On", "An") : T("Off", "Aus"), NORMAL, true, 25); text(c, T("Language", "Sprache"), 340, 446, 25); button(c, 7, 620, 422, 320, 48, english ? "English" : "Deutsch", NORMAL, true, 25); button(c, 1, 500, 522, 280, 54, T("Back", "Zurück"), PRIMARY, true, 27);
++    bar(2, 212, T("Music", "Musik"), A::musicVol); bar(4, 282, T("Voices and sounds", "Stimmen, Geräusche"), A::sfxVol); text(c, T("Full screen", "Vollbild"), 340, 376, 25); button(c, 6, 620, 352, 320, 48, Main::isFullscreen() ? T("On", "An") : T("Off", "Aus"), NORMAL, true, 25); button(c, 1, 500, 522, 280, 54, T("Back", "Zurück"), PRIMARY, true, 27);
+   }
+ };
+ /* the evenings of one party; the six parties stand in a row above them */
+--- a/things.cpp
++++ b/things.cpp
+@@ -2,8 +2,6 @@
+ #include <algorithm>
+ #include <cmath>
+ #include <cstdio>
+-#include <chrono>
+-#include <future>
+ #include <map>
+ #include <SDL3/SDL.h>
+ #include "game.h"
+@@ -14,15 +12,10 @@
+ /* Called when a screen opens: pictures that have not been shown for a while make room. */
+ void tidy() { Uint64 now = SDL_GetTicks(); for (auto it = all.begin(); it != all.end();) it = now - it->second.used > 3000 ? all.erase(it) : std::next(it); }
+ void trimCopies() { Uint64 now = SDL_GetTicks(); for (auto it = all.begin(); it != all.end();) it = it->first.back() != '@' && now - it->second.used > 2500 ? all.erase(it) : std::next(it); }
+-/* The wide pictures take a tenth of a second to unpack: that is done in the background, before they are wanted. */
+-static std::map<std::string, std::future<BLImage>> coming;
+-void ahead(const std::string& name) {
+-  if (all.count(name + '@') || coming.count(name)) return; coming[name] = std::async(std::launch::async, [name] { BLImage im; for (const char* e : {".png", ".jpg"}) { auto d = loadBytes(dataDir + "/img/" + name + e); if (!d.is_empty() && im.read_from_data(d) == BL_SUCCESS) { im.convert(BL_FORMAT_PRGB32); break; } } return im; });
+-}
++void ahead(const std::string&) {}                            // the page has all pictures
+ void drop(const std::string& name) { all.erase(name + '@'); }
+-void forget() { for (auto it = coming.begin(); it != coming.end();) it = it->second.wait_for(std::chrono::seconds(0)) == std::future_status::ready ? coming.erase(it) : std::next(it); }
++void forget() {}
+ static bool loadPicture(const std::string& name, BLImage& im) {
+-  auto c = coming.find(name); if (c != coming.end()) { im = c->second.get(); coming.erase(c); if (!im.is_empty()) return true; }
+   for (const char* e : {".png", ".jpg"}) { auto d = loadBytes(dataDir + "/img/" + name + e); if (!d.is_empty() && im.read_from_data(d) == BL_SUCCESS) { im.convert(BL_FORMAT_PRGB32); return true; } } return false;
+ }
+ Img& pic(const std::string& name, const char* use) {
+@@ -33,18 +26,14 @@
+     const Img& o = pic(name); if (!o.halves) o.halves = std::make_shared<std::vector<BLImage>>();
+     im.img = o.img; im.halves = o.halves; im.w = o.w; im.h = o.h; return im;
+   }
+-  if (name.back() == '~') {                                    // mirrored
+-    const Img& o = pic(name.substr(0, name.size() - 1)); const int w = o.pw(), h = o.ph(); im.img.create(w, h, BL_FORMAT_PRGB32); BLImageData a, b; o.img.get_data(&a); im.img.make_mutable(&b);
+-    for (int y = 0; y < h; y++) { const uint32_t* p = (const uint32_t*)((const uint8_t*)a.pixel_data + (intptr_t)y * a.stride); uint32_t* q = (uint32_t*)((uint8_t*)b.pixel_data + (intptr_t)y * b.stride); for (int x = 0; x < w; x++) q[x] = p[w - 1 - x]; }
+-    im.w = o.w; im.h = o.h; im.halves = std::make_shared<std::vector<BLImage>>(); return im;
+-  }
+   {
+     if (loadPicture(name, im.img)) { auto m = loadBytes(dataDir + "/img/" + name + "_a.png"); BLImage mask;
+       if (!m.is_empty() && mask.read_from_data(m) == BL_SUCCESS && mask.width() == im.img.width() && mask.height() == im.img.height()) {   // a grey picture beside it says what is solid
+         mask.convert(BL_FORMAT_PRGB32); BLImageData a, b; mask.get_data(&a); im.img.make_mutable(&b);
+         for (int y = 0; y < a.size.h; y++) { const uint32_t* p = (const uint32_t*)((const uint8_t*)a.pixel_data + (intptr_t)y * a.stride); uint32_t* q = (uint32_t*)((uint8_t*)b.pixel_data + (intptr_t)y * b.stride); for (int x = 0; x < a.size.w; x++) { uint32_t k = p[x] & 255, o = q[x]; if (k == 255) continue; q[x] = k << 24 | ((o >> 16 & 255) * k / 255) << 16 | ((o >> 8 & 255) * k / 255) << 8 | (o & 255) * k / 255; } }
+       }
+-      const float k = m.is_empty() ? 1.f : 1.5f; im.w = im.img.width() / k; im.h = im.img.height() / k; im.halves = std::make_shared<std::vector<BLImage>>(); return im; }
++      const float k = im.img.width() > 1000 ? 1.f : 1.5f;   // colours and shape are one picture here
++      im.w = im.img.width() / k; im.h = im.img.height() / k; im.halves = std::make_shared<std::vector<BLImage>>(); return im; }
+   }
+   std::fprintf(stderr, "missing picture %s\n", name.c_str()); im.img.create(1, 1, BL_FORMAT_PRGB32); im.w = im.h = 1; return im;
+ }
