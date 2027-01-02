@@ -65,6 +65,19 @@ X
 #define VOICE_VOL 2.8f
 X
   ;;
+  should-be-going) FACE=LilitaOne-400; HAND=; SANS=Fredoka; SOUND=audio_layers.cpp; export WIDE=1920 QUALITY="80 88" TUNES=1 SMALL="0.72 [.]png$"; cat > "$C" <<'X'
+#define GAME WG
+#define SETUP WG::initMenus(), WG::initPlay()
+#define AWAKE s == "play"
+#define PLAYING AWAKE
+#define LAYERED
+#define FACES 2
+#define POINTER
+#define PREPARE U::rngEngine.seed(seed); WG::Test::room = level; WG::Test::autoplay = bot
+#define PLACE if (k == "@two") { WG::Test::two = n; return; } if (k == "@safe") { WG::Test::safe = n; return; }
+#define SFX_VOL 0.7
+X
+  ;;
   *) echo "unknown game $1"; exit 1 ;;
 esac
 SANS=${SANS:-BarlowSemiCondensed}; FONTS=Display=$FACE${HAND:+,Hand=$HAND}${FILM:+,Film=$FILM},Sans500=$SANS-500,Sans600=$SANS-600,Sans700=$SANS-700,Symbols=DejaVuSans-Bold-symbols
